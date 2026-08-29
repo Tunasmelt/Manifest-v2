@@ -732,6 +732,23 @@ export default function MobileEditorScreen() {
               {isStateChanging ? "…" : STATE_LABEL[contentState]}
             </Text>
           </Pressable>
+
+          {/* M8 phase 1: read-only Skia canvas preview, additive — see
+              apps/mobile/app/canvas-preview/[id].tsx */}
+          <Pressable
+            onPress={() => router.push(`/canvas-preview/${id}`)}
+            style={{
+              paddingHorizontal: 9,
+              paddingVertical:   4,
+              borderRadius:      99,
+              borderWidth:       0.5,
+              borderColor:       "#332C25",
+            }}
+          >
+            <Text style={{ color: "#8A8275", fontSize: 10, textTransform: "uppercase", letterSpacing: 0.6 }}>
+              Canvas
+            </Text>
+          </Pressable>
         </View>
 
         {/* ── Typography preset strip ──────────────────────────────────────── */}
