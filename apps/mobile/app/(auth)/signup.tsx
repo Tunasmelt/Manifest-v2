@@ -12,12 +12,14 @@ import {
 import { Link } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "@/lib/supabase";
+import { signInWithGoogle } from "@/lib/oauth";
 
 export default function SignUpScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   async function handleSignUp() {
     setError(null);
@@ -32,6 +34,15 @@ export default function SignUpScreen() {
     setLoading(false);
 
     if (error) setError(error.message);
+    // Navigation handled by RootNavigator on session change → onboarding
+  }
+
+  async function handleGoogleSignIn() {
+    setError(null);
+    setGoogleLoading(true);
+    const { error } = await signInWithGoogle();
+    setGoogleLoading(false);
+    if (error) setError(error);
     // Navigation handled by RootNavigator on session change → onboarding
   }
 
@@ -94,6 +105,24 @@ export default function SignUpScreen() {
                 <ActivityIndicator color="#FAFAF8" />
               ) : (
                 <Text className="text-paper font-medium text-base">Create account</Text>
+              )}
+            </Pressable>
+
+            <View className="flex-row items-center gap-3 mt-2">
+              <View className="flex-1 h-px bg-border" />
+              <Text className="text-xs text-muted">or</Text>
+              <View className="flex-1 h-px bg-border" />
+            </View>
+
+            <Pressable
+              onPress={handleGoogleSignIn}
+              disabled={googleLoading}
+              className="border border-border rounded-xl py-3.5 items-center disabled:opacity-50"
+            >
+              {googleLoading ? (
+                <ActivityIndicator color="#1A1A1A" />
+              ) : (
+                <Text className="text-ink font-medium text-base">Continue with Google</Text>
               )}
             </Pressable>
 
