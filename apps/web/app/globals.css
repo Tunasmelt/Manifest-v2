@@ -1,0 +1,256 @@
+@import "tailwindcss";
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Manifest design tokens — dark editorial, gold accent
+   All values match the Claude design system (tokens.jsx)
+───────────────────────────────────────────────────────────────────────────── */
+
+@theme {
+  /* ── Ink (dark backgrounds) ─────────────────────────────────────────────── */
+  --color-ink:          #14110f;
+  --color-ink2:         #1c1815;
+  --color-ink3:         #26211c;
+  --color-ink4:         #332c25;
+  --color-ink-line:     #3d352c;
+
+  /* ── Parchment (text + light surfaces) ──────────────────────────────────── */
+  --color-paper:        #f2ede3;
+  --color-paper2:       #e8e0d0;
+  --color-paper-dim:    #c4bba9;
+  --color-paper-muted:  #8a8275;
+  --color-paper-soft:   #5c5648;
+
+  /* ── Reader paper tones ──────────────────────────────────────────────────── */
+  --color-tone-cream:    #f8f1e0;
+  --color-tone-sepia:    #ede2cd;
+  --color-tone-paper:    #e8e0d0;
+  --color-tone-night:    #262320;
+  --color-tone-truedark: #0d0b09;
+
+  /* ── Brand accents ───────────────────────────────────────────────────────── */
+  --color-gold:          #d4a24c;
+  --color-gold-dim:      #a8803b;
+  --color-ember:         #c75a3a;
+  --color-sage:          #7a9472;
+  --color-oxblood:       #7a2e26;
+  --color-plum:          #6b4e7c;
+
+  /* ── Tailwind aliases (preserve bg-accent, text-accent, etc.) ────────────── */
+  --color-accent:        #d4a24c;  /* gold — was teal */
+  --color-accent-dark:   #a8803b;
+  --color-muted:         #8a8275;
+  --color-border:        #332c25;
+  --color-error:         #c75a3a;
+  --color-success:       #7a9472;
+
+  /* ── Legacy tone aliases (forward-compat — avoid breakage in old refs) ──── */
+  --color-paper-warm:    #f8f1e0;  /* → tone-cream */
+  --color-paper-sepia:   #ede2cd;  /* → tone-sepia */
+  --color-paper-cool:    #e8e0d0;  /* → tone-paper */
+
+  /* ── Font stacks ─────────────────────────────────────────────────────────── */
+  --font-sans:    'Geist', 'Inter Tight', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif:   'Source Serif 4', 'Source Serif Pro', ui-serif, Georgia, serif;
+  --font-display: 'Fraunces', 'Source Serif 4', ui-serif, Georgia, serif;
+  --font-mono:    'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
+}
+
+/* ── Base reset ──────────────────────────────────────────────────────────────── */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #14110f;
+  color: #f2ede3;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── TipTap editor prose styles (scoped to .tiptap-content) ─────────────────── */
+.tiptap-content .ProseMirror {
+  outline: none;
+  min-height: 1.5em;
+}
+
+.tiptap-content .ProseMirror p {
+  margin: 0 0 0.5em;
+}
+
+.tiptap-content .ProseMirror h1 {
+  font-size: 2em;
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0 0 0.4em;
+}
+
+.tiptap-content .ProseMirror h2 {
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0 0 0.4em;
+}
+
+.tiptap-content .ProseMirror h3 {
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 0 0 0.4em;
+}
+
+.tiptap-content .ProseMirror p:last-child,
+.tiptap-content .ProseMirror h1:last-child,
+.tiptap-content .ProseMirror h2:last-child,
+.tiptap-content .ProseMirror h3:last-child {
+  margin-bottom: 0;
+}
+
+/* Placeholder (empty paragraph) */
+.tiptap-content .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #8a827555;
+  pointer-events: none;
+  height: 0;
+}
+
+/* ── Reader drop cap ─────────────────────────────────────────────────────────── */
+.reader-dropcap p:first-of-type::first-letter {
+  font-family: var(--font-display);
+  font-size: 3.4em;
+  font-weight: 500;
+  float: left;
+  line-height: 0.85;
+  padding-right: 0.08em;
+  padding-top: 0.06em;
+  margin-bottom: -0.1em;
+}
+
+/* ── Reader pull-quote (blockquote) ─────────────────────────────────────────── */
+.reader-pull-quote {
+  border-left: 3px solid #D4A24C;
+  margin: 0.9em 0 0.9em 0;
+  padding: 0.35em 0 0.35em 1em;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.1em;
+  line-height: 1.55;
+  opacity: 0.88;
+}
+
+.reader-pull-quote p {
+  margin: 0;
+}
+
+/* ── Dot-grid canvas background ──────────────────────────────────────────────── */
+.canvas-dot-grid {
+  background-color: #14110f;
+  background-image: radial-gradient(circle, #332c25 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* ── Scrollbar styling for dark surfaces ─────────────────────────────────────── */
+.dark-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.dark-scroll::-webkit-scrollbar-track {
+  background: #1c1815;
+}
+.dark-scroll::-webkit-scrollbar-thumb {
+  background: #332c25;
+  border-radius: 99px;
+}
+.dark-scroll::-webkit-scrollbar-thumb:hover {
+  background: #3d352c;
+}
+
+/* ── Landing page marquee ────────────────────────────────────────────────────── */
+@keyframes marquee {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.marquee-track {
+  animation: marquee 28s linear infinite;
+  will-change: transform;
+}
+.marquee-track:hover {
+  animation-play-state: paused;
+}
+
+/* ── Marketing page responsive grids ─────────────────────────────────────────── */
+.marketing-features-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+@media (min-width: 768px) {
+  .marketing-features-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+  }
+}
+
+.marketing-pricing-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  max-width: 900px;
+  margin: 0 auto;
+}
+@media (min-width: 640px) {
+  .marketing-pricing-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+  }
+}
+
+.marketing-footer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+}
+@media (min-width: 768px) {
+  .marketing-footer-grid {
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+  }
+}
+
+/* ── AI assist loading dots ──────────────────────────────────────────────────── */
+@keyframes pulse {
+  0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }
+  40%           { opacity: 1;   transform: scale(1);   }
+}
+
+/* ── Highlight picker entrance animation ─────────────────────────────────────── */
+@keyframes picker-in {
+  from { opacity: 0; transform: translateX(-50%) scale(0.88) translateY(4px); }
+  to   { opacity: 1; transform: translateX(-50%) scale(1)    translateY(0);   }
+}
+
+/* ── Reader highlight marks (applied via JS to rendered page content) ────────── */
+mark[data-highlight-id] {
+  border-radius: 2px;
+  cursor: pointer;
+  /* background-color set inline per color */
+}
+mark[data-highlight-id]:hover {
+  filter: brightness(1.15);
+}
+
+/* ── Page-turn fade transition ───────────────────────────────────────────────── */
+.reader-spread {
+  transition: opacity 220ms ease;
+}
+
+/* ── Pull-quote block ────────────────────────────────────────────────────────── */
+.reader-pull-quote {
+  border-left: 3px solid #D4A24C;
+  padding: 0.5em 0 0.5em 1.2em;
+  margin: 0.8em 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.15em;
+  line-height: 1.5;
+  color: inherit;
+  opacity: 0.85;
+}

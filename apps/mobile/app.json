@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Manifest",
+    "slug": "manifest",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "manifest",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.manifest.app",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Manifest uses your photo library to let you set a profile picture.",
+        "NSCameraUsageDescription": "Manifest uses your camera to let you take a profile picture."
+      }
+    },
+    "android": {
+      "package": "com.manifest.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#14110F"
+      },
+      "permissions": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Manifest uses your photo library to let you set a profile picture."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

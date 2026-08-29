@@ -1,0 +1,22 @@
+{
+  "name": "@manifest/db",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./types": "./src/types.ts",
+    "./queries/documents": "./src/queries/documents.ts",
+    "./queries/profiles": "./src/queries/profiles.ts",
+    "./queries/highlights": "./src/queries/highlights.ts",
+    "./queries/bookmarks": "./src/queries/bookmarks.ts",
+    "./stores/editor": "./src/stores/editor-store.ts",
+    "./stores/reader": "./src/stores/reader-store.ts"
+  },
+  "dependencies": {
+    "@manifest/types": "workspace:*",
+    "@supabase/supabase-js": "^2.47.0",
+    "zustand": "^5.0.0"
+  }
+}

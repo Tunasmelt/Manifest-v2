@@ -1,0 +1,17 @@
+{
+  "name": "@manifest/ui",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@manifest/config": "workspace:*",
+    "react": "^19.0.0",
+    "react-native": "^0.77.0"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  }
+}

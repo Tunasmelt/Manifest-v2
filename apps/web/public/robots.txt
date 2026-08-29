@@ -1,0 +1,24 @@
+User-agent: *
+
+# Public content — index freely
+Allow: /
+Allow: /explore
+Allow: /explore/
+Allow: /read/
+Allow: /anthologies/
+Allow: /collections/
+Allow: /profile/
+
+# Authenticated-only areas — no indexing
+Disallow: /studio
+Disallow: /dashboard
+Disallow: /settings
+Disallow: /editor
+Disallow: /create
+Disallow: /onboarding
+Disallow: /api/
+
+# Auth callbacks
+Disallow: /auth/
+
+Sitemap: https://manifest.so/sitemap.xml
