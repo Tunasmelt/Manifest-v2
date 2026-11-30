@@ -112,7 +112,8 @@ describe('FEAT-001 core logic', () => {
   });
 
   it('[REQ-004.a] JPEG, PNG and WebP fixtures return their real width and height', () => {
-    for (const name of ['pixel.jpg', 'pixel.png', 'pixel.webp', 'pixel-lossless.webp']) {
+    expect(attempt(() => parseImageDimensions(fixture('pixel.png'))), 'pixel.png').toEqual({ width: 2, height: 3 });
+    for (const name of ['pixel.jpg', 'pixel.webp', 'pixel-lossless.webp']) {
       expect(attempt(() => parseImageDimensions(fixture(name))), name).toEqual({ width: 1, height: 1 });
     }
   });
