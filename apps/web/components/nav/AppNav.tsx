@@ -5,7 +5,7 @@ import { signOut } from "@/lib/actions/auth";
 import { SearchPalette } from "@/components/search/SearchPalette";
 import type { Database } from "@manifest/db/types";
 
-type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+type Profile = Pick<Database["public"]["Tables"]["profiles"]["Row"], "username" | "display_name" | "avatar_url">;
 
 export function AppNav({ profile }: { profile: Profile }) {
   const initial = profile.display_name?.[0]?.toUpperCase() ?? profile.username[0]?.toUpperCase() ?? "?";

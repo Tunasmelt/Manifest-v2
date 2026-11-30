@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { resetPassword } from "@/lib/actions/auth";
+import { resetPassword } from "@/lib/firebase-auth";
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");

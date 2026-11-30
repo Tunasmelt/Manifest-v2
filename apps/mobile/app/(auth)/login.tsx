@@ -11,7 +11,8 @@ import {
 } from "react-native";
 import { Link } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { supabase } from "@/lib/supabase";
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { authFailureMessage, mobileFirebase } from "@/lib/firebase";
 import { signInWithGoogle } from "@/lib/oauth";
 
 export default function LoginScreen() {
@@ -25,10 +26,13 @@ export default function LoginScreen() {
     setError(null);
     setLoading(true);
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-
-    setLoading(false);
-    if (error) setError(error.message);
+    try {
+      await signInWithEmailAndPassword(mobileFirebase().auth, email.trim(), password);
+    } catch (error) {
+      setError(authFailureMessage(error, "Sign-in failed. Please try again."));
+    } finally {
+      setLoading(false);
+    }
     // Navigation handled by RootNavigator on session change
   }
 

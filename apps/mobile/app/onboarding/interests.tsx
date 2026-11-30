@@ -7,8 +7,8 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
-import { supabase } from "@/lib/supabase";
+import { saveProfileInterests } from "@manifest/db/profiles";
+import { mobileFirebase } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
 
 const INTEREST_OPTIONS: { id: string; label: string; description: string }[] = [
@@ -24,9 +24,9 @@ const INTEREST_OPTIONS: { id: string; label: string; description: string }[] = [
 
 export default function OnboardingInterestsScreen() {
   const [selected, setSelected] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading]   = useState(false);
   const { user, refreshProfile } = useAuth();
-  const router = useRouter();
 
   function toggle(id: string) {
     setSelected((prev) =>
@@ -37,17 +37,15 @@ export default function OnboardingInterestsScreen() {
   async function handleContinue() {
     if (!user) return;
     setLoading(true);
-
-    if (selected.length > 0) {
-      await supabase
-        .from("profiles")
-        .update({ interests: selected })
-        .eq("id", user.id);
+    setError(null);
+    try {
+      await saveProfileInterests(mobileFirebase().db, user.id, selected);
+      await refreshProfile();
+    } catch {
+      setError("Your interests could not be saved. Please try again.");
+    } finally {
+      setLoading(false);
     }
-
-    await refreshProfile();
-    setLoading(false);
-    router.replace("/(tabs)/home");
   }
 
   return (
@@ -97,6 +95,8 @@ export default function OnboardingInterestsScreen() {
             );
           })}
         </View>
+
+        {error && <Text className="mb-3 text-error">{error}</Text>}
 
         {/* CTA */}
         <Pressable

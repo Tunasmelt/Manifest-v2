@@ -1,102 +1,73 @@
 "use server";
 
+import { isClaimableUsername } from "@manifest/db/profiles";
 import { redirect } from "next/navigation";
-import { createServerClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { onboardingPath, sanitiseNext } from "@/lib/auth-navigation";
+import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { createServerClient } from "@/lib/supabase/server";
 import { validateImageFile } from "@/lib/validate-image";
 
-// Guard: only allow relative paths within our origin
-function sanitiseNext(value: string | null | undefined, fallback = "/explore"): string {
-  if (!value) return fallback;
-  if (/^\/(?!\/)/.test(value)) return value;
-  return fallback;
-}
-
 export async function claimUsername(formData: FormData) {
-  const username = ((formData.get("username") as string) ?? "").toLowerCase().trim();
-  const next = sanitiseNext(formData.get("next") as string | null);
+  const username = String(formData.get("username") ?? "").trim().toLowerCase();
+  const next = sanitiseNext(String(formData.get("next") ?? ""));
+  if (!isClaimableUsername(username)) return { error: "Choose an available username with 3–30 letters, numbers, or underscores." };
 
-  if (!/^[a-z0-9_]{3,30}$/.test(username)) {
-    return { error: "Username must be 3–30 characters: letters, numbers, underscores only." };
-  }
+  const account = await currentAccount();
+  if (!account) redirect("/login");
 
-  // Reject reserved/offensive usernames
-  const RESERVED = ["admin", "manifest", "support", "help", "api", "www", "static", "explore", "create", "read", "editor"];
-  if (RESERVED.includes(username)) {
-    return { error: "That username is reserved. Please choose another." };
-  }
+  const db = firebaseDb();
+  const profile = db.collection("users").doc(account.uid);
+  const target = db.collection("usernames").doc(username);
 
-  const supabase = await createServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/login");
-
-  // Skip availability pre-check — just attempt the update and catch the
-  // unique-constraint violation (Postgres error code 23505). This eliminates
-  // the TOCTOU race between checking and updating.
-  const { error } = await supabase
-    .from("profiles")
-    .update({ username })
-    .eq("id", user.id);
-
-  if (error) {
-    // Unique violation
-    if (error.code === "23505") {
-      return { error: "That username is already taken." };
+  const result = await db.runTransaction(async (transaction) => {
+    const current = await transaction.get(profile);
+    if (!current.exists) return { error: "Your profile is still being prepared. Try again shortly." };
+    const previous = current.get("username");
+    if (previous === username) return null;
+    if (typeof previous !== "string" || !previous.startsWith("user_")) {
+      return { error: "This profile already has a username." };
     }
-    return { error: error.message };
-  }
+    const oldReservation = db.collection("usernames").doc(previous);
+    const [existing, old] = await Promise.all([transaction.get(target), transaction.get(oldReservation)]);
+    if (existing.exists) return { error: "That username is already taken." };
 
-  // Always route through interest picker (step 2 of 3).
-  // Pass the original next param forward so step 3 can complete the redirect.
-  // E4: use startsWith to also match /explore/, /explore?… etc.
-  const isDefaultDestination = next === "/explore" || next.startsWith("/explore/") || next.startsWith("/explore?");
-  const interestsPath = isDefaultDestination
-    ? "/onboarding/interests"
-    : `/onboarding/interests?next=${encodeURIComponent(next)}`;
-  redirect(interestsPath);
+    transaction.create(target, { uid: account.uid });
+    transaction.update(profile, { username });
+    if (old.exists && old.get("uid") === account.uid) transaction.delete(oldReservation);
+    return null;
+  }).catch(() => ({ error: "The username could not be saved. Please try again." }));
+
+  if (result) return result;
+  redirect(onboardingPath("interests", next));
 }
 
-// Valid interest slugs — kept in sync with the InterestsPicker component
-const VALID_INTERESTS = new Set([
-  "essays", "fiction", "poetry", "novel",
-  "letters", "criticism", "travel", "notes",
-]);
+const validInterests = new Set(["essays", "fiction", "poetry", "novel", "letters", "criticism", "travel", "notes"]);
 
 export async function saveInterests(formData: FormData) {
-  const raw  = formData.get("interests") as string | null;
-  const next = sanitiseNext(formData.get("next") as string | null);
-
-  // E2: reject oversized payloads before JSON.parse (max valid payload is ~80 chars)
-  const MAX_RAW_LENGTH = 512;
-
-  // Parse the JSON array sent by the client
-  let interests: string[] = [];
+  const raw = formData.get("interests");
+  const next = sanitiseNext(String(formData.get("next") ?? ""));
+  let interests: unknown;
   try {
-    if (!raw || raw.length > MAX_RAW_LENGTH) throw new Error("oversized");
-    const parsed = JSON.parse(raw) as unknown;
-    if (Array.isArray(parsed)) {
-      interests = (parsed as unknown[])
-        .filter((v): v is string => typeof v === "string" && VALID_INTERESTS.has(v));
-    }
+    if (typeof raw !== "string" || raw.length > 512) throw new Error("Choose valid interests.");
+    interests = JSON.parse(raw);
   } catch {
-    // Malformed or oversized — treat as empty (interests are optional, never block progression)
+    throw new Error("Choose valid interests.");
+  }
+  if (!Array.isArray(interests) || !interests.every((value) => validInterests.has(value))) {
+    throw new Error("Choose valid interests.");
   }
 
-  const supabase = await createServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  await supabase
-    .from("profiles")
-    .update({ interests })
-    .eq("id", user.id);
-  // Ignore update errors — interests are optional, don't block the user
-
+  const account = await currentAccount();
+  if (!account) redirect("/login");
+  try {
+    await firebaseDb().collection("users").doc(account.uid).update({ interests: [...new Set(interests)] });
+  } catch {
+    throw new Error("Your interests could not be saved. Please try again.");
+  }
   redirect(next);
 }
+
 
 export async function updateProfileData(opts: { displayName: string; bio: string }) {
   return updateProfileFields(opts.displayName, opts.bio);

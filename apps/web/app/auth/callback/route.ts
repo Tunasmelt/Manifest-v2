@@ -1,19 +1,14 @@
 import { NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
 
-// Guard against open-redirect: only allow relative paths starting with /
-function sanitiseNext(value: string | null, fallback = "/explore"): string {
-  if (!value) return fallback;
-  if (/^\/(?!\/)/.test(value)) return value;
-  return fallback;
-}
+import { sanitiseNext } from "@/lib/auth-navigation";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
   const next = sanitiseNext(searchParams.get("next"));
 
-  if (code) {
+  if (code && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     const supabase = await createServerClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 

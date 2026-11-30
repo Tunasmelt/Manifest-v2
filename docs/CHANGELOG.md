@@ -26,3 +26,9 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Replaced the deny-all placeholders with Firestore access rules for profiles, username reservations, documents, pages, personal records, and collections.
 - Restricted Storage uploads to the caller's own image folders with a 10 MiB limit and supported image content types.
 - Kept document deletion on the trusted recursive path planned in FEAT-005 and actual upload byte validation in FEAT-006.
+
+## 2026-11-30 — FEAT-004 Auth and profiles
+
+- Added Firebase sign-in, profile provisioning, atomic username claims and profile interests.
+- Added Firebase session cookies and onboarding redirects on web. Mobile uses persistent Firebase Auth and native Google Sign-In.
+- Existing feature data paths move over in their assigned slices. Web and native sign-in remain explicit review gates.
