@@ -1,0 +1,34 @@
+# Architecture
+
+Stack: see SPEC.md Tech stack.
+
+Import direction is one-way: apps → db → types → core. Web and mobile never import each other. `firebase-admin` is allowed only in COMP-04 and in web server-only files (`apps/web/lib/server/**`, route handlers, server actions).
+
+| ID | Component | Allowed imports |
+| --- | --- | --- |
+| COMP-01 | `packages/core` — pure logic: word count, read time, typography preset data, mood vocabulary, content-state transitions, image dimensions, search tokens, highlight anchoring, streaks | zod only; no React, DOM, React Native, Firebase or network |
+| COMP-02 | `packages/types` — Zod schemas and TypeScript types for every Firestore collection | zod, COMP-01 |
+| COMP-03 | `packages/db` — Firebase client factories, data-access functions per collection, `DbError`, Zustand stores | firebase (client SDK), zustand, COMP-01, COMP-02 |
+| COMP-04 | `functions/` — Cloud Functions: profile on sign-up, scheduled publish, document triggers, counters, `openDraft` callable | firebase-admin, firebase-functions, COMP-01, COMP-02 |
+| COMP-05 | `firestore.rules`, `storage.rules`, `firestore.indexes.json` — Security Rules and indexes | none |
+| COMP-06 | `apps/web` — Next.js app: routes, server actions, route handlers, components | COMP-01, COMP-02, COMP-03, COMP-07, COMP-08, next-firebase-auth-edge; firebase-admin in server-only files |
+| COMP-07 | `packages/ui` — shared primitives (`.web.tsx` / `.native.tsx`) | react, react-native, COMP-08 |
+| COMP-08 | `packages/config` — design tokens, Tailwind preset, tsconfig base | none |
+| COMP-09 | `apps/mobile` — Expo app: tabs, editor, reader, auth | COMP-01, COMP-02, COMP-03, COMP-07, COMP-08 |
+| COMP-10 | Test foundation — `vitest.config.ts`, `firebase.json`, `tests/support/**`, root scripts | vitest, @firebase/rules-unit-testing, firebase, firebase-admin, all components |
+
+## Firestore model
+- `users/{uid}` — profile; `followerCount`, `followingCount`.
+- `usernames/{username}` → `{ uid }` — uniqueness.
+- `users/{uid}/following/{uid}`, `users/{uid}/followers/{uid}` — follows.
+- `users/{uid}/bookmarks/{documentId}` — bookmark with document summary.
+- `users/{uid}/progress/{documentId}` — reading progress.
+- `users/{uid}/sessions/{yyyy-mm-dd}` — writing session.
+- `documents/{id}` — owner, author summary, format, preset, content state, mood, draft token, scheduled publish time, word count, page count, read time, collaborators map, search tokens, counters.
+- `documents/{id}/pages/{pageId}` — position, blocks.
+- `documents/{id}/highlights/{id}`, `/comments/{id}`, `/polls/{id}` (options embedded), `/polls/{id}/votes/{uid}`.
+- `collections/{slug}`, `anthologies/{id}` — ordered entries with document summaries.
+- Storage: `document-images/{uid}/**`, `avatars/{uid}/**`.
+
+## Errors
+Data-access functions throw `DbError` with `kind`: `not-found | forbidden | conflict | network | invalid | unknown`, mapped from Firebase error codes. Only `network` is retried. No catch-and-return-fallback-data anywhere (`scripts/check-no-mocks.mjs`).

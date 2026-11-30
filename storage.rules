@@ -1,0 +1,10 @@
+rules_version = '2';
+
+// Placeholder until FEAT-003: deny every client read and write.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

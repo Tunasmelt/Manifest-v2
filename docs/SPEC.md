@@ -1,0 +1,80 @@
+# Manifest — spec
+
+## Intent
+Manifest is a platform for writing and sharing notes, stories, novels and designed pages, on web and mobile: Canva meets iA Writer meets Wattpad, with a best-in-class reading experience. A writer designs pages (portrait, landscape, square), moves each document through private → draft → public, and readers read it in an immersive reader. This codebase merges the two earlier Manifest codebases (the broad Supabase app in this repo and the stricter "Manifest v1" rewrite) into one app on Firebase, keeping every feature of both.
+
+## Tech stack
+- Monorepo: Turborepo + pnpm workspaces.
+- Web: Next.js 15 (App Router), React 19, Tailwind CSS v4, TipTap editor.
+- Mobile: Expo SDK 52, Expo Router v4, React Native 0.77, NativeWind v4, React Native Skia for the canvas.
+- Backend: Firebase — Firestore, Firebase Auth (email/password + Google), Cloud Storage, Cloud Functions, Security Rules.
+- Shared: `packages/core` (pure logic), `packages/types` (Zod schemas), `packages/db` (Firebase data access + Zustand stores), `packages/ui`, `packages/config`.
+- State: TanStack Query for server state, Zustand for local state.
+- Tests: Vitest, run against the Firebase Emulator Suite (Auth, Firestore, Storage, Functions); `@firebase/rules-unit-testing` for Security Rules. Playwright for end-to-end later.
+- Framework upgrades (Next 16, Expo 54) are out of this spec and need an ADR.
+
+## Terminology
+One meaning per term. Code, tests, tickets and docs use these words and no synonyms. `harness analyze` fails if this table is empty.
+
+| Term | Meaning | Not to be confused with |
+| --- | --- | --- |
+| document | A piece of writing a user owns: title, format, preset, content state, ordered pages | work, post, article, story (genre, not entity) |
+| page | One fixed-format canvas inside a document, holding blocks | screen, route |
+| block | One positioned element on a page: text, image zone, quote or highlight block | paragraph, slot |
+| image zone | A block that holds an uploaded image and makes text reflow around it | image slot |
+| format | A document's fixed page shape: portrait, landscape or square | layout |
+| typography preset | A document-level type style: novel, journal or magazine | font, theme |
+| content state | A document's visibility: private, draft or public | status, visibility |
+| scheduled publish | A draft with a future time at which it becomes public automatically | cron job |
+| draft link | A secret URL carrying a document's draft token that lets a signed-out reader read a draft | share link |
+| collaborator | A user given a role on someone else's document: viewer, commenter or editor | co-author, member |
+| author | The user who owns a document | writer (role in UI copy only), owner |
+| author summary | A copy of the author's username, display name and avatar stored on a document | profile |
+| profile | A user's public record: username, display name, bio, avatar, interests | account |
+| username | A user's unique public handle | display name |
+| reader | The full-screen reading view of a document | viewer (collaborator role) |
+| reader settings | A reader's chosen paper tone, typeface, size and line height | typography preset |
+| paper tone | One of five reader background colours: cream, sepia, paper, night, truedark | theme |
+| highlight | A reader's coloured mark on a text range, anchored by quote and offsets | highlight block |
+| highlight block | A block an author places to emphasise text with a coloured background | highlight |
+| bookmark | A reader's saved reference to a document | reading progress |
+| reading progress | The last page a reader reached in a document | bookmark |
+| read time | Estimated minutes to read a document, from word count and typography preset | reading progress |
+| mood | One author-chosen tag from a fixed vocabulary describing a document's tone | genre, category |
+| explore | The public discovery surface: recent public documents, filters, collections, following strip | feed |
+| search token | A lowercase word stored on a public document so keyword search can find it | full-text index |
+| follow | One user subscribing to another user's public documents | friend |
+| collection | An editor-curated, ordered list of public documents with notes | anthology |
+| anthology | An author-made, ordered volume of their documents with chapter titles | collection |
+| comment | A reader's note anchored to a block of a public document | highlight |
+| poll | An author's question with options placed after a page, one vote per user | survey |
+| writing session | One user's words added on one local date | streak |
+| streak | Consecutive local dates with a writing session | writing session |
+| studio | The author's board of documents grouped by content state | dashboard |
+| dashboard | The author's statistics page: streaks, reads, highlights, comments | studio |
+| emulator | The local Firebase Emulator Suite used by every test | staging |
+
+## Features
+- FEAT-001 Test foundation and core logic (see docs/features/FEAT-001.md)
+- FEAT-002 Firebase data layer (see docs/features/FEAT-002.md)
+- FEAT-003 Security Rules (see docs/features/FEAT-003.md)
+- FEAT-004 Auth and profiles (see docs/features/FEAT-004.md)
+- FEAT-005 Documents and pages (see docs/features/FEAT-005.md)
+- FEAT-006 Image and avatar upload (see docs/features/FEAT-006.md)
+- FEAT-007 Publish pipeline (see docs/features/FEAT-007.md)
+- FEAT-008 Draft links and collaborators (see docs/features/FEAT-008.md)
+- FEAT-009 Reader, highlights, bookmarks (see docs/features/FEAT-009.md)
+- FEAT-010 Explore, search, follows, collections (see docs/features/FEAT-010.md)
+- FEAT-011 Comments and polls (see docs/features/FEAT-011.md)
+- FEAT-012 Anthologies (see docs/features/FEAT-012.md)
+- FEAT-013 Writing sessions, streaks, studio and dashboard (see docs/features/FEAT-013.md)
+- FEAT-014 Remove Supabase and AI assist (see docs/features/FEAT-014.md)
+
+## Non-goals
+- AI-generated content or AI writing assistance of any kind.
+- Algorithmic feeds or recommendations; explore is recency-sorted or editor-curated.
+- Real-time collaborative editing, presence indicators.
+- Video or audio content types; monetisation and paywalls.
+- Native desktop apps.
+- Third-party search engines (Algolia, Typesense) and third-party analytics.
+- Out of scope for this merge, planned later: offline mode, notifications, ePub export, soundscapes, discover-similar, mobile canvas editor steps 2–5, framework upgrades.
