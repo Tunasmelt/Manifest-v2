@@ -14,3 +14,9 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Spec for merging this repo with the "Manifest v1" rewrite onto Firebase: SPEC (35 terms), ARCHITECTURE (COMP-01..10), ADR-001..006, PHASES, FEAT-001..014.
 - Test foundation: root Vitest, `tests/support/global-setup.ts` starts auth, Firestore and Storage emulators (project `demo-manifest`); `firebase.json`; deny-all placeholder rules until FEAT-003.
 - No app code changed; Supabase code still in place until FEAT-014.
+
+## 2026-11-30 — FEAT-002 Firebase data layer
+
+- Added browser, server and mobile Firestore client factories, validated record access, and Firebase error classification with network-only retry.
+- Added cursor pagination ordered by creation time and document ID. The cursor still works after its document is deleted.
+- Kept the existing app data paths during the feature-by-feature Firebase migration.

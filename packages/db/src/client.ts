@@ -1,8 +1,22 @@
-// FEAT-002 interfaces for the red acceptance run.
-import type { FirebaseOptions, FirebaseServerAppSettings } from "firebase/app";
-import type { DocumentData, DocumentReference, Firestore } from "firebase/firestore";
-
+import {
+  initializeApp,
+  initializeServerApp,
+  type FirebaseApp,
+  type FirebaseOptions,
+  type FirebaseServerAppSettings,
+} from "firebase/app";
+import {
+  connectFirestoreEmulator,
+  getDocFromServer,
+  getFirestore,
+  setDoc,
+  type DocumentData,
+  type DocumentReference,
+  type Firestore,
+} from "firebase/firestore";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { DbError } from "./errors";
+import { retryNetwork } from "./retry";
 import type { Database } from "./types";
 
 export function createBrowserClient() {
@@ -35,32 +49,60 @@ export interface RecordSchema<T> {
     | { success: false; error: { message: string } };
 }
 
-export function createFirebaseBrowserClient(_options: FirebaseClientOptions): Firestore {
-  throw new Error("FEAT-002 browser client stub");
+const configuredEndpoints = new WeakMap<Firestore, string | undefined>();
+
+function connectFirestore(app: FirebaseApp, emulator: FirebaseClientOptions["emulator"]): Firestore {
+  const firestore = getFirestore(app);
+  const endpoint = emulator && JSON.stringify([emulator.host, emulator.port]);
+
+  if (configuredEndpoints.has(firestore)) {
+    if (configuredEndpoints.get(firestore) !== endpoint) {
+      throw new DbError("The Firebase app is already configured for another Firestore endpoint.", "invalid");
+    }
+    return firestore;
+  }
+
+  if (emulator) connectFirestoreEmulator(firestore, emulator.host, emulator.port);
+  configuredEndpoints.set(firestore, endpoint);
+  return firestore;
+}
+
+export function createFirebaseBrowserClient({ config, emulator, name }: FirebaseClientOptions): Firestore {
+  return connectFirestore(initializeApp(config, name), emulator);
 }
 
 export function createFirebaseServerClient(
-  _options: FirebaseClientOptions,
-  _settings?: FirebaseServerAppSettings,
+  { config, emulator }: FirebaseClientOptions,
+  settings?: FirebaseServerAppSettings,
 ): Firestore {
-  throw new Error("FEAT-002 server client stub");
+  return connectFirestore(initializeServerApp(config, settings), emulator);
 }
 
-export function createFirebaseMobileClient(_options: FirebaseClientOptions): Firestore {
-  throw new Error("FEAT-002 mobile client stub");
+export function createFirebaseMobileClient(options: FirebaseClientOptions): Firestore {
+  return createFirebaseBrowserClient(options);
 }
 
-export async function readRecord<T>(
-  _ref: DocumentReference,
-  _schema: RecordSchema<T>,
-): Promise<T> {
-  throw new Error("FEAT-002 read stub");
+export function parseRecord<T>(schema: RecordSchema<T>, input: unknown): T {
+  const result = schema.safeParse(input);
+  if (!result.success) throw new DbError(result.error.message, "invalid");
+  return result.data;
+}
+
+export async function readRecord<T>(ref: DocumentReference, schema: RecordSchema<T>): Promise<T> {
+  const record = await retryNetwork(() => getDocFromServer(ref));
+  if (!record.exists()) throw new DbError(`Record at ${ref.path} was not found.`, "not-found");
+  return parseRecord(schema, record.data());
 }
 
 export async function writeRecord<T extends DocumentData>(
-  _ref: DocumentReference,
-  _schema: RecordSchema<T>,
-  _input: unknown,
+  ref: DocumentReference,
+  schema: RecordSchema<T>,
+  input: unknown,
 ): Promise<void> {
-  throw new Error("FEAT-002 write stub");
+  const data = parseRecord(schema, input);
+  try {
+    await setDoc(ref, data);
+  } catch (error) {
+    throw DbError.from(error);
+  }
 }
