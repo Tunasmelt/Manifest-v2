@@ -24,7 +24,15 @@ Every app reads and writes Firestore through one package that throws clear error
 
 ## Issues
 
+## Agreed interfaces
+
+- `@manifest/db` exports `createFirebaseBrowserClient(options)`, `createFirebaseServerClient(options, settings?)` and `createFirebaseMobileClient(options)`. Each returns a Firestore client. Pass Firebase SDK config through `options.config`, optional `options.emulator = { host, port }` and an optional client app name for browser and mobile. Server settings use the Firebase SDK's server app settings.
+- `readRecord(ref, schema)` returns the validated value or throws a `DbError`. `writeRecord(ref, schema, input)` validates the input before writing.
+- `DbError.from(error)` classifies Firebase codes. `retryNetwork(operation, maxAttempts = 3)` retries only network failures and treats the limit as the total number of attempts.
+- `pageRecords(source, schema, { pageSize, cursor? })` accepts a collection or filter-only query and returns `{ items, nextCursor }`. Documents are ordered by descending `createdAt` and descending document ID. The cursor contains both values and works after the cursor document is deleted.
+
 ## Paths
+- packages/db/src/index.ts (planned)
 - packages/db/src/client.ts
 - packages/db/src/errors.ts (planned)
 - packages/db/src/retry.ts (planned)
