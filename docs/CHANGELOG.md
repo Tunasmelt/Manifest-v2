@@ -2,6 +2,13 @@
 
 Append-only, newest last, with IDs.
 
+## Before kickoff (Apr–Aug 2026, on Supabase)
+Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
+- Apr 2026: monorepo scaffold (Turborepo + pnpm), shared packages, Next.js 15 web and Expo 52 mobile skeletons, design tokens.
+- May–Jun 2026: publish pipeline (three content states, draft link, scheduled publish via pg_cron, rollback), immersive reader, explore and landing, archive resurface, smart explore, comments and polls, anthologies, studio, dashboard, streaks, focus mode, AI assist, UI QA sweep.
+- 2026-08-30: git initialised and pushed as Manifest-v2; ESLint made to run; `next build` fixed; image upload checks moved to file bytes; mobile Google sign-in added; scheduled publish set to every minute; Milestones 5, 6, 9, 10 re-audited (docs were stale, not code); M8 mobile canvas step 1 (static Skia preview) with `@shopify/react-native-skia@1.12.4`; tentap chosen for mobile text editing (not installed).
+- Known gaps carried into this spec: mobile reader uses inline styles; collection page and publish modal partly built; discover-similar missing; Supabase never set up.
+
 ## 2026-11-30 — kickoff: spec + harness
 - Installed Solo Harness v3 (`.claude/`, `docs/`, `CLAUDE.md`); config adapted for pnpm, Windows and the Firebase emulators.
 - Spec for merging this repo with the "Manifest v1" rewrite onto Firebase: SPEC (35 terms), ARCHITECTURE (COMP-01..10), ADR-001..006, PHASES, FEAT-001..014.

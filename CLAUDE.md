@@ -31,6 +31,7 @@ End with: *DO THIS* block → concrete next actions for user, numbered, priority
 | Feature sets by phase | `docs/PHASES.md` |
 | What changed | `docs/CHANGELOG.md` |
 | Intent, stack, terminology, non-goals | `docs/SPEC.md` |
+| Colours, type, motion, screen specs | `docs/DESIGN.md` |
 
 ## Commands
 `node .claude/harness/harness.mjs analyze | brief FEAT role | record-red FEAT | freeze FEAT | verify FEAT | reopen-red FEAT --iss ISS-N --reason ".." --confirm | restore FEAT | accept FEAT | status`
