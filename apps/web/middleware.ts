@@ -6,7 +6,7 @@ import { accountForSession, getAccountProfile, sessionCookieName } from "./lib/s
 
 const publicPaths = [
   "/login", "/signup", "/forgot-password", "/explore", "/read", "/auth",
-  "/anthologies", "/collections", "/profile", "/privacy", "/terms",
+  "/anthologies", "/collections", "/profile", "/privacy", "/terms", "/icon",
 ];
 
 function includesPath(path: string, prefix: string) {

@@ -6,7 +6,7 @@ import {
   inMemoryPersistence, initializeAuth, sendPasswordResetEmail, signInWithEmailAndPassword,
   signInWithPopup, signOut, type Auth, type UserCredential,
 } from "firebase/auth";
-import { sanitiseNext } from "./auth-navigation";
+import { onboardingPath } from "./auth-navigation";
 
 let browserAuth: Auth | undefined;
 function authInstance(): Auth {
@@ -44,7 +44,7 @@ async function authenticate(
     } finally {
       await signOut(auth);
     }
-    window.location.assign(sanitiseNext(next));
+    window.location.assign(onboardingPath("username", next));
     return {};
   } catch (error) {
     const code = (error as { code?: string } | null)?.code;
@@ -66,7 +66,7 @@ export function signIn(form: FormData) {
 export function signUp(form: FormData): Promise<{ error?: string; confirmEmail?: boolean }> {
   return authenticate(
     (auth) => createUserWithEmailAndPassword(auth, String(form.get("email") ?? "").trim(), String(form.get("password") ?? "")),
-    String(form.get("next") ?? "/onboarding/username"),
+    String(form.get("next") ?? ""),
   );
 }
 
