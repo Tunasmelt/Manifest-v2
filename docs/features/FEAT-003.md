@@ -30,6 +30,13 @@ Firestore and Storage enforce who can read and write each record, replacing the 
 
 ## Issues
 
+## Rule contracts
+
+- User profiles live at `users/{uid}`. A username reservation is `usernames/{username}` with `{ uid }`. A profile can adopt a username when its reservation points to that user. Clients can release their own unused reservation, including in the same transaction as a profile rename.
+- Documents use `ownerId`, `contentState` and a `collaborators` map from user ID to `viewer`, `commenter` or `editor`. The owner ID is fixed. Only the owner manages collaborators and publishing. Pages inherit access from their parent document.
+- Highlights under a document use `userId`. Bookmarks, progress and writing sessions are subcollections of `users/{uid}`. Writing sessions use a nonnegative integer `wordCount` that cannot decrease or be reset by a client delete.
+- Storage accepts JPEG, PNG, GIF and WebP content types up to 10 MiB in the caller's `document-images/{uid}/` or `avatars/{uid}/` folder. Document image reads are owner-only in this slice. Avatar objects are publicly readable by path. FEAT-006 covers validation of the actual file bytes.
+
 ## Paths
 - firestore.rules (planned)
 - storage.rules (planned)
