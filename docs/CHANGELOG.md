@@ -20,3 +20,9 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Added browser, server and mobile Firestore client factories, validated record access, and Firebase error classification with network-only retry.
 - Added cursor pagination ordered by creation time and document ID. The cursor still works after its document is deleted.
 - Kept the existing app data paths during the feature-by-feature Firebase migration.
+
+## 2026-11-30 — FEAT-003 Security Rules
+
+- Replaced the deny-all placeholders with Firestore access rules for profiles, username reservations, documents, pages, personal records, and collections.
+- Restricted Storage uploads to the caller's own image folders with a 10 MiB limit and supported image content types.
+- Kept document deletion on the trusted recursive path planned in FEAT-005 and actual upload byte validation in FEAT-006.

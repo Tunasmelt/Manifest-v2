@@ -1,10 +1,26 @@
 rules_version = '2';
 
-// Placeholder until FEAT-003: deny every client read and write.
 service firebase.storage {
   match /b/{bucket}/o {
-    match /{allPaths=**} {
-      allow read, write: if false;
+    function isUser(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validImageUpload() {
+      return request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    }
+
+    match /document-images/{uid}/{file}/{rest=**} {
+      allow get, delete: if isUser(uid);
+      allow create, update: if isUser(uid) && validImageUpload();
+    }
+
+    match /avatars/{uid}/{file}/{rest=**} {
+      allow get: if true;
+      allow delete: if isUser(uid);
+      allow create, update: if isUser(uid) && validImageUpload();
     }
   }
 }
