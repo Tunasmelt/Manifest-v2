@@ -11,7 +11,7 @@ Import direction is one-way: apps → db → types → core. Web and mobile neve
 | COMP-03 | `packages/db` — Firebase client factories, data-access functions per collection, `DbError`, Zustand stores | firebase (client SDK), zustand, COMP-01, COMP-02 |
 | COMP-04 | `functions/` — Cloud Functions: profile on sign-up, scheduled publish, document triggers, counters, `openDraft` callable | firebase-admin, firebase-functions, COMP-01, COMP-02 |
 | COMP-05 | `firestore.rules`, `storage.rules`, `firestore.indexes.json` — Security Rules and indexes | none |
-| COMP-06 | `apps/web` — Next.js app: routes, server actions, route handlers, components | COMP-01, COMP-02, COMP-03, COMP-07, COMP-08, next-firebase-auth-edge; firebase-admin in server-only files |
+| COMP-06 | `apps/web` — Next.js app: routes, server actions, route handlers, components | COMP-01, COMP-02, COMP-03, COMP-07, COMP-08; firebase-admin in server-only files |
 | COMP-07 | `packages/ui` — shared primitives (`.web.tsx` / `.native.tsx`) | react, react-native, COMP-08 |
 | COMP-08 | `packages/config` — design tokens, Tailwind preset, tsconfig base | none |
 | COMP-09 | `apps/mobile` — Expo app: tabs, editor, reader, auth | COMP-01, COMP-02, COMP-03, COMP-07, COMP-08 |

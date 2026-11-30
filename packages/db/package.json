@@ -12,7 +12,8 @@
     "./queries/highlights": "./src/queries/highlights.ts",
     "./queries/bookmarks": "./src/queries/bookmarks.ts",
     "./stores/editor": "./src/stores/editor-store.ts",
-    "./stores/reader": "./src/stores/reader-store.ts"
+    "./stores/reader": "./src/stores/reader-store.ts",
+    "./profiles": "./src/profiles.ts"
   },
   "dependencies": {
     "@manifest/types": "workspace:*",

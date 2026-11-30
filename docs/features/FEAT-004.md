@@ -27,6 +27,15 @@ People sign up and sign in on web and mobile with email/password or Google, get 
 
 ## Issues
 
+## Agreed interfaces
+
+- `functions/src/auth.ts` exports `provisionProfile(user, db?)` and an Auth user-created trigger. Provisioning is idempotent and reserves the initial `user_` username atomically.
+- `@manifest/db/profiles` exports `readProfile(db, uid)`, `claimUsername(db, uid, username)` and `saveProfileInterests(db, uid, interests)`. Username claims use a Firestore transaction and report a taken name as a `DbError` of kind `conflict`.
+- `POST /api/auth/session` accepts a Firebase ID token in the Authorization bearer header from the same origin and sets an HTTP-only `__session` cookie. Node middleware verifies that cookie and preserves the original path and query when redirecting. A forged, invalid or expired cookie signs the request out.
+- The harness calls the provisioning handler directly after creating an Auth emulator user. Live Google OAuth and mobile restart persistence are review-only gates.
+
+- Mobile uses Firebase Auth persistence backed by AsyncStorage and native Google Sign-In. The Google workflow requires an Expo development build and configured platform OAuth clients.
+
 ## Paths
 - functions/src/auth.ts (planned)
 - packages/db/src/profiles.ts (planned)
@@ -41,6 +50,34 @@ People sign up and sign in on web and mobile with email/password or Google, get 
 - apps/mobile/lib/auth-context.tsx
 - apps/mobile/lib/oauth.ts
 - apps/mobile/lib/firebase.ts (planned)
+- functions/package.json
+- functions/tsconfig.json
+- functions/.gitignore
+- functions/src/index.ts
+- firebase.json
+- pnpm-workspace.yaml
+- pnpm-lock.yaml
+- packages/db/package.json
+- packages/types/src/profile.ts
+- apps/web/package.json
+- apps/web/.env.example
+- apps/web/lib/server/firebase.ts (planned)
+- apps/web/lib/firebase-auth.ts (planned)
+- apps/web/lib/auth-navigation.ts (planned)
+- apps/web/components/auth/LoginForm.tsx
+- apps/web/components/auth/SignUpForm.tsx
+- apps/web/components/auth/ForgotPasswordForm.tsx
+- apps/web/app/(app)/layout.tsx
+- apps/web/components/nav/AppNav.tsx
+- apps/mobile/package.json
+- apps/mobile/app.config.js (planned)
+- apps/mobile/.env.example
+- apps/mobile/app/_layout.tsx
+- apps/mobile/app/(auth)/login.tsx
+- apps/mobile/app/(auth)/signup.tsx
+- apps/mobile/app/(auth)/forgot-password.tsx
+- apps/mobile/app/onboarding/username.tsx
+- apps/mobile/app/onboarding/interests.tsx
 - tests/acceptance/feat-004-auth.test.ts (planned)
 
 ## Open questions
