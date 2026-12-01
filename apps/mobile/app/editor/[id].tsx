@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { supabase } from "@/lib/supabase";
+import { sendPublicationTransition } from "@manifest/db/publish";
 import { useAuth } from "@/lib/auth-context";
 import { mobileFirebase } from "@/lib/firebase";
 import { readDocument, sendDocumentCommand } from "@manifest/db/documents";
@@ -356,28 +356,22 @@ export default function MobileEditorScreen() {
     scheduleSave();
   }
 
-  // ── Content state change (Fix 5 + 6: capture prev, guard against double-tap)
-  const handleStateChange = useCallback((to: ContentState) => {
+  const handleStateChange = useCallback(async (to: ContentState) => {
     if (!id || isStateChanging) return;
-    // Fix 5: capture the state we're leaving *before* the optimistic update
-    const prevState = contentState;
     setIsStateChanging(true);
-    setContentState(to);
-    supabase
-      .from("documents")
-      .update({ content_state: to, updated_at: new Date().toISOString() })
-      .eq("id", id)
-      .select("id")
-      .single()
-      .then(({ error }) => {
-        setIsStateChanging(false);
-        if (error) {
-          setContentState(prevState); // correct revert target
-          Alert.alert("Error", "Couldn't update content state. Please try again.");
-        }
-      });
-  // Fix 6: isStateChanging is read as local state but also prevents re-entry
-  }, [id, contentState, isStateChanging]);
+    try {
+      if (to === "public" && !await savePending()) {
+        Alert.alert("Couldn't publish", "Save the document before publishing.");
+        return;
+      }
+      const publication = await sendPublicationTransition(mobileFirebase().functions, id, to);
+      setContentState(publication.contentState);
+    } catch (error) {
+      Alert.alert("Couldn't change publication", error instanceof Error ? error.message : "Please try again.");
+    } finally {
+      setIsStateChanging(false);
+    }
+  }, [id, isStateChanging, savePending]);
 
   const showStateMenu = useCallback(() => {
     if (isStateChanging) return;

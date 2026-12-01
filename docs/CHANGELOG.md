@@ -44,3 +44,9 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Added validated Firebase Storage uploads and recorded intrinsic image dimensions separately from canvas geometry.
 - Removing or replacing a saved image zone cleans up the previous object after the page save.
 - Avatar uploads on web and mobile update the profile and authored documents. Local review uses Firebase emulators on the demo project.
+
+## 2026-12-02 — FEAT-007 Publish pipeline
+
+- Moved web and mobile document state transitions to an author-only Firebase service.
+- Added scheduling and cancellation for drafts. The one-minute handler rechecks each due draft inside a transaction and preserves its first published time on retries and republication.
+- Kept the live Firebase project on Spark and exercised the publish pipeline with the local emulators.

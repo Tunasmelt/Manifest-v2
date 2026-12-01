@@ -7,6 +7,14 @@
         { "fieldPath": "ownerId", "order": "ASCENDING" },
         { "fieldPath": "updatedAt", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "documents",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "contentState", "order": "ASCENDING" },
+        { "fieldPath": "scheduledPublishAt", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

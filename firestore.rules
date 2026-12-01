@@ -114,6 +114,8 @@ service cloud.firestore {
             'contentState', 'collaborators', 'scheduledPublishAt'
           ]))
           && request.resource.data.get('collaborators', {}) is map
+          && (!resource.data.get('publishingManaged', false)
+            || !changedFields().hasAny(['contentState', 'scheduledPublishAt']))
           && validContentTransition(resource.data.contentState, request.resource.data.contentState);
       }
 

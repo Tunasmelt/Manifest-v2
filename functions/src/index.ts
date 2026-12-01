@@ -2,6 +2,8 @@ import { getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { HttpsError, onCall, type FunctionsErrorCode } from "firebase-functions/v2/https";
+import { onSchedule } from "firebase-functions/v2/scheduler";
+import type { ContentState } from "../../packages/types/src/document";
 import type { DocumentCommand } from "../../packages/db/src/documents";
 import { DbError, type DbErrorKind } from "../../packages/db/src/errors";
 import {
@@ -9,6 +11,7 @@ import {
 } from "./documents";
 
 import { uploadAvatar } from "./avatars";
+import { publishScheduledDocuments, transitionDocument } from "./publish";
 import { MAX_AVATAR_BYTES, savePageWithImageCleanup } from "./uploads";
 
 export { onAuthUserCreated } from "./auth";
@@ -71,4 +74,20 @@ export const setProfileAvatar = onCall<{ base64?: unknown }>(async ({ auth, data
     if (error instanceof DbError) throw new HttpsError(errorCodes[error.kind], error.message);
     throw error;
   }
+});
+
+export const changePublication = onCall<{ documentId: string; nextState: ContentState }>(async ({ auth, data }) => {
+  if (!auth) throw new HttpsError("unauthenticated", "Sign in to publish.");
+  const db = getFirestore(getApps().find(({ name }) => name === "[DEFAULT]") ?? initializeApp());
+  try {
+    return await transitionDocument(db, auth.uid, data?.documentId, data?.nextState);
+  } catch (error) {
+    if (error instanceof DbError) throw new HttpsError(errorCodes[error.kind], error.message);
+    throw error;
+  }
+});
+
+export const scheduledPublish = onSchedule("* * * * *", async () => {
+  const db = getFirestore(getApps().find(({ name }) => name === "[DEFAULT]") ?? initializeApp());
+  await publishScheduledDocuments(db);
 });

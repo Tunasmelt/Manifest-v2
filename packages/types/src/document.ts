@@ -103,6 +103,7 @@ export const DocumentSchema = z.object({
   collaborators: z.record(z.enum(["viewer", "commenter", "editor"])).optional(),
   draftToken: z.string().uuid().optional(),
   scheduledPublishAt: z.string().datetime().optional(),
+  publishedAt: z.string().datetime().optional(),
   wordCount: z.number().int().nonnegative(),
   pageCount: z.number().int().positive(),
   readTimeMinutes: z.number().int().nonnegative().optional(),

@@ -106,7 +106,7 @@ export async function createDocument(
     } else {
       delete document.authorSummary;
     }
-    transaction.create(ref, document);
+    transaction.create(ref, { ...document, publishingManaged: true });
     transaction.create(ref.collection("pages").doc(page.id), page);
   });
   return { document, page };

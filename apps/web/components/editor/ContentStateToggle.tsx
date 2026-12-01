@@ -1,23 +1,23 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { updateContentState, updateDocumentMood } from "@/lib/actions/publish";
+import { updateContentState } from "@/lib/actions/publish";
 import { MoodPicker, type MoodTag } from "./MoodPicker";
-import type { Database } from "@manifest/db/types";
+import type { ContentState } from "@manifest/types";
+import type { Publication } from "@manifest/db/publish";
 
-type ContentState = Database["public"]["Tables"]["documents"]["Row"]["content_state"];
+
 
 // Visual state extends DB state to include the "scheduled" derived state
 type VisualState = ContentState | "scheduled";
 
 type Props = {
   documentId: string;
-  initialState: ContentState;
+  state: ContentState;
   draftToken: string | null;
   /** ISO string when this document is scheduled to publish; null otherwise */
   scheduledAt?: string | null;
-  /** Called after a successful state transition with the new state value. */
-  onStateChange?: (newState: ContentState) => void;
+  onPublicationChange: (publication: Publication) => void;
 };
 
 // ── Visual state palette ──────────────────────────────────────────────────────
@@ -70,13 +70,11 @@ const PREV_STATE: Record<ContentState, ContentState | null> = {
 
 export function ContentStateToggle({
   documentId,
-  initialState,
-  draftToken: initialToken,
+  state,
+  draftToken,
   scheduledAt,
-  onStateChange,
+  onPublicationChange,
 }: Props) {
-  const [state, setState]         = useState<ContentState>(initialState);
-  const [token, setToken]         = useState<string | null>(initialToken);
   const [showMenu, setShowMenu]   = useState(false);
   const [copied, setCopied]       = useState(false);
   const [error, setError]         = useState<string | null>(null);
@@ -97,18 +95,11 @@ export function ContentStateToggle({
   async function transition(to: ContentState, mood?: MoodTag | null) {
     setError(null);
     startTransition(async () => {
-      // Save mood first (best-effort, non-blocking on failure)
-      if (to === "public" && mood !== undefined) {
-        void updateDocumentMood(documentId, mood ?? null);
-      }
-      const res = await updateContentState(documentId, to);
-      if ("error" in res && res.error) {
+      const res = await updateContentState(documentId, to, mood);
+      if ("error" in res) {
         setError(res.error);
-      } else if ("newState" in res) {
-        const next = res.newState as ContentState;
-        setState(next);
-        if (res.draftToken) setToken(res.draftToken);
-        onStateChange?.(next);
+      } else {
+        onPublicationChange(res.publication);
       }
       setShowMoodPicker(false);
       setShowMenu(false);
@@ -122,8 +113,8 @@ export function ContentStateToggle({
   }
 
   function copyDraftLink() {
-    if (!token) return;
-    const url = `${window.location.origin}/read/${documentId}?token=${token}`;
+    if (!draftToken) return;
+    const url = `${window.location.origin}/read/${documentId}?token=${draftToken}`;
     navigator.clipboard.writeText(url).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -225,7 +216,7 @@ export function ContentStateToggle({
                 </MenuButton>
               )}
 
-              {(state === "draft" || state === "public") && token && (
+              {(state === "draft" || state === "public") && draftToken && (
                 <>
                   <div style={{ height: 1, background: "#332C25", margin: "4px 4px" }} />
                   <MenuButton onClick={copyDraftLink} icon={<LinkIcon />}>

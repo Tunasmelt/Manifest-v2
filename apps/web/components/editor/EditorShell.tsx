@@ -16,8 +16,9 @@ import { PollCreator } from "@/components/editor/PollCreator";
 import { createBrowserClient } from "@/lib/supabase/client";
 import type { Database } from "@manifest/db/types";
 import type { CanvasContent } from "@manifest/types";
+import type { Publication } from "@manifest/db/publish";
 
-type Document = Pick<Database["public"]["Tables"]["documents"]["Row"], "id" | "title" | "content_state" | "scheduled_publish_at" | "format" | "typography_preset" | "draft_token">;
+type Document = Pick<Database["public"]["Tables"]["documents"]["Row"], "id" | "title" | "content_state" | "scheduled_publish_at" | "format" | "typography_preset" | "draft_token"> & { published_at?: string | null };
 type Page = Pick<Database["public"]["Tables"]["pages"]["Row"], "id" | "position"> & { content: unknown; updatedAt?: string };
 type TypographyPreset = NonNullable<Document["typography_preset"]>;
 
@@ -30,8 +31,13 @@ export function EditorShell({ document: doc, initialPages }: Props) {
   const [title, setTitle]               = useState(doc.title);
   const titleRef                        = useRef(doc.title);
   const [metadataError, setMetadataError] = useState(false);
-  const [contentState, setContentState] = useState(doc.content_state);
-  const [scheduledAt, setScheduledAt]   = useState(doc.scheduled_publish_at ?? null);
+  const [publication, setPublication] = useState<Publication>({
+    contentState: doc.content_state,
+    draftToken: doc.draft_token,
+    scheduledPublishAt: doc.scheduled_publish_at,
+    publishedAt: doc.published_at ?? null,
+  });
+  const { contentState, draftToken, scheduledPublishAt: scheduledAt } = publication;
   const [showPublishModal, setShowPublishModal] = useState(false);
   const [focusMode, setFocusMode]               = useState(false);
   const [streak, setStreak]                     = useState(0);
@@ -207,13 +213,10 @@ export function EditorShell({ document: doc, initialPages }: Props) {
         {/* State pill */}
         <ContentStateToggle
           documentId={doc.id}
-          initialState={contentState}
-          draftToken={doc.draft_token ?? null}
+          state={contentState}
+          draftToken={draftToken}
           scheduledAt={scheduledAt}
-          onStateChange={(newState) => {
-            setContentState(newState);
-            if (newState !== "draft") setScheduledAt(null);
-          }}
+          onPublicationChange={setPublication}
         />
 
         {/* Focus mode */}
@@ -274,14 +277,9 @@ export function EditorShell({ document: doc, initialPages }: Props) {
           <PublishModal
             documentId={doc.id}
             state={contentState}
-            draftToken={doc.draft_token ?? null}
+            draftToken={draftToken}
             scheduledAt={scheduledAt}
-            onStateChange={(newState) => {
-              setContentState(newState);
-              if (newState !== "draft") setScheduledAt(null);
-            }}
-            onScheduled={setScheduledAt}
-            onCancelled={() => setScheduledAt(null)}
+            onPublicationChange={setPublication}
             onClose={() => setShowPublishModal(false)}
           />
         )}

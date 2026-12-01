@@ -41,6 +41,7 @@ export default async function EditorPage({ params }: Props) {
           content_state: document.contentState,
           scheduled_publish_at: document.scheduledPublishAt ?? null,
           draft_token: document.draftToken ?? null,
+          published_at: document.publishedAt ?? null,
         }}
         initialPages={pages}
       />

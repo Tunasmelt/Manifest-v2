@@ -45,11 +45,12 @@ export function SchedulePublishButton({
     startTransition(async () => {
       const isoString = date.toISOString();
       const res = await schedulePublish(documentId, isoString);
-      if ("error" in res && res.error) {
+      if ("error" in res) {
         setError(res.error);
       } else {
-        setScheduledAt(isoString);
-        onScheduled?.(isoString);
+        const scheduled = res.publication.scheduledPublishAt;
+        setScheduledAt(scheduled);
+        if (scheduled) onScheduled?.(scheduled);
         setOpen(false);
       }
     });
@@ -59,7 +60,7 @@ export function SchedulePublishButton({
     setCancelError(null);
     startTransition(async () => {
       const res = await cancelScheduledPublish(documentId);
-      if ("error" in res && res.error) {
+      if ("error" in res) {
         setCancelError(res.error);
       } else {
         setScheduledAt(null);

@@ -16,7 +16,8 @@
     "./profiles": "./src/profiles.ts",
     "./documents": "./src/documents.ts",
     "./pages": "./src/pages.ts",
-    "./storage": "./src/storage.ts"
+    "./storage": "./src/storage.ts",
+    "./publish": "./src/publish.ts"
   },
   "dependencies": {
     "@manifest/types": "workspace:*",

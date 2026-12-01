@@ -1,21 +1,18 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { updateContentState } from "@/lib/actions/publish";
-import { schedulePublish, cancelScheduledPublish } from "@/lib/actions/publish";
+import { createPortal } from "react-dom";
+import { updateContentState, schedulePublish, cancelScheduledPublish } from "@/lib/actions/publish";
 import { MoodPicker, type MoodTag } from "./MoodPicker";
-import type { Database } from "@manifest/db/types";
-
-type ContentState = Database["public"]["Tables"]["documents"]["Row"]["content_state"];
+import type { ContentState } from "@manifest/types";
+import type { Publication } from "@manifest/db/publish";
 
 type Props = {
   documentId:  string;
   state:       ContentState;
   draftToken:  string | null;
   scheduledAt: string | null;
-  onStateChange:  (newState: ContentState) => void;
-  onScheduled:    (iso: string) => void;
-  onCancelled:    () => void;
+  onPublicationChange: (publication: Publication) => void;
   onClose:        () => void;
 };
 
@@ -40,10 +37,8 @@ export function PublishModal({
   documentId,
   state,
   draftToken,
-  scheduledAt: initialScheduledAt,
-  onStateChange,
-  onScheduled,
-  onCancelled,
+  scheduledAt,
+  onPublicationChange,
   onClose,
 }: Props) {
   const [isPending, startTransition]   = useTransition();
@@ -51,10 +46,10 @@ export function PublishModal({
   const [showMoodPicker, setShowMoodPicker] = useState(false);
   const [pendingMood, setPendingMood]  = useState<MoodTag | null>(null);
 
-  const [scheduleMode, setScheduleMode]     = useState<"now" | "later">(initialScheduledAt ? "later" : "now");
-  const [scheduledAt, setScheduledAt]       = useState<string | null>(initialScheduledAt);
+  const [scheduleMode, setScheduleMode]     = useState<"now" | "later">(scheduledAt ? "later" : "now");
+
   const [dateInput, setDateInput] = useState(() => {
-    if (initialScheduledAt) return toDatetimeLocal(new Date(initialScheduledAt));
+    if (scheduledAt) return toDatetimeLocal(new Date(scheduledAt));
     const d = new Date();
     d.setDate(d.getDate() + 7);
     return toDatetimeLocal(d);
@@ -75,12 +70,11 @@ export function PublishModal({
   function handleStateChange(to: ContentState, mood?: MoodTag | null) {
     setError(null);
     startTransition(async () => {
-      const res = await updateContentState(documentId, to);
-      if ("error" in res && res.error) {
+      const res = await updateContentState(documentId, to, mood);
+      if ("error" in res) {
         setError(res.error);
-      } else if ("newState" in res) {
-        onStateChange(res.newState as ContentState);
-        if (to !== "draft") onCancelled(); // clear schedule
+      } else {
+        onPublicationChange(res.publication);
         onClose();
       }
       setShowMoodPicker(false);
@@ -97,24 +91,23 @@ export function PublishModal({
     startTransition(async () => {
       const iso = d.toISOString();
       const res = await schedulePublish(documentId, iso);
-      if ("error" in res && res.error) {
+      if ("error" in res) {
         setDateError(res.error);
       } else {
-        setScheduledAt(iso);
-        onScheduled(iso);
-        onClose();
+        onPublicationChange(res.publication);
       }
     });
   }
 
   function handleCancelSchedule() {
+    setError(null);
+    setDateError(null);
     startTransition(async () => {
       const res = await cancelScheduledPublish(documentId);
-      if ("error" in res && res.error) {
+      if ("error" in res) {
         setError(res.error);
       } else {
-        setScheduledAt(null);
-        onCancelled();
+        onPublicationChange(res.publication);
       }
     });
   }
@@ -130,19 +123,25 @@ export function PublishModal({
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
-  return (
+  return createPortal(
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-50"
-        style={{ background: "rgba(0,0,0,0.6)" }}
+        aria-hidden="true"
+        style={{ position: "fixed", inset: 0, zIndex: 50, background: "rgba(0,0,0,0.6)" }}
         onClick={onClose}
       />
 
       {/* Modal */}
       <div
-        className="fixed z-50 flex flex-col"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Publish settings"
         style={{
+          position:     "fixed",
+          display:      "flex",
+          flexDirection: "column",
+          zIndex:       51,
           top:          "50%",
           left:         "50%",
           transform:    "translate(-50%, -50%)",
@@ -167,6 +166,7 @@ export function PublishModal({
             Publish settings
           </span>
           <button
+            aria-label="Close"
             onClick={onClose}
             style={{ color: "#5C5648", background: "none", border: "none", cursor: "pointer", fontSize: 20, lineHeight: 1, padding: "0 2px" }}
             onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = "#C4BBA9")}
@@ -194,13 +194,13 @@ export function PublishModal({
               <div className="flex flex-col gap-2">
                 {STATES.map((s) => {
                   const isActive = state === s.id;
+                  const available = state === "draft" ? !isActive : s.id === "draft";
                   return (
                     <button
                       key={s.id}
-                      disabled={isPending}
+                      disabled={isPending || !available}
                       onClick={() => {
-                        if (isActive) return;
-                        if (s.id === "public") { setShowMoodPicker(true); return; }
+                        if (s.id === "public") { setPendingMood(null); setShowMoodPicker(true); return; }
                         void handleStateChange(s.id);
                       }}
                       style={{
@@ -211,16 +211,16 @@ export function PublishModal({
                         borderRadius: 10,
                         border:       isActive ? `1px solid ${s.dot}44` : "1px solid #332C25",
                         background:   isActive ? `${s.dot}14` : "transparent",
-                        cursor:       isActive || isPending ? "default" : "pointer",
+                        cursor:       !available || isPending ? "default" : "pointer",
                         textAlign:    "left",
                         width:        "100%",
                         transition:   "background 0.1s, border-color 0.1s",
                       }}
                       onMouseEnter={(e) => {
-                        if (!isActive && !isPending) (e.currentTarget as HTMLElement).style.background = "#26211C";
+                        if (available && !isPending) (e.currentTarget as HTMLElement).style.background = "#26211C";
                       }}
                       onMouseLeave={(e) => {
-                        if (!isActive) (e.currentTarget as HTMLElement).style.background = "transparent";
+                        if (available) (e.currentTarget as HTMLElement).style.background = "transparent";
                       }}
                     >
                       {/* Radio-like circle */}
@@ -424,7 +424,8 @@ export function PublishModal({
           </div>
         )}
       </div>
-    </>
+    </>,
+    document.body,
   );
 }
 
