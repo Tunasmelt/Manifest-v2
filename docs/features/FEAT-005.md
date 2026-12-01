@@ -28,6 +28,13 @@ An author creates a document in a format, writes on pages, reorders them, and ne
 
 ## Issues
 
+## Agreed interfaces
+
+- The trusted functions in `functions/src/documents.ts` take a Firestore Admin instance and a verified actor UID. `createDocument(db, uid, { format, typographyPreset, title? })` returns `{ document, page }`. The first page is created atomically with the document. `changeDocumentFormat(db, uid, documentId, format)` rejects a format change once the document has pages.
+- `savePageBlocks(db, uid, documentId, pageId, blocks, expectedUpdatedAt?)` validates blocks and returns the saved page. The trusted write maintains the document's `wordCount`, `pageCount`, and `readTimeMinutes` using `@manifest/core`. A supplied stale revision fails with conflict.
+- `appendPage(db, uid, documentId)` returns the newly appended page. `reorderPages(db, uid, documentId, pageIds)` takes the complete ordered list. `deletePage(db, uid, documentId, pageId)` compacts positions and preserves at least one page. `deleteDocument(db, uid, documentId)` is owner-only and recursively removes child records. Operations throw `DbError` for invalid inputs and access failures.
+- `@manifest/db/documents` exports `listAuthorDocuments(db, ownerId, { pageSize, cursor? })` and returns `{ items, nextCursor }`. The cursor contains `updatedAt` and document `id`, both descending. Web actions use the trusted service with a verified Firebase session. Mobile uses Firestore for reads and authenticated callable functions for the trusted writes.
+
 ## Paths
 - packages/db/src/documents.ts (planned)
 - packages/db/src/pages.ts (planned)
@@ -42,6 +49,21 @@ An author creates a document in a format, writes on pages, reorders them, and ne
 - apps/mobile/app/(tabs)/library/index.tsx
 - apps/mobile/app/editor/[id].tsx
 - apps/mobile/app/canvas-preview/[id].tsx
+- functions/src/index.ts
+- functions/package.json
+- functions/tsconfig.json
+- packages/db/package.json
+- packages/db/src/paginate.ts
+- packages/types/src/document.ts
+- firestore.rules
+- firestore.indexes.json
+- pnpm-lock.yaml
+- apps/web/app/(editor)/layout.tsx
+- apps/web/components/editor/canvas/Canvas.tsx
+- apps/web/components/editor/SaveIndicator.tsx
+- apps/web/hooks/use-autosave.ts
+- apps/mobile/lib/firebase.ts
+- apps/mobile/.env.example
 - tests/acceptance/feat-005-documents.test.ts (planned)
 
 ## Open questions

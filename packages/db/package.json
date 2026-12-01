@@ -13,7 +13,8 @@
     "./queries/bookmarks": "./src/queries/bookmarks.ts",
     "./stores/editor": "./src/stores/editor-store.ts",
     "./stores/reader": "./src/stores/reader-store.ts",
-    "./profiles": "./src/profiles.ts"
+    "./profiles": "./src/profiles.ts",
+    "./documents": "./src/documents.ts"
   },
   "dependencies": {
     "@manifest/types": "workspace:*",

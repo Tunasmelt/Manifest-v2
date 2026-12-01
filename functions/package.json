@@ -3,11 +3,19 @@
   "version": "0.0.1",
   "private": true,
   "main": "lib/index.js",
-  "engines": { "node": "22" },
-  "scripts": { "build": "tsc", "typecheck": "tsc --noEmit" },
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && esbuild src/index.ts --bundle --platform=node --target=node22 --format=cjs --external:firebase-admin --external:firebase-functions --outfile=lib/index.js",
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
     "firebase-admin": "14.5.1",
     "firebase-functions": "7.4.0"
   },
-  "devDependencies": { "typescript": "^5.7.0" }
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "esbuild": "0.27.0"
+  }
 }
