@@ -2,11 +2,19 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { createServerClient, getUser } from "@/lib/supabase/server";
 import { EditorShell } from "@/components/editor/EditorShell";
+import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { DbError } from "../../../../../../packages/db/src/errors";
+import { readEditableDocument } from "../../../../../../functions/src/documents";
 
 type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
+  const account = await currentAccount();
+  if (account) {
+    const result = await loadFirebaseEditor(account.uid, id);
+    return { title: result.document.title };
+  }
   const supabase = await createServerClient();
   const { data } = await supabase
     .from("documents")
@@ -18,6 +26,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function EditorPage({ params }: Props) {
   const { id } = await params;
+
+  const account = await currentAccount();
+  if (account) {
+    const { document, pages } = await loadFirebaseEditor(account.uid, id);
+    return (
+      <EditorShell
+        key={id}
+        document={{
+          id: document.id,
+          title: document.title,
+          format: document.format,
+          typography_preset: document.typographyPreset,
+          content_state: document.contentState,
+          scheduled_publish_at: document.scheduledPublishAt ?? null,
+          draft_token: document.draftToken ?? null,
+        }}
+        initialPages={pages}
+      />
+    );
+  }
 
   const user = await getUser();
   if (!user) redirect("/login");
@@ -43,8 +71,18 @@ export default async function EditorPage({ params }: Props) {
 
   return (
     <EditorShell
+      key={id}
       document={doc}
       initialPages={pages ?? []}
     />
   );
+}
+
+async function loadFirebaseEditor(uid: string, id: string) {
+  try {
+    return await readEditableDocument(firebaseDb(), uid, id);
+  } catch (error) {
+    if (error instanceof DbError && ["forbidden", "not-found", "invalid", "conflict"].includes(error.kind)) notFound();
+    throw error;
+  }
 }

@@ -1,83 +1,69 @@
-import { useState, useEffect, useCallback } from "react";
-import {
-  View,
-  Text,
-  FlatList,
-  Pressable,
-  ActivityIndicator,
-} from "react-native";
+import { useState, useCallback, useRef } from "react";
+import { ActivityIndicator, FlatList, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Link } from "expo-router";
-import { supabase } from "@/lib/supabase";
+import { Link, useFocusEffect } from "expo-router";
+import { listAuthorDocuments, type DocumentCursor } from "@manifest/db/documents";
+import type { Document } from "@manifest/types";
 import { useAuth } from "@/lib/auth-context";
-import { DocCard, type DocCardItem } from "@/components/DocCard";
+import { mobileFirebase } from "@/lib/firebase";
 
-type BookmarkRow = {
-  id:         string;
-  created_at: string;
-  documents:  DocCardItem | null;
-};
+const PAGE_SIZE = 20;
 
 export default function LibraryScreen() {
-  const { user } = useAuth();
-  const [items,      setItems]      = useState<DocCardItem[]>([]);
-  const [loading,    setLoading]    = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  // Fix 7: surface fetch errors instead of silently showing empty list
-  const [fetchError, setFetchError] = useState(false);
+  const { user, loading: authLoading } = useAuth();
+  const [items, setItems] = useState<Document[]>([]);
+  const [cursor, setCursor] = useState<DocumentCursor | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState(false);
+  const latestRequest = useRef(0);
+  const ownerId = user?.id;
 
-  const load = useCallback(async (silent = false) => {
-    // Fix 6: clear previous user's items immediately when user becomes null
-    // so the sign-out gate never flashes another user's bookmarks
-    if (!user) {
+  const load = useCallback(async (next?: DocumentCursor) => {
+    const request = ++latestRequest.current;
+    if (!ownerId) {
       setItems([]);
+      setCursor(null);
       setLoading(false);
       return;
     }
 
-    if (!silent) setLoading(true);
-    else setRefreshing(true);
-    setFetchError(false);
-
-    const { data, error } = await supabase
-      .from("bookmarks")
-      .select(
-        `id, created_at,
-         documents!bookmarks_document_id_fkey(
-           id, title, format, word_count, page_count, cover_image_url,
-           profiles!documents_owner_id_fkey(username, display_name, avatar_url)
-         )`
-      )
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      setFetchError(true);
-      setLoading(false);
-      setRefreshing(false);
-      return;
+    setLoading(!next);
+    setLoadingMore(Boolean(next));
+    setError(false);
+    try {
+      const { items: documents, nextCursor } = await listAuthorDocuments(mobileFirebase().db, ownerId, {
+        pageSize: PAGE_SIZE, cursor: next ?? null,
+      });
+      if (request !== latestRequest.current) return;
+      setItems((previous) => next ? [...previous, ...documents.filter((item) => !previous.some(({ id }) => id === item.id))] : documents);
+      setCursor(nextCursor);
+    } catch {
+      if (request === latestRequest.current) setError(true);
+    } finally {
+      if (request === latestRequest.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
+  }, [ownerId]);
 
-    const rows = ((data ?? []) as BookmarkRow[])
-      .map((b) => b.documents)
-      .filter((d): d is DocCardItem => d !== null);
+  useFocusEffect(useCallback(() => {
+    setItems([]);
+    setCursor(null);
+    void load();
+    return () => { latestRequest.current++; };
+  }, [load]));
 
-    setItems(rows);
-    setLoading(false);
-    setRefreshing(false);
-  }, [user]);
+  if (authLoading || loading) {
+    return <SafeAreaView className="flex-1 bg-paper items-center justify-center"><ActivityIndicator color="#D4A24C" /></SafeAreaView>;
+  }
 
-  useEffect(() => { void load(); }, [load]);
-
-  // ── Not signed in ──────────────────────────────────────────────────────────
-  if (!user && !loading) {
+  if (!ownerId) {
     return (
-      <SafeAreaView className="flex-1 bg-paper items-center justify-center px-8" edges={["top"]}>
-        <Text className="text-3xl mb-3" style={{ opacity: 0.15 }}>▤</Text>
+      <SafeAreaView className="flex-1 bg-paper items-center justify-center px-8">
         <Text className="text-xl font-medium text-ink text-center mb-2">Your library</Text>
-        <Text className="text-sm text-muted text-center mb-8">
-          Sign in to save documents and build your reading library.
-        </Text>
+        <Text className="text-sm text-muted text-center mb-8">Sign in to see your documents.</Text>
         <Link href="/(auth)/login" asChild>
           <Pressable className="bg-accent px-8 py-3 rounded-xl">
             <Text className="text-paper font-semibold">Sign in</Text>
@@ -89,59 +75,39 @@ export default function LibraryScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-paper" edges={["top"]}>
-      {/* Header */}
       <View className="px-5 pt-4 pb-2">
         <Text className="text-2xl font-medium text-ink">Library</Text>
-        <Text className="text-sm text-muted mt-0.5">Your saved documents</Text>
+        <Text className="text-sm text-muted mt-0.5">Your documents</Text>
       </View>
-
-      {loading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#D4A24C" />
-        </View>
-      ) : fetchError ? (
-        // Fix 7: actionable error state with retry
-        <View className="flex-1 items-center justify-center px-8">
-          <Text className="text-3xl mb-3" style={{ opacity: 0.15 }}>⚠</Text>
-          <Text className="text-base text-muted text-center mb-5">
-            Couldn&apos;t load your library.{"\n"}Check your connection and try again.
-          </Text>
-          <Pressable
-            onPress={() => void load()}
-            className="border border-border rounded-xl px-6 py-2.5"
-          >
-            <Text className="text-sm font-medium text-ink">Retry</Text>
-          </Pressable>
-        </View>
-      ) : items.length === 0 ? (
-        <View className="flex-1 items-center justify-center px-8">
-          <Text className="text-3xl mb-3" style={{ opacity: 0.15 }}>▤</Text>
-          <Text className="text-base text-muted text-center">
-            Nothing saved yet.{"\n"}Tap the bookmark icon while reading to save a document.
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          data={items}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <DocCard item={item} />}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 8 }}
-          showsVerticalScrollIndicator={false}
-          onRefresh={() => void load(true)}
-          refreshing={refreshing}
-          ListHeaderComponent={
-            <Text
-              style={{
-                fontSize: 11, color: "#6B6B6B",
-                textTransform: "uppercase", letterSpacing: 1,
-                marginBottom: 10,
-              }}
+      <FlatList
+        data={items.filter((item) => item.ownerId === ownerId)}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          <Link href={`/editor/${item.id}`} asChild>
+            <Pressable className="border border-border rounded-xl p-4">
+              <Text className="text-base font-medium text-ink">{item.title}</Text>
+              <Text className="text-sm text-muted mt-1">{item.pageCount} {item.pageCount === 1 ? "page" : "pages"} · {item.wordCount} words</Text>
+            </Pressable>
+          </Link>
+        )}
+        ListEmptyComponent={!error ? <Text className="text-muted text-center py-6">Create a document to see it here.</Text> : null}
+        ListFooterComponent={
+          error || cursor ? (
+            <Pressable
+              onPress={() => void load(cursor ?? undefined)}
+              disabled={loadingMore}
+              className="border border-border rounded-xl px-6 py-2.5 self-center"
             >
-              {items.length} saved
-            </Text>
-          }
-        />
-      )}
+              <Text className="text-sm font-medium text-ink">
+                {loadingMore ? "Loading…" : error ? "Couldn't load documents. Retry" : "Load more"}
+              </Text>
+            </Pressable>
+          ) : null
+        }
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 8 }}
+        onRefresh={() => void load()}
+        refreshing={false}
+      />
     </SafeAreaView>
   );
 }

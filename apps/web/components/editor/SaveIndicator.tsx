@@ -1,38 +1,28 @@
 "use client";
 
-type Status = "saved" | "saving" | "unsaved";
+import type { SaveStatus } from "@manifest/db/stores/editor";
 
-export function SaveIndicator({ status }: { status: Status }) {
-  if (status === "saving") {
-    return (
-      <span
-        className="flex items-center gap-1.5 text-xs shrink-0 select-none animate-pulse"
-        style={{ color: "#D4A24C", fontFamily: "var(--font-mono)", letterSpacing: "0.06em" }}
-      >
-        <span style={{ width: 5, height: 5, borderRadius: 99, background: "#D4A24C", display: "inline-block" }} />
-        Saving…
-      </span>
-    );
-  }
+const labels: Record<SaveStatus, string> = {
+  saving: "Saving…",
+  saved: "Saved",
+  unsaved: "Unsaved",
+  offline: "Offline",
+  error: "Save failed",
+};
 
-  if (status === "unsaved") {
-    return (
-      <span
-        className="text-xs shrink-0 select-none"
-        style={{ color: "#5C5648", fontFamily: "var(--font-mono)", letterSpacing: "0.06em" }}
-      >
-        Unsaved
-      </span>
-    );
-  }
-
-  // saved — subtle, stays out of the way
+export function SaveIndicator({ status }: { status: SaveStatus }) {
+  const needsAttention = status === "error" || status === "offline";
   return (
     <span
-      className="text-xs shrink-0 select-none"
-      style={{ color: "#5C5648", fontFamily: "var(--font-mono)", letterSpacing: "0.06em" }}
+      role="status"
+      className={`text-xs shrink-0 select-none ${status === "saving" ? "animate-pulse" : ""}`}
+      style={{
+        color: needsAttention || status === "saving" ? "#D4A24C" : "#8A8275",
+        fontFamily: "var(--font-mono)",
+        letterSpacing: "0.06em",
+      }}
     >
-      Saved
+      {labels[status]}
     </span>
   );
 }

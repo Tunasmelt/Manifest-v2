@@ -14,7 +14,8 @@
     "./stores/editor": "./src/stores/editor-store.ts",
     "./stores/reader": "./src/stores/reader-store.ts",
     "./profiles": "./src/profiles.ts",
-    "./documents": "./src/documents.ts"
+    "./documents": "./src/documents.ts",
+    "./pages": "./src/pages.ts"
   },
   "dependencies": {
     "@manifest/types": "workspace:*",

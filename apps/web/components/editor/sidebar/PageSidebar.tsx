@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useEditorStore } from "@manifest/db/stores/editor";
-import { savePageContent, deletePage, reorderPagePositions } from "@/lib/actions/documents";
+import { appendDocumentPage, deletePage, reorderPagePositions } from "@/lib/actions/documents";
 import type { Database } from "@manifest/db/types";
 import type { CanvasContent } from "@manifest/types";
 
@@ -32,6 +32,8 @@ export function PageSidebar({ format, documentId }: Props) {
   // ── Drag-to-reorder state ─────────────────────────────────────────────────
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const dragOverRef = useRef<number | null>(null);
+  const busy = useRef(false);
+  const [error, setError] = useState<string>();
 
   function handleDragStart(e: React.DragEvent, index: number) {
     setDragIndex(index);
@@ -51,29 +53,24 @@ export function PageSidebar({ format, documentId }: Props) {
 
     if (from === null || to === null || from === to) return;
 
-    // 1. Update store immediately (optimistic)
-    reorderPages(from, to);
-
-    // 2. Persist new order to DB using the post-reorder page IDs
-    // We need the new order — reorderPages already mutated the store, so read it after
-    // Use a setTimeout(0) to ensure we read after the Zustand update has committed
-    setTimeout(async () => {
-      const { pages: currentPages } = useEditorStore.getState();
-      const orderedIds = currentPages.map((p) => p.id);
-      await reorderPagePositions(documentId, orderedIds);
-    }, 0);
+    const orderedIds = pages.map((page) => page.id);
+    const [moved] = orderedIds.splice(from, 1);
+    if (!moved) return;
+    orderedIds.splice(to, 0, moved);
+    await changePages(async () => {
+      const result = await reorderPagePositions(documentId, orderedIds);
+      if (result.error) return result.error;
+      reorderPages(from, to);
+    });
   }
 
   // ── Add a new blank page ──────────────────────────────────────────────────
   async function handleAddPage() {
-    const id = crypto.randomUUID();
-    const position = pages.length;
-    const content: CanvasContent = { blocks: [] };
-
-    // Persist to DB first (creates the row with correct position), then add to store.
-    await savePageContent(id, content, 0, documentId, position);
-
-    addPage({ id, position, content });
+    await changePages(async () => {
+      const result = await appendDocumentPage(documentId, pages.length);
+      if (!result.page) return result.error ?? "Couldn't add page.";
+      addPage(result.page);
+    });
   }
 
   // ── Remove page ───────────────────────────────────────────────────────────
@@ -81,17 +78,24 @@ export function PageSidebar({ format, documentId }: Props) {
     e.stopPropagation();
     if (pages.length <= 1) return; // always keep at least one page
 
-    // Optimistic: remove from store immediately
-    removePage(pageId);
+    await changePages(async () => {
+      const result = await deletePage(pageId, documentId);
+      if (result.error) return result.error;
+      removePage(pageId);
+    });
+  }
 
-    // Persist deletion
-    const result = await deletePage(pageId, documentId);
-    if (result.error) {
-      console.error("[PageSidebar] deletePage failed:", result.error);
-      // Note: we don't restore the page in the store on error — the user has
-      // already navigated away from it. On next reload the page would reappear.
-      // A more robust solution would use optimistic rollback, but the UX cost
-      // here is low (stale page reappears only if the user refreshes).
+  async function changePages(change: () => Promise<string | void>) {
+    if (busy.current) return;
+    busy.current = true;
+    setError(undefined);
+    try {
+      const message = await change();
+      if (message) setError(message);
+    } catch {
+      setError("Couldn't update pages. Try again.");
+    } finally {
+      busy.current = false;
     }
   }
 
@@ -169,6 +173,8 @@ export function PageSidebar({ format, documentId }: Props) {
           );
         })}
       </div>
+
+      {error && <p role="alert" className="p-2 text-xs text-[#D4A24C]">{error}</p>}
 
       {/* Add page button */}
       <div className="p-2 shrink-0" style={{ borderTop: "1px solid #332C25" }}>

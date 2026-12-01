@@ -1,129 +1,124 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { useEditorStore } from "@manifest/db/stores/editor";
+import { useEffect } from "react";
+import { useEditorStore, type StorePage } from "@manifest/db/stores/editor";
 import { savePageContent } from "@/lib/actions/documents";
 
 const AUTOSAVE_DELAY_MS = 3000;
 
-/**
- * Watches the active page content. Whenever the content changes (store marks
- * it as "unsaved"), a debounced save fires after AUTOSAVE_DELAY_MS.
- *
- * Key design decisions:
- * - We watch content identity via a ref (not saveStatus) to avoid the
- *   self-cancellation bug where setSaveStatus("saving") triggers a re-run
- *   that immediately cancels its own timer.
- * - "saving" / "saved" / "unsaved" status is updated outside the debounce
- *   trigger path so it doesn't create feedback loops.
- */
 export function useAutosave(documentId: string) {
-  const { pages, activePageIndex, setSaveStatus } = useEditorStore();
-
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Track the content string of the last successfully saved version
-  const lastSavedContentRef = useRef<string>("");
-  // Track whether a save is currently in-flight (prevents double saves)
-  const savingRef = useRef(false);
-
-  const activePage = pages[activePageIndex];
-
   useEffect(() => {
-    if (!activePage) return;
+    const pending = new Map<string, StorePage>();
+    const revisions = new Map<string, string>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let saving = false;
+    let stopped = false;
+    const { setSaveStatus } = useEditorStore.getState();
 
-    const contentStr = JSON.stringify(activePage.content);
-
-    // Nothing changed since last save
-    if (contentStr === lastSavedContentRef.current) return;
-
-    // Clear any previously scheduled save
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(() => void save(), AUTOSAVE_DELAY_MS);
     }
 
-    // Schedule the debounced save
-    timerRef.current = setTimeout(async () => {
-      // Another save already running — re-schedule
-      if (savingRef.current) {
-        timerRef.current = setTimeout(async () => {
-          await doSave(contentStr);
-        }, AUTOSAVE_DELAY_MS);
+    async function save() {
+      if (stopped || saving || pending.size === 0) return;
+      if (!navigator.onLine) {
+        setSaveStatus("offline");
         return;
       }
-      await doSave(contentStr);
-    }, AUTOSAVE_DELAY_MS);
-
-    // Cleanup: cancel timer when page changes or component unmounts.
-    // Does NOT fire on every saveStatus change, breaking the old loop.
-    return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
+      saving = true;
+      setSaveStatus("saving");
+      let failed = false;
+      const batch = [...pending];
+      for (const [id, page] of batch) {
+        if (stopped || pending.get(id) !== page) continue;
+        try {
+          const result = await savePageContent(
+            id, page.content, countWords(page.content), documentId, page.position, revisions.get(id) ?? page.updatedAt,
+          );
+          if (stopped) return;
+          if (result.error) {
+            failed = true;
+            setSaveStatus(result.kind === "network" || !navigator.onLine ? "offline" : "error");
+          } else {
+            if (result.updatedAt) revisions.set(id, result.updatedAt);
+            if (pending.get(id) === page) pending.delete(id);
+          }
+        } catch {
+          if (stopped) return;
+          failed = true;
+          setSaveStatus(navigator.onLine ? "error" : "offline");
+        }
       }
+      saving = false;
+      if (stopped) return;
+      if (!pending.size) setSaveStatus("saved");
+      else if (!failed || [...pending].some(([id, page]) => !batch.some(([savedId, savedPage]) => id === savedId && page === savedPage))) schedule();
+    }
+
+    const unsubscribe = useEditorStore.subscribe((state, previous) => {
+      if (state.documentId !== documentId || state.pages === previous.pages) return;
+      const previousById = new Map(previous.pages.map((page) => [page.id, page]));
+      const currentIds = new Set(state.pages.map(({ id }) => id));
+      for (const id of pending.keys()) {
+        if (!currentIds.has(id)) pending.delete(id);
+      }
+      let edited = false;
+      for (const page of state.pages) {
+        const before = previousById.get(page.id);
+        if (before && before.content !== page.content) {
+          pending.set(page.id, page);
+          edited = true;
+        }
+      }
+      if (edited) {
+        if (!navigator.onLine) setSaveStatus("offline");
+        else schedule();
+      } else if (!pending.size && !saving && previousById.size > state.pages.length) {
+        setSaveStatus("saved");
+      }
+    });
+
+    function markOffline() {
+      if (pending.size) setSaveStatus("offline");
+    }
+
+    function warnUnsaved(event: BeforeUnloadEvent) {
+      if (!pending.size) return;
+      event.preventDefault();
+      event.returnValue = "";
+    }
+
+    window.addEventListener("online", schedule);
+    window.addEventListener("offline", markOffline);
+    window.addEventListener("beforeunload", warnUnsaved);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      unsubscribe();
+      window.removeEventListener("online", schedule);
+      window.removeEventListener("offline", markOffline);
+      window.removeEventListener("beforeunload", warnUnsaved);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activePage?.id, activePage?.content, documentId]);
-
-  async function doSave(contentStr: string) {
-    if (!activePage) return;
-    savingRef.current = true;
-    setSaveStatus("saving");
-
-    const wordCount = countWords(activePage.content);
-
-    const result = await savePageContent(
-      activePage.id,
-      activePage.content,
-      wordCount,
-      documentId
-    );
-
-    savingRef.current = false;
-
-    if (!result.error) {
-      lastSavedContentRef.current = contentStr;
-      setSaveStatus("saved");
-    } else {
-      // Revert so the indicator shows unsaved and user can retry
-      setSaveStatus("unsaved");
-      console.error("[autosave]", result.error);
-    }
-  }
+  }, [documentId]);
 }
 
-// ── Word count helpers ────────────────────────────────────────────────────────
-
-function countWords(content: { blocks: unknown[] }): number {
-  let total = 0;
-  for (const block of content.blocks) {
-    if (
-      typeof block === "object" &&
-      block !== null &&
-      "type" in block &&
-      (block as { type: string }).type === "text" &&
-      "content" in block
-    ) {
-      const raw = (block as { content: unknown }).content;
-      const text = typeof raw === "string" ? extractTextFromTipTap(raw) : "";
-      total += text.trim().split(/\s+/).filter(Boolean).length;
+function countWords(content: StorePage["content"]): number {
+  return content.blocks.reduce((total, block) => {
+    if (block.type !== "text") return total;
+    let text = block.content;
+    try {
+      text = collectText(JSON.parse(text));
+    } catch {
+      // Older editor records can store plain text.
     }
-  }
-  return total;
-}
-
-function extractTextFromTipTap(json: string): string {
-  try {
-    return collectText(JSON.parse(json));
-  } catch {
-    return json;
-  }
+    return total + text.split(/\s+/).filter(Boolean).length;
+  }, 0);
 }
 
 function collectText(node: unknown): string {
   if (typeof node !== "object" || node === null) return "";
-  const n = node as Record<string, unknown>;
-  if (n["type"] === "text" && typeof n["text"] === "string") return n["text"];
-  const children = Array.isArray(n["content"]) ? (n["content"] as unknown[]) : [];
-  return children.map(collectText).join(" ");
+  const { type, text, content } = node as Record<string, unknown>;
+  if (type === "text" && typeof text === "string") return text;
+  return Array.isArray(content) ? content.map(collectText).join(" ") : "";
 }

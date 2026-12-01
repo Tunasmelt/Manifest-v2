@@ -3,8 +3,9 @@ import { initializeApp } from "firebase/app";
 import * as authSdk from "firebase/auth";
 import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
 import { Platform } from "react-native";
+import { connectFunctionsEmulator, getFunctions, type Functions } from "firebase/functions";
 
-let services: { auth: authSdk.Auth; db: Firestore } | undefined;
+let services: { auth: authSdk.Auth; db: Firestore; functions: Functions } | undefined;
 
 export function mobileFirebase() {
   if (services) return services;
@@ -15,11 +16,14 @@ export function mobileFirebase() {
   const config = { apiKey, projectId, ...(authDomain && { authDomain }) };
   const authEmulator = process.env.EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR_URL;
   const firestoreEmulator = process.env.EXPO_PUBLIC_FIRESTORE_EMULATOR_HOST;
-  if ((authEmulator || firestoreEmulator) && !config.projectId.startsWith("demo-")) {
+  const functionsEmulator = process.env.EXPO_PUBLIC_FIREBASE_FUNCTIONS_EMULATOR_HOST;
+  if ((authEmulator || firestoreEmulator || functionsEmulator) && !config.projectId.startsWith("demo-")) {
     throw new Error("Firebase emulators require a demo project.");
   }
   const endpoint = firestoreEmulator ? new URL("http://" + firestoreEmulator) : null;
   if (endpoint && !endpoint.port) throw new Error("Firestore emulator requires a port.");
+  const functionsEndpoint = functionsEmulator ? new URL("http://" + functionsEmulator) : null;
+  if (functionsEndpoint && !functionsEndpoint.port) throw new Error("Functions emulator requires a port.");
 
   const app = initializeApp(config, "manifest-mobile");
   // Metro loads Firebase Auth's React Native export. Firebase's public typings are web-first.
@@ -34,7 +38,9 @@ export function mobileFirebase() {
   if (authEmulator) authSdk.connectAuthEmulator(auth, authEmulator, { disableWarnings: true });
   const db = getFirestore(app);
   if (endpoint) connectFirestoreEmulator(db, endpoint.hostname, Number(endpoint.port));
-  return services = { auth, db };
+  const functions = getFunctions(app);
+  if (functionsEndpoint) connectFunctionsEmulator(functions, functionsEndpoint.hostname, Number(functionsEndpoint.port));
+  return services = { auth, db, functions };
 }
 
 export function authFailureMessage(error: unknown, fallback: string) {

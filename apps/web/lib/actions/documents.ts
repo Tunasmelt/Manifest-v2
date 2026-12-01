@@ -3,6 +3,15 @@
 import { redirect } from "next/navigation";
 import { createServerClient, getUser } from "@/lib/supabase/server";
 import type { Database } from "@manifest/db/types";
+import type { Page } from "@manifest/types";
+import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { DbError, type DbErrorKind } from "../../../../packages/db/src/errors";
+import * as documents from "../../../../functions/src/documents";
+
+function actionError(error: unknown) {
+  const failure = DbError.from(error);
+  return { error: failure.kind === "unknown" ? "Couldn't save your changes." : failure.message, kind: failure.kind };
+}
 
 type CanvasFormat = Database["public"]["Tables"]["documents"]["Row"]["format"];
 type TypographyPreset = Database["public"]["Tables"]["documents"]["Row"]["typography_preset"];
@@ -11,7 +20,18 @@ const EMPTY_PAGE_CONTENT = { blocks: [] };
 
 // ─── Create ────────────────────────────────────────────────────────────────
 
-export async function createDocument(format: CanvasFormat) {
+export async function createDocument(format: CanvasFormat, typographyPreset: TypographyPreset = "novel") {
+  const account = await currentAccount();
+  if (account) {
+    let id: string;
+    try {
+      const { document } = await documents.createDocument(firebaseDb(), account.uid, { format, typographyPreset });
+      id = document.id;
+    } catch (error) {
+      return actionError(error);
+    }
+    redirect(`/editor/${id}`);
+  }
   const supabase = await createServerClient();
   const user = await getUser();
   if (!user) redirect("/login");
@@ -23,7 +43,7 @@ export async function createDocument(format: CanvasFormat) {
       owner_id: user.id,
       title: "Untitled",
       format,
-      typography_preset: "novel",
+      typography_preset: typographyPreset,
       content_state: "private",
     })
     .select()
@@ -54,6 +74,15 @@ export async function createDocument(format: CanvasFormat) {
 // ─── Title ─────────────────────────────────────────────────────────────────
 
 export async function updateDocumentTitle(documentId: string, title: string) {
+  const account = await currentAccount();
+  if (account) {
+    try {
+      await documents.updateDocumentMetadata(firebaseDb(), account.uid, documentId, { title });
+      return { ok: true };
+    } catch (error) {
+      return actionError(error);
+    }
+  }
   const supabase = await createServerClient();
   const user = await getUser();
   if (!user) return { error: "Unauthenticated" };
@@ -76,6 +105,15 @@ export async function updateTypographyPreset(
   documentId: string,
   preset: TypographyPreset
 ) {
+  const account = await currentAccount();
+  if (account) {
+    try {
+      await documents.updateDocumentMetadata(firebaseDb(), account.uid, documentId, { typographyPreset: preset });
+      return { ok: true };
+    } catch (error) {
+      return actionError(error);
+    }
+  }
   const supabase = await createServerClient();
   const user = await getUser();
   if (!user) return { error: "Unauthenticated" };
@@ -98,7 +136,18 @@ export async function savePageContent(
   wordCount: number,
   documentId: string,
   position?: number,
-) {
+  expectedUpdatedAt?: string,
+): Promise<{ ok?: boolean; updatedAt?: string; error?: string; kind?: DbErrorKind }> {
+  const account = await currentAccount();
+  if (account) {
+    try {
+      const blocks = (content as { blocks?: unknown } | null)?.blocks;
+      const page = await documents.savePageBlocks(firebaseDb(), account.uid, documentId, pageId, blocks, expectedUpdatedAt);
+      return { ok: true, updatedAt: page.updatedAt };
+    } catch (error) {
+      return actionError(error);
+    }
+  }
   const supabase = await createServerClient();
   const user = await getUser();
   if (!user) return { error: "Unauthenticated" };
@@ -145,7 +194,31 @@ export async function savePageContent(
 
 // ─── Page management ───────────────────────────────────────────────────────
 
+export async function appendDocumentPage(documentId: string, position: number): Promise<{ page?: Pick<Page, "id" | "position" | "content"> & { updatedAt?: string }; error?: string }> {
+  const account = await currentAccount();
+  if (account) {
+    try {
+      return { page: await documents.appendPage(firebaseDb(), account.uid, documentId) };
+    } catch (error) {
+      return actionError(error);
+    }
+  }
+  const id = crypto.randomUUID();
+  const result = await savePageContent(id, EMPTY_PAGE_CONTENT, 0, documentId, position);
+  if (result.error) return { error: result.error };
+  return { page: { id, position, content: EMPTY_PAGE_CONTENT } };
+}
+
 export async function deletePage(pageId: string, documentId: string) {
+  const account = await currentAccount();
+  if (account) {
+    try {
+      await documents.deletePage(firebaseDb(), account.uid, documentId, pageId);
+      return { ok: true };
+    } catch (error) {
+      return actionError(error);
+    }
+  }
   const supabase = await createServerClient();
   const user = await getUser();
   if (!user) return { error: "Unauthenticated" };
@@ -174,6 +247,15 @@ export async function reorderPagePositions(
   documentId: string,
   orderedPageIds: string[]
 ) {
+  const account = await currentAccount();
+  if (account) {
+    try {
+      await documents.reorderPages(firebaseDb(), account.uid, documentId, orderedPageIds);
+      return { ok: true };
+    } catch (error) {
+      return actionError(error);
+    }
+  }
   const supabase = await createServerClient();
   const user = await getUser();
   if (!user) return { error: "Unauthenticated" };
@@ -206,6 +288,15 @@ export async function reorderPagePositions(
 // ─── Delete ────────────────────────────────────────────────────────────────
 
 export async function deleteDocument(documentId: string) {
+  const account = await currentAccount();
+  if (account) {
+    try {
+      await documents.deleteDocument(firebaseDb(), account.uid, documentId);
+      return { ok: true };
+    } catch (error) {
+      return actionError(error);
+    }
+  }
   const supabase = await createServerClient();
   const user = await getUser();
   if (!user) return { error: "Unauthenticated" };

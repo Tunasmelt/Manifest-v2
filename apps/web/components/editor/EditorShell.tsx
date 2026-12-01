@@ -17,8 +17,8 @@ import { createBrowserClient } from "@/lib/supabase/client";
 import type { Database } from "@manifest/db/types";
 import type { CanvasContent } from "@manifest/types";
 
-type Document = Database["public"]["Tables"]["documents"]["Row"];
-type Page     = Database["public"]["Tables"]["pages"]["Row"];
+type Document = Pick<Database["public"]["Tables"]["documents"]["Row"], "id" | "title" | "content_state" | "scheduled_publish_at" | "format" | "typography_preset" | "draft_token">;
+type Page = Pick<Database["public"]["Tables"]["pages"]["Row"], "id" | "position"> & { content: unknown; updatedAt?: string };
 type TypographyPreset = NonNullable<Document["typography_preset"]>;
 
 type Props = {
@@ -29,6 +29,7 @@ type Props = {
 export function EditorShell({ document: doc, initialPages }: Props) {
   const [title, setTitle]               = useState(doc.title);
   const titleRef                        = useRef(doc.title);
+  const [metadataError, setMetadataError] = useState(false);
   const [contentState, setContentState] = useState(doc.content_state);
   const [scheduledAt, setScheduledAt]   = useState(doc.scheduled_publish_at ?? null);
   const [showPublishModal, setShowPublishModal] = useState(false);
@@ -47,6 +48,7 @@ export function EditorShell({ document: doc, initialPages }: Props) {
       initialPages.map((p) => ({
         id:       p.id,
         position: p.position,
+        ...(p.updatedAt !== undefined && { updatedAt: p.updatedAt }),
         content:  (p.content ?? { blocks: [] }) as CanvasContent,
       }))
     );
@@ -56,8 +58,15 @@ export function EditorShell({ document: doc, initialPages }: Props) {
   // Debounced title autosave (2 s)
   useEffect(() => {
     if (title === titleRef.current) return;
-    titleRef.current = title;
-    const t = setTimeout(() => updateDocumentTitle(doc.id, title), 2000);
+    const t = setTimeout(async () => {
+      try {
+        const result = await updateDocumentTitle(doc.id, title);
+        setMetadataError(Boolean(result.error));
+        if (!result.error) titleRef.current = title;
+      } catch {
+        setMetadataError(true);
+      }
+    }, 2000);
     return () => clearTimeout(t);
   }, [title, doc.id]);
 
@@ -110,8 +119,13 @@ export function EditorShell({ document: doc, initialPages }: Props) {
   }, []);
 
   async function handlePresetChange(preset: TypographyPreset) {
-    setTypographyPreset(preset);
-    await updateTypographyPreset(doc.id, preset);
+    try {
+      const result = await updateTypographyPreset(doc.id, preset);
+      setMetadataError(Boolean(result.error));
+      if (!result.error) setTypographyPreset(preset);
+    } catch {
+      setMetadataError(true);
+    }
   }
 
   return (
@@ -151,7 +165,7 @@ export function EditorShell({ document: doc, initialPages }: Props) {
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          onBlur={() => updateDocumentTitle(doc.id, title)}
+
           placeholder="Untitled"
           maxLength={120}
           spellCheck={false}
@@ -170,7 +184,7 @@ export function EditorShell({ document: doc, initialPages }: Props) {
         <Divider />
 
         {/* Save indicator */}
-        <SaveIndicator status={saveStatus} />
+        <SaveIndicator status={metadataError && saveStatus === "saved" ? "error" : saveStatus} />
 
         <Divider />
 

@@ -32,3 +32,9 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Added Firebase sign-in, profile provisioning, atomic username claims and profile interests.
 - Added Firebase session cookies and onboarding redirects on web. Mobile uses persistent Firebase Auth and native Google Sign-In.
 - Existing feature data paths move over in their assigned slices. Web and native sign-in remain explicit review gates.
+
+## 2026-12-02 — FEAT-005 Documents and pages
+
+- Moved document creation, author listing, page editing, ordering, and deletion to Firestore.
+- Document creation writes the private document and first page together. Trusted writes validate page content and update counts and reading time.
+- Connected web document creation and autosave, and mobile creation, library, editor, and canvas preview to the Firebase data layer.

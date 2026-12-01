@@ -69,12 +69,12 @@ service cloud.firestore {
     }
 
     function canReadDocument(document) {
-      return document.contentState == 'public' || isUser(document.ownerId)
-        || collaboratorRole(document) in ['viewer', 'commenter', 'editor'];
+      return isUser(document.ownerId) || (document.get('deleting', null) == null && (document.contentState == 'public'
+        || collaboratorRole(document) in ['viewer', 'commenter', 'editor']));
     }
 
     function canEditDocument(document) {
-      return isUser(document.ownerId) || collaboratorRole(document) == 'editor';
+      return document.get('deleting', null) == null && (isUser(document.ownerId) || collaboratorRole(document) == 'editor');
     }
 
     function editableDocumentFields() {
@@ -129,7 +129,8 @@ service cloud.firestore {
 
       match /highlights/{highlightId} {
         allow read, delete: if isUser(resource.data.userId);
-        allow create: if isUser(request.resource.data.userId);
+        allow create: if isUser(request.resource.data.userId)
+          && get(/databases/$(database)/documents/documents/$(documentId)).data.get('deleting', null) == null;
         allow update: if isUser(resource.data.userId)
           && request.resource.data.userId == resource.data.userId;
       }

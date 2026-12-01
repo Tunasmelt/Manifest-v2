@@ -1,12 +1,13 @@
 import { create } from "zustand";
 import type { CanvasBlock, CanvasContent, CanvasFormat, HighlightBlock, ImageZoneBlock, QuoteBlock, TextBlock, TypographyPreset } from "@manifest/types";
 
-export type SaveStatus = "saved" | "saving" | "unsaved";
+export type SaveStatus = "saved" | "saving" | "unsaved" | "offline" | "error";
 
 export type StorePage = {
   id: string;
   position: number;
   content: CanvasContent;
+  updatedAt?: string;
 };
 
 type EditorState = {
@@ -81,14 +82,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set((state) => ({
       pages: [...state.pages, page],
       activePageIndex: state.pages.length, // jump to new page
-      saveStatus: "unsaved",
     })),
 
   removePage: (pageId) =>
     set((state) => {
       const pages = state.pages.filter((p) => p.id !== pageId);
       const idx = Math.min(state.activePageIndex, pages.length - 1);
-      return { pages, activePageIndex: Math.max(0, idx), saveStatus: "unsaved" };
+      return { pages: pages.map((page, position) => ({ ...page, position })), activePageIndex: Math.max(0, idx) };
     }),
 
   reorderPages: (fromIndex, toIndex) =>
@@ -98,7 +98,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       pages.splice(toIndex, 0, moved!);
       // Re-assign positions
       const reindexed = pages.map((p, i) => ({ ...p, position: i }));
-      return { pages: reindexed, activePageIndex: toIndex, saveStatus: "unsaved" };
+      return { pages: reindexed, activePageIndex: toIndex };
     }),
 
   // ── Blocks ─────────────────────────────────────────────────────────────────
