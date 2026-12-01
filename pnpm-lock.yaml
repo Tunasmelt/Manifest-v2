@@ -41,6 +41,9 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@babel/runtime':
+        specifier: ^7.29.2
+        version: 7.29.2
       '@manifest/config':
         specifier: workspace:*
         version: link:../../packages/config
