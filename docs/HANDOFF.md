@@ -18,3 +18,10 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - REQ-023.b still needs an on-device run of editing, Back with pending changes, and canvas preview. FEAT-005 remains verified. Its branch is based on `feat/feat-004`.
 - Follow-up emulator review ran the mobile Firebase initialization and shared data layer against local Auth, Firestore, and Functions under `demo-manifest`. Signup fired `onAuthUserCreated` and created the profile and username reservation without seeding. The callable created a private document, saved text and counts, updated metadata, appended and reordered pages, and persisted page and document deletion. Signed-out, other-user, direct counter, stale, and invalid writes were rejected.
 - The follow-up ran the mobile data layer in Node with the platform adapter stubbed. The Android screen and canvas preview review stays open. No live Firebase resources or billing settings changed.
+
+## FEAT-006 review
+
+- Solo Harness accepted source commit `ae5fd3a` on `feat/feat-006` against `FEAT-006-b1`. All four frozen cases and 21 unit tests passed. The full suite passed all 71 tests.
+- Browser review placed and resized an image zone, rejected text named as a PNG, rendered a validated image after reload, and confirmed removal of the Storage object. Web avatar upload persisted after reload.
+- The mobile avatar callable rejected signed-out and invalid requests, then persisted a valid image and profile URL. Both app typechecks, the Functions build, and Android JavaScript debug export passed. Android photo picker and canvas rendering still need a device run.
+- Verification used only the `demo-manifest` Firebase emulators. The live project remains on Spark. The branch is based on `feat/feat-005`.
