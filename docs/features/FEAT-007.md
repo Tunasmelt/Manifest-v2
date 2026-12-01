@@ -25,6 +25,12 @@ An author moves a document private → draft → public, can roll back at any ti
 
 ## Issues
 
+## Agreed interfaces
+
+- `functions/src/publish.ts` exposes `transitionDocument(db, uid, id, nextState, now?)`, `scheduleDocumentPublish(db, uid, id, publishAt, now?)`, and `cancelDocumentPublish(db, uid, id, now?)`. An optional `now` is a Date, `publishAt` is an ISO timestamp, and errors are `DbError`. Only the author can change publication. Each operation returns `{ contentState, draftToken, scheduledPublishAt, publishedAt }` with absent values returned as null.
+- Scheduling a private document moves it to draft in the same transaction, matching the current editor flow. Scheduling rejects public documents and times at or before the current time. Cancellation leaves the document a draft. State changes clear the schedule. The first public transition sets `publishedAt`, and later transitions preserve it.
+- `publishScheduledDocuments(db, now?)` returns the count of due drafts published. It rechecks state and due time inside the write transaction. Scheduled timestamps are stored in UTC, and the cutoff includes timestamps equal to `now`. The production handler runs every minute once deployed. Local verification invokes the handler explicitly while the live Firebase project stays on Spark.
+
 ## Paths
 - packages/db/src/publish.ts (planned)
 - functions/src/publish.ts (planned)
@@ -33,6 +39,15 @@ An author moves a document private → draft → public, can roll back at any ti
 - apps/web/components/editor/ContentStateToggle.tsx
 - apps/web/components/editor/SchedulePublishButton.tsx
 - apps/web/components/editor/PublishModal.tsx
+- functions/src/index.ts
+- functions/src/documents.ts
+- firestore.indexes.json
+- firestore.rules
+- packages/db/package.json
+- packages/types/src/document.ts
+- apps/web/components/editor/EditorShell.tsx
+- apps/mobile/app/editor/[id].tsx
+- apps/web/app/(editor)/editor/[id]/page.tsx
 - tests/acceptance/feat-007-publish.test.ts (planned)
 
 ## Open questions
