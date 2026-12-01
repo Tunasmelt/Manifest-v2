@@ -17,6 +17,7 @@
   "dependencies": {
     "@manifest/types": "workspace:*",
     "@supabase/supabase-js": "^2.47.0",
+    "firebase": "13.4.0",
     "zustand": "^5.0.0"
   }
 }

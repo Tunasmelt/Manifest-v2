@@ -87,7 +87,7 @@ export type Page = z.infer<typeof PageSchema>;
 
 export const DocumentSchema = z.object({
   id: z.string().uuid(),
-  ownerId: z.string().uuid(),
+  ownerId: z.string().min(1),
   title: z.string(),
   format: CanvasFormatSchema,
   typographyPreset: TypographyPresetSchema,

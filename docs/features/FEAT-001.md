@@ -38,7 +38,10 @@ One tested home for the pure rules every surface shares, ported from Manifest v1
 - packages/core/src/image.ts (planned)
 - packages/core/src/constants.ts (planned)
 - tests/acceptance/feat-001-core.test.ts (planned)
-- tests/acceptance/fixtures (planned)
+- tests/acceptance/fixtures/pixel.jpg (planned)
+- tests/acceptance/fixtures/pixel.png (planned)
+- tests/acceptance/fixtures/pixel.webp (planned)
+- tests/acceptance/fixtures/pixel-lossless.webp (planned)
 
 ## Open questions
 - none
