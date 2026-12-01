@@ -4,8 +4,10 @@ import { countWords, estimateReadMinutes } from "../../packages/core/src";
 import { DbError } from "../../packages/db/src/errors";
 import {
   CanvasContentSchema, CanvasFormatSchema, DocumentSchema, PageSchema, TypographyPresetSchema,
-  type CanvasFormat, type Document, type Page, type TypographyPreset,
+  type CanvasContent, type CanvasFormat, type Document, type Page, type TypographyPreset,
 } from "../../packages/types/src/document";
+
+import { ProfileSchema } from "../../packages/types/src/profile";
 
 type Schema<T> = { safeParse(value: unknown): { success: true; data: T } | { success: false } };
 type DocumentRef = DocumentReference;
@@ -96,10 +98,17 @@ export async function createDocument(
   };
   const page = blankPage(document.id, 0, now);
   const ref = db.collection("documents").doc(document.id);
-  const batch = db.batch();
-  batch.create(ref, document);
-  batch.create(ref.collection("pages").doc(page.id), page);
-  await batch.commit();
+  await db.runTransaction(async (transaction) => {
+    const profile = ProfileSchema.safeParse((await transaction.get(db.collection("users").doc(uid))).data());
+    if (profile.success) {
+      const { username, displayName, avatarUrl } = profile.data;
+      document.authorSummary = { username, displayName, ...(avatarUrl && { avatarUrl }) };
+    } else {
+      delete document.authorSummary;
+    }
+    transaction.create(ref, document);
+    transaction.create(ref.collection("pages").doc(page.id), page);
+  });
   return { document, page };
 }
 
@@ -147,6 +156,7 @@ export async function changeDocumentFormat(db: Firestore, uid: string, documentI
 
 export async function savePageBlocks(
   db: Firestore, uid: string, documentId: string, pageId: string, blocks: unknown, expectedUpdatedAt?: string,
+  beforeWrite?: (document: Document, original: Page, content: CanvasContent) => Promise<void>,
 ): Promise<Page> {
   actor(uid);
   const content = validated(CanvasContentSchema, { blocks }, "Invalid page blocks.");
@@ -162,6 +172,7 @@ export async function savePageBlocks(
     if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== original.updatedAt) {
       throw new DbError("This page changed since it was loaded.", "conflict");
     }
+    await beforeWrite?.(document, original, content);
     const updatedAt = revision(original.updatedAt > document.updatedAt ? original.updatedAt : document.updatedAt);
     const page = { ...original, content, updatedAt };
     pages[index] = page;

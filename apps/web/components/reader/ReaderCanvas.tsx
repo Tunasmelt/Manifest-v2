@@ -150,8 +150,8 @@ function ReaderBlock({
     );
   }
 
-  if (block.type === "image" && block.storagePath) {
-    const imageUrl = `${SUPABASE_URL}/storage/v1/object/public/document-images/${block.storagePath}`;
+  if (block.type === "image" && (block.imageUrl || block.storagePath)) {
+    const imageUrl = block.imageUrl ?? `${SUPABASE_URL}/storage/v1/object/public/document-images/${block.storagePath}`;
     return (
       <div className="absolute overflow-hidden" style={{ ...style, height: `${block.height}%` }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -4,9 +4,13 @@ import { isClaimableUsername } from "@manifest/db/profiles";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { onboardingPath, sanitiseNext } from "@/lib/auth-navigation";
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { currentAccount, firebaseBucket, firebaseDb } from "@/lib/server/firebase";
 import { createServerClient } from "@/lib/supabase/server";
 import { validateImageFile } from "@/lib/validate-image";
+import { FieldValue } from "firebase-admin/firestore";
+import { uploadAvatar as storeAvatar } from "../../../../functions/src/avatars";
+import { MAX_AVATAR_BYTES } from "../../../../functions/src/uploads";
+import { DbError } from "../../../../packages/db/src/errors";
 
 export async function claimUsername(formData: FormData) {
   const username = String(formData.get("username") ?? "").trim().toLowerCase();
@@ -70,7 +74,7 @@ export async function saveInterests(formData: FormData) {
 
 
 export async function updateProfileData(opts: { displayName: string; bio: string }) {
-  return updateProfileFields(opts.displayName, opts.bio);
+  return updateProfileFields(opts.displayName.trim(), opts.bio.trim());
 }
 
 export async function updateProfile(formData: FormData) {
@@ -87,12 +91,7 @@ export async function updateProfile(formData: FormData) {
     return { error: "Bio must be 300 characters or fewer." };
   }
 
-  const supabase = await createServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
 
-  if (!user) redirect("/login");
 
   return updateProfileFields(displayName, bio);
 }
@@ -102,6 +101,23 @@ export async function updateProfile(formData: FormData) {
 export async function uploadAvatar(
   formData: FormData
 ): Promise<{ url: string } | { error: string }> {
+  const account = await currentAccount();
+  if (account) {
+    const file = formData.get("file");
+    if (!(file instanceof File)) return { error: "No file provided." };
+    if (file.size > MAX_AVATAR_BYTES) return { error: "Avatar must be 5 MB or smaller." };
+    try {
+      const bucket = firebaseBucket();
+      if (!bucket) return { error: "Image storage is unavailable." };
+      const result = await storeAvatar(firebaseDb(), bucket, account.uid, new Uint8Array(await file.arrayBuffer()));
+      revalidatePath("/settings/profile");
+      revalidatePath("/profile");
+      return result;
+    } catch (error) {
+      const failure = DbError.from(error);
+      return { error: failure.kind === "unknown" ? "Couldn't upload the avatar." : failure.message };
+    }
+  }
   const supabase = await createServerClient();
   const {
     data: { user },
@@ -189,6 +205,21 @@ async function updateProfileFields(displayName: string, bio: string) {
   if (!displayName) return { error: "Display name cannot be empty." };
   if (displayName.length > 60) return { error: "Display name must be 60 characters or fewer." };
   if (bio.length > 300) return { error: "Bio must be 300 characters or fewer." };
+
+  const account = await currentAccount();
+  if (account) {
+    if (bio.length > 280) return { error: "Bio must be 280 characters or fewer." };
+    try {
+      await firebaseDb().collection("users").doc(account.uid).update({
+        displayName,
+        bio: bio || FieldValue.delete(),
+      });
+      revalidatePath("/settings/profile");
+      return { success: true };
+    } catch {
+      return { error: "Couldn't save your profile." };
+    }
+  }
 
   const supabase = await createServerClient();
   const { data: { user } } = await supabase.auth.getUser();

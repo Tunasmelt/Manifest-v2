@@ -1,13 +1,26 @@
-import { getApps, initializeApp } from "firebase-admin/app";
+import { getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { HttpsError, onCall, type FunctionsErrorCode } from "firebase-functions/v2/https";
 import type { DocumentCommand } from "../../packages/db/src/documents";
 import { DbError, type DbErrorKind } from "../../packages/db/src/errors";
 import {
-  appendPage, createDocument, deleteDocument, deletePage, reorderPages, savePageBlocks, updateDocumentMetadata,
+  appendPage, createDocument, deleteDocument, deletePage, reorderPages, updateDocumentMetadata,
 } from "./documents";
 
+import { uploadAvatar } from "./avatars";
+import { MAX_AVATAR_BYTES, savePageWithImageCleanup } from "./uploads";
+
 export { onAuthUserCreated } from "./auth";
+
+function storageBucket() {
+  const app = getApp();
+  const projectId = app.options.projectId ?? process.env.GCLOUD_PROJECT;
+  const emulated = Boolean(process.env.FIREBASE_STORAGE_EMULATOR_HOST);
+  const bucket = process.env.FIREBASE_STORAGE_BUCKET ?? app.options.storageBucket
+    ?? (emulated && projectId?.startsWith("demo-") ? projectId + ".appspot.com" : undefined);
+  return bucket ? getStorage(app).bucket(bucket) : undefined;
+}
 
 const errorCodes: Record<DbErrorKind, FunctionsErrorCode> = {
   "not-found": "not-found",
@@ -29,13 +42,31 @@ export const editDocument = onCall<DocumentCommand>(async ({ auth, data }) => {
     switch (data.kind) {
       case "create": return await createDocument(db, uid, data);
       case "metadata": await updateDocumentMetadata(db, uid, data.documentId, data); return null;
-      case "save": return await savePageBlocks(db, uid, data.documentId, data.pageId, data.blocks, data.expectedUpdatedAt);
+      case "save": return await savePageWithImageCleanup(db, storageBucket(), uid, data.documentId, data.pageId, data.blocks, data.expectedUpdatedAt);
       case "append": return await appendPage(db, uid, data.documentId);
       case "reorder": await reorderPages(db, uid, data.documentId, data.pageIds); return null;
       case "deletePage": await deletePage(db, uid, data.documentId, data.pageId); return null;
       case "deleteDocument": await deleteDocument(db, uid, data.documentId); return null;
       default: throw new DbError("Unknown editor command.", "invalid");
     }
+  } catch (error) {
+    if (error instanceof DbError) throw new HttpsError(errorCodes[error.kind], error.message);
+    throw error;
+  }
+});
+
+export const setProfileAvatar = onCall<{ base64?: unknown }>(async ({ auth, data }) => {
+  if (!auth) throw new HttpsError("unauthenticated", "Sign in to upload an avatar.");
+  const base64 = data?.base64;
+  if (typeof base64 !== "string" || !base64.length || base64.length > Math.ceil(MAX_AVATAR_BYTES / 3) * 4 ||
+      base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) {
+    throw new HttpsError("invalid-argument", "Choose a valid image of 5 MB or smaller.");
+  }
+  const db = getFirestore(getApps().find(({ name }) => name === "[DEFAULT]") ?? initializeApp());
+  const bucket = storageBucket();
+  if (!bucket) throw new HttpsError("unavailable", "Image storage is unavailable.");
+  try {
+    return await uploadAvatar(db, bucket, auth.uid, Buffer.from(base64, "base64"));
   } catch (error) {
     if (error instanceof DbError) throw new HttpsError(errorCodes[error.kind], error.message);
     throw error;

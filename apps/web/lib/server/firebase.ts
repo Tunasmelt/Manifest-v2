@@ -1,6 +1,7 @@
 import { getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { cookies } from "next/headers";
 import type { Profile } from "@manifest/types";
 
@@ -12,7 +13,7 @@ export function firebaseAdminApp() {
     process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
   if (!projectId) throw new Error("Firebase project ID is missing.");
 
-  for (const host of [process.env.FIREBASE_AUTH_EMULATOR_HOST, process.env.FIRESTORE_EMULATOR_HOST]) {
+  for (const host of [process.env.FIREBASE_AUTH_EMULATOR_HOST, process.env.FIRESTORE_EMULATOR_HOST, process.env.FIREBASE_STORAGE_EMULATOR_HOST]) {
     if (host && (!projectId.startsWith("demo-") || !/^(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(host))) {
       throw new Error("Firebase emulators require a demo project and loopback endpoints.");
     }
@@ -28,6 +29,15 @@ export function firebaseAuth() {
 
 export function firebaseDb() {
   return getFirestore(firebaseAdminApp());
+}
+
+export function firebaseBucket() {
+  const app = firebaseAdminApp();
+  const projectId = app.options.projectId;
+  const emulated = Boolean(process.env.FIREBASE_STORAGE_EMULATOR_HOST);
+  const bucket = process.env.FIREBASE_STORAGE_BUCKET ?? process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+    ?? (emulated && projectId ? projectId + ".appspot.com" : undefined);
+  return bucket ? getStorage(app).bucket(bucket) : undefined;
 }
 
 export async function accountForSession(session?: string) {

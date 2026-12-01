@@ -94,6 +94,7 @@ export function ImageZoneBlock({ block, pageId, documentId, canvasRef, isSelecte
     const fd = new FormData();
     fd.append("file", file);
     fd.append("documentId", documentId);
+    fd.append("pageId", pageId);
     // Pass old path so the server can delete it after the new upload succeeds
     if (block.storagePath) fd.append("replacePath", block.storagePath);
 
@@ -102,7 +103,12 @@ export function ImageZoneBlock({ block, pageId, documentId, canvasRef, isSelecte
       if ("error" in result) {
         setUploadError(result.error);
       } else {
-        updateBlock(pageId, block.id, { storagePath: result.path });
+        updateBlock(pageId, block.id, {
+          storagePath: result.path,
+          imageUrl: result.imageUrl,
+          imageWidth: result.imageWidth,
+          imageHeight: result.imageHeight,
+        });
       }
     });
 
@@ -110,7 +116,7 @@ export function ImageZoneBlock({ block, pageId, documentId, canvasRef, isSelecte
     e.target.value = "";
   }
 
-  const imageUrl = block.storagePath ? storageUrl(block.storagePath) : null;
+  const imageUrl = block.imageUrl ?? (block.storagePath ? storageUrl(block.storagePath) : null);
 
   return (
     <div

@@ -38,3 +38,9 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Moved document creation, author listing, page editing, ordering, and deletion to Firestore.
 - Document creation writes the private document and first page together. Trusted writes validate page content and update counts and reading time.
 - Connected web document creation and autosave, and mobile creation, library, editor, and canvas preview to the Firebase data layer.
+
+## 2026-12-02 — FEAT-006 Image and avatar upload
+
+- Added validated Firebase Storage uploads and recorded intrinsic image dimensions separately from canvas geometry.
+- Removing or replacing a saved image zone cleans up the previous object after the page save.
+- Avatar uploads on web and mobile update the profile and authored documents. Local review uses Firebase emulators on the demo project.

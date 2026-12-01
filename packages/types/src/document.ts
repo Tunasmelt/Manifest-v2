@@ -32,6 +32,9 @@ export const ImageZoneBlockSchema = z.object({
   width: z.number(),
   height: z.number(),
   storagePath: z.string().optional(),
+  imageUrl: z.string().url().optional(),
+  imageWidth: z.number().int().positive().optional(),
+  imageHeight: z.number().int().positive().optional(),
   alt: z.string().optional(),
   wrapMode: WrapModeSchema.optional(),
 });
@@ -88,6 +91,11 @@ export type Page = z.infer<typeof PageSchema>;
 export const DocumentSchema = z.object({
   id: z.string().uuid(),
   ownerId: z.string().min(1),
+  authorSummary: z.object({
+    username: z.string(),
+    displayName: z.string(),
+    avatarUrl: z.string().url().optional(),
+  }).optional(),
   title: z.string(),
   format: CanvasFormatSchema,
   typographyPreset: TypographyPresetSchema,

@@ -4,7 +4,7 @@ import { useState, useEffect, useTransition, useRef } from "react";
 import type { Database } from "@manifest/db/types";
 import { updateProfileData, uploadAvatar } from "@/lib/actions/profile";
 
-type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+type Profile = Pick<Database["public"]["Tables"]["profiles"]["Row"], "username" | "display_name" | "avatar_url" | "bio">;
 type Section = "profile" | "writing" | "reading";
 
 const SECTIONS: { id: Section; label: string }[] = [

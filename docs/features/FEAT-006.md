@@ -29,6 +29,7 @@ Authors fill image zones and set avatars with images stored safely in Cloud Stor
 - Firebase emulator runs use a demo bucket and the loopback endpoints. The live project stays on Spark.
 
 ## Paths
+- storage.rules
 - packages/db/src/storage.ts (planned)
 - functions/src/avatars.ts (planned)
 - apps/web/lib/actions/storage.ts
@@ -48,6 +49,7 @@ Authors fill image zones and set avatars with images stored safely in Cloud Stor
 - apps/web/next.config.ts
 - apps/web/.env.example
 - apps/mobile/lib/firebase.ts
+- apps/mobile/lib/auth-context.tsx
 - apps/mobile/.env.example
 - apps/mobile/lib/storage.ts
 - apps/mobile/components/editor/canvas/CanvasPreview.tsx

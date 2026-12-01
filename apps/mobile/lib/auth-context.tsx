@@ -4,6 +4,7 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { readProfile } from "@manifest/db/profiles";
 import { ProfileSchema, type Profile } from "@manifest/types";
 import { mobileFirebase } from "./firebase";
+import { mobileMediaUrl } from "./storage";
 
 type ProfileView = Omit<Profile, "displayName" | "avatarUrl"> & {
   display_name: string;
@@ -11,7 +12,7 @@ type ProfileView = Omit<Profile, "displayName" | "avatarUrl"> & {
 };
 
 function profileView({ displayName, avatarUrl, ...profile }: Profile): ProfileView {
-  return { ...profile, display_name: displayName, avatar_url: avatarUrl ?? null };
+  return { ...profile, display_name: displayName, avatar_url: avatarUrl ? mobileMediaUrl(avatarUrl) : null };
 }
 
 type AuthContextValue = {

@@ -4,9 +4,10 @@ import { redirect } from "next/navigation";
 import { createServerClient, getUser } from "@/lib/supabase/server";
 import type { Database } from "@manifest/db/types";
 import type { Page } from "@manifest/types";
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { currentAccount, firebaseBucket, firebaseDb } from "@/lib/server/firebase";
 import { DbError, type DbErrorKind } from "../../../../packages/db/src/errors";
 import * as documents from "../../../../functions/src/documents";
+import { savePageWithImageCleanup } from "../../../../functions/src/uploads";
 
 function actionError(error: unknown) {
   const failure = DbError.from(error);
@@ -142,7 +143,9 @@ export async function savePageContent(
   if (account) {
     try {
       const blocks = (content as { blocks?: unknown } | null)?.blocks;
-      const page = await documents.savePageBlocks(firebaseDb(), account.uid, documentId, pageId, blocks, expectedUpdatedAt);
+      const page = await savePageWithImageCleanup(
+        firebaseDb(), firebaseBucket(), account.uid, documentId, pageId, blocks, expectedUpdatedAt,
+      );
       return { ok: true, updatedAt: page.updatedAt };
     } catch (error) {
       return actionError(error);
