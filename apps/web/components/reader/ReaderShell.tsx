@@ -8,26 +8,28 @@ import { CommentsPanel }   from "@/components/reader/CommentsPanel";
 import { TopHighlights }   from "@/components/reader/TopHighlights";
 import { ChapterPoll, type PollData } from "@/components/reader/ChapterPoll";
 import { createHighlight, deleteHighlight, updateHighlightColor } from "@/lib/actions/highlights";
-import { toggleBookmark } from "@/lib/actions/bookmarks";
+import { saveReaderProgress, toggleBookmark } from "@/lib/actions/bookmarks";
+import { readerPaperTones } from "@manifest/config/theme";
+import type { ReaderHighlightRow } from "@manifest/db/highlights";
 import type { Database } from "@manifest/db/types";
 import type { CanvasContent } from "@manifest/types";
 
 type Document = Pick<Database["public"]["Tables"]["documents"]["Row"], "id" | "title" | "content_state" | "typography_preset" | "format">;
 type Page = { id: string; content: unknown };
-type Highlight = Database["public"]["Tables"]["highlights"]["Row"];
+type Highlight = ReaderHighlightRow;
 type HighlightColor = Highlight["color"];
 
 // ── Paper tone tokens ──────────────────────────────────────────────────────────
-export type PaperTone = "cream" | "sepia" | "paper" | "night" | "truedark";
+export type PaperTone = keyof typeof readerPaperTones;
 
 export const TONE_CONFIG: Record<PaperTone, {
   bg: string; fg: string; rule: string; label: string; swatch: string;
 }> = {
-  cream:    { bg: "#F8F1E0", fg: "#1A1410", rule: "#D9C9A8", label: "Cream",     swatch: "#F8F1E0" },
-  sepia:    { bg: "#EDE2CD", fg: "#3D2E1F", rule: "#C5A472", label: "Sepia",     swatch: "#EDE2CD" },
-  paper:    { bg: "#E8E0D0", fg: "#14110F", rule: "#B8A88E", label: "Paper",     swatch: "#E8E0D0" },
-  night:    { bg: "#262320", fg: "#D9D2C2", rule: "#5C5648", label: "Night",     swatch: "#262320" },
-  truedark: { bg: "#0D0B09", fg: "#D9D2C2", rule: "#3D352C", label: "True Dark", swatch: "#0D0B09" },
+  cream: { ...readerPaperTones.cream, rule: "#D9C9A8", swatch: readerPaperTones.cream.bg },
+  sepia: { ...readerPaperTones.sepia, rule: "#C5A472", swatch: readerPaperTones.sepia.bg },
+  paper: { ...readerPaperTones.paper, rule: "#B8A88E", swatch: readerPaperTones.paper.bg },
+  night: { ...readerPaperTones.night, rule: "#5C5648", swatch: readerPaperTones.night.bg },
+  truedark: { ...readerPaperTones.truedark, rule: "#3D352C", swatch: readerPaperTones.truedark.bg },
 };
 
 const HIGHLIGHT_SWATCH_COLORS: { color: HighlightColor; hex: string }[] = [
@@ -52,14 +54,17 @@ type Props = {
   userId:            string | null;
   initialHighlights: Highlight[];
   isBookmarked:      boolean;
+  firebaseReader?:   boolean;
+  initialPage?:      number;
   initialPolls?:     PollData[];
   /** All selected_text values from ALL readers — passed to TopHighlights. */
   allHighlightPassages?: string[];
 };
 
 // ── Picker state ───────────────────────────────────────────────────────────────
+type Selection = { pageId: string; blockId: string; start: number; end: number; text: string };
 type PickerState =
-  | { mode: "new";      pageId: string; start: number; end: number; text: string; position: { x: number; y: number } }
+  | ({ mode: "new"; position: { x: number; y: number } } & Selection)
   | { mode: "existing"; highlight: Highlight; position: { x: number; y: number } };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -71,11 +76,13 @@ export function ReaderShell({
   userId,
   initialHighlights,
   isBookmarked: initialBookmarked,
+  firebaseReader = false,
+  initialPage = 1,
   initialPolls = [],
   allHighlightPassages = [],
 }: Props) {
   // ── Spread navigation ────────────────────────────────────────────────────────
-  const [spreadIndex, setSpreadIndex] = useState(0);
+  const [spreadIndex, setSpreadIndex] = useState(Math.floor((Math.max(1, initialPage) - 1) / 2));
   const totalPages   = pages.length;
   const totalSpreads = Math.ceil(totalPages / 2);
   const currentSpread   = Math.min(spreadIndex, Math.max(0, totalSpreads - 1));
@@ -95,6 +102,7 @@ export function ReaderShell({
   const [flipAngle, setFlipAngle]           = useState(0);
   const [flipTransition, setFlipTransition] = useState(false);
   const navigatingRef = useRef(false);
+  const pendingProgress = useRef(Promise.resolve());
 
   // navigate receives direction so the flip angle is correct (no stale-closure issue)
   const navigate = useCallback((newIndex: number, dir: "next" | "prev") => {
@@ -115,6 +123,11 @@ export function ReaderShell({
     setTimeout(() => {
       // Step 2: swap content and jump to the incoming angle (no transition)
       setSpreadIndex(newIndex);
+      if (firebaseReader && userId) {
+        pendingProgress.current = pendingProgress.current
+          .then(async () => { await saveReaderProgress(doc.id, newIndex * 2 + 1); })
+          .catch(() => undefined);
+      }
       setFlipTransition(false);
       setFlipAngle(inAngle);
 
@@ -130,7 +143,7 @@ export function ReaderShell({
         });
       });
     }, 150);
-  }, []);
+  }, [doc.id, firebaseReader, userId]);
 
   const goNext = useCallback(() => {
     if (currentSpread < totalSpreads - 1) navigate(currentSpread + 1, "next");
@@ -204,129 +217,73 @@ export function ReaderShell({
   const [activeHighlightColor, setActiveHighlightColor] = useState<HighlightColor | null>(null);
   const [, startTransition]                 = useTransition();
 
-  const handleTextSelect = useCallback((
-    pageId: string,
-    start:  number,
-    end:    number,
-    text:   string,
-    rect:   DOMRect
-  ) => {
-    if (!userId) return; // not logged in — no highlights
-
-    // If a color is pre-selected in the pill, auto-apply without showing the picker
-    if (activeHighlightColor) {
-      window.getSelection()?.removeAllRanges();
-      const optimisticId = `optimistic-${Date.now()}`;
-      const optimistic: Highlight = {
-        id:            optimisticId,
-        user_id:       userId,
-        document_id:   doc.id,
-        page_id:       pageId,
-        start_offset:  start,
-        end_offset:    end,
-        selected_text: text,
-        color:         activeHighlightColor,
-        created_at:    new Date().toISOString(),
-      };
-      setHighlights((prev) => [...prev, optimistic]);
-      startTransition(async () => {
+  const savePassage = useCallback(({ pageId, blockId, start, end, text }: Selection, color: HighlightColor) => {
+    if (!userId) return;
+    const optimisticId = crypto.randomUUID();
+    const optimistic: Highlight = {
+      id: optimisticId, user_id: userId, document_id: doc.id, page_id: pageId, block_id: blockId,
+      start_offset: start, end_offset: end, selected_text: text, color, created_at: new Date().toISOString(),
+    };
+    setHighlights((previous) => [...previous, optimistic]);
+    startTransition(async () => {
+      try {
         const result = await createHighlight({
-          documentId: doc.id, pageId, startOffset: start,
-          endOffset: end, selectedText: text, color: activeHighlightColor,
+          documentId: doc.id, pageId, ...(firebaseReader && { blockId }),
+          startOffset: start, endOffset: end, selectedText: text, color,
         });
         if ("data" in result) {
-          setHighlights((prev) => prev.map((h) => h.id === optimisticId ? result.data : h));
-        } else {
-          setHighlights((prev) => prev.filter((h) => h.id !== optimisticId));
+          setHighlights((previous) => previous.map((highlight) => highlight.id === optimisticId ? result.data : highlight));
+          return;
         }
-      });
-      return;
-    }
-
-    // No pre-selected color — show the picker popup
-    setPickerState({
-      mode:     "new",
-      pageId,
-      start,
-      end,
-      text,
-      position: { x: rect.left + rect.width / 2, y: rect.top },
+      } catch {
+        // A failed save removes the pending highlight.
+      }
+      setHighlights((previous) => previous.filter((highlight) => highlight.id !== optimisticId));
     });
-  }, [userId, activeHighlightColor, doc.id, startTransition]);
+  }, [doc.id, firebaseReader, userId]);
+
+  const handleTextSelect = useCallback((pageId: string, blockId: string, start: number, end: number, text: string, rect: DOMRect) => {
+    if (!userId) return;
+    const selection = { pageId, blockId, start, end, text };
+    if (activeHighlightColor) {
+      window.getSelection()?.removeAllRanges();
+      savePassage(selection, activeHighlightColor);
+    } else {
+      setPickerState({ mode: "new", ...selection, position: { x: rect.left + rect.width / 2, y: rect.top } });
+    }
+  }, [userId, activeHighlightColor, savePassage]);
 
   const handleHighlightClick = useCallback((highlight: Highlight, rect: DOMRect) => {
     if (!userId || highlight.user_id !== userId) return;
-    setPickerState({
-      mode:      "existing",
-      highlight,
-      position:  { x: rect.left + rect.width / 2, y: rect.top },
-    });
+    setPickerState({ mode: "existing", highlight, position: { x: rect.left + rect.width / 2, y: rect.top } });
   }, [userId]);
 
   const handlePickerColor = useCallback((color: HighlightColor) => {
     if (!pickerState || !userId) return;
-
+    setPickerState(null);
     if (pickerState.mode === "new") {
-      const { pageId, start, end, text } = pickerState;
-      setPickerState(null);
       window.getSelection()?.removeAllRanges();
-
-      // Optimistic UI
-      const optimisticId = `optimistic-${Date.now()}`;
-      const optimistic: Highlight = {
-        id:            optimisticId,
-        user_id:       userId,
-        document_id:   doc.id,
-        page_id:       pageId,
-        start_offset:  start,
-        end_offset:    end,
-        selected_text: text,
-        color,
-        created_at:    new Date().toISOString(),
-      };
-      setHighlights((prev) => [...prev, optimistic]);
-
-      startTransition(async () => {
-        const result = await createHighlight({
-          documentId:   doc.id,
-          pageId,
-          startOffset:  start,
-          endOffset:    end,
-          selectedText: text,
-          color,
-        });
-        if ("data" in result) {
-          // Replace optimistic with real row
-          setHighlights((prev) =>
-            prev.map((h) => (h.id === optimisticId ? result.data : h))
-          );
-        } else {
-          // Rollback on error
-          setHighlights((prev) => prev.filter((h) => h.id !== optimisticId));
-        }
-      });
-    } else {
-      // Change colour of existing highlight
-      const { highlight } = pickerState;
-      setPickerState(null);
-      setHighlights((prev) =>
-        prev.map((h) => (h.id === highlight.id ? { ...h, color } : h))
-      );
-      startTransition(async () => {
-        await updateHighlightColor(highlight.id, color);
-      });
+      savePassage(pickerState, color);
+      return;
     }
-  }, [pickerState, userId, doc.id]);
+    const { highlight } = pickerState;
+    startTransition(async () => {
+      const result = await updateHighlightColor(highlight.id, color, firebaseReader ? doc.id : undefined);
+      if ("success" in result) {
+        setHighlights((previous) => previous.map((item) => item.id === highlight.id ? { ...item, color } : item));
+      }
+    });
+  }, [doc.id, firebaseReader, pickerState, savePassage, userId]);
 
   const handlePickerDelete = useCallback(() => {
     if (!pickerState || pickerState.mode !== "existing" || !userId) return;
     const { highlight } = pickerState;
     setPickerState(null);
-    setHighlights((prev) => prev.filter((h) => h.id !== highlight.id));
     startTransition(async () => {
-      await deleteHighlight(highlight.id);
+      const result = await deleteHighlight(highlight.id, firebaseReader ? doc.id : undefined);
+      if ("success" in result) setHighlights((previous) => previous.filter((item) => item.id !== highlight.id));
     });
-  }, [pickerState, userId]);
+  }, [doc.id, firebaseReader, pickerState, userId]);
 
   const dismissPicker = useCallback(() => {
     setPickerState(null);
@@ -342,14 +299,14 @@ export function ReaderShell({
     setBookmarkPending(true);
     const prev = bookmarked;
     setBookmarked(!prev); // optimistic
-    const result = await toggleBookmark(doc.id);
+    const result = await toggleBookmark(doc.id, firebaseReader ? !prev : undefined).catch(() => ({ error: "Could not save bookmark." }));
     if ("error" in result) {
       setBookmarked(prev); // rollback
     } else {
       setBookmarked(result.bookmarked);
     }
     setBookmarkPending(false);
-  }, [userId, bookmarkPending, bookmarked, doc.id]);
+  }, [userId, bookmarkPending, bookmarked, doc.id, firebaseReader]);
 
   // ── Comments panel callbacks ─────────────────────────────────────────────────
   const handleCommentClick = useCallback((pageId: string, blockId: string) => {
@@ -469,7 +426,7 @@ export function ReaderShell({
               commentCounts={commentCounts}
               onTextSelect={handleTextSelect}
               onHighlightClick={handleHighlightClick}
-              onCommentClick={handleCommentClick}
+              onCommentClick={firebaseReader ? undefined : handleCommentClick}
             />
           ) : (
             <div className="w-full h-full" />
@@ -502,7 +459,7 @@ export function ReaderShell({
               commentCounts={commentCounts}
               onTextSelect={handleTextSelect}
               onHighlightClick={handleHighlightClick}
-              onCommentClick={handleCommentClick}
+              onCommentClick={firebaseReader ? undefined : handleCommentClick}
             />
             <PageFooter index={rightPageIndex} title={doc.title} tone={toneConfig} right />
           </div>
@@ -584,8 +541,13 @@ export function ReaderShell({
 
       {/* ══ Bottom control pill ═══════════════════════════════════════════════ */}
       <div
-        className="absolute z-30 transition-opacity duration-300"
+        role="toolbar" aria-label="Reader settings"
         style={{
+          position:      "fixed",
+          zIndex:        30,
+          maxWidth:      "calc(100vw - 32px)",
+          overflowX:     "auto",
+          transition:    "opacity 0.3s ease",
           bottom:        28,
           left:          "50%",
           transform:     "translateX(-50%)",

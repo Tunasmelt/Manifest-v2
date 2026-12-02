@@ -104,6 +104,7 @@ export const DocumentSchema = z.object({
   draftToken: z.string().uuid().optional(),
   scheduledPublishAt: z.string().datetime().optional(),
   publishedAt: z.string().datetime().optional(),
+  bookmarkCount: z.number().int().nonnegative().optional(),
   wordCount: z.number().int().nonnegative(),
   pageCount: z.number().int().positive(),
   readTimeMinutes: z.number().int().nonnegative().optional(),

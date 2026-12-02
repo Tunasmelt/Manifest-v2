@@ -156,9 +156,9 @@ export type TypographyPreset = keyof typeof typographyPresets;
 export type CanvasFormat = keyof typeof canvasFormats;
 
 export const readerPaperTones = {
-  cream: { bg: '#FFFFFF', fg: '#FFFFFF' },
-  sepia: { bg: '#FFFFFF', fg: '#FFFFFF' },
-  paper: { bg: '#FFFFFF', fg: '#FFFFFF' },
-  night: { bg: '#FFFFFF', fg: '#FFFFFF' },
-  truedark: { bg: '#FFFFFF', fg: '#FFFFFF' },
+  cream: { bg: colors.cream, fg: colors.creamInk, label: "Cream" },
+  sepia: { bg: colors.sepia, fg: colors.sepiaInk, label: "Sepia" },
+  paper: { bg: colors.paper2, fg: colors.ink, label: "Paper" },
+  night: { bg: colors.night, fg: colors.nightInk, label: "Night" },
+  truedark: { bg: colors.trueDark, fg: colors.trueDarkInk, label: "True Dark" },
 } as const;

@@ -5,6 +5,7 @@ import { HttpsError, onCall, type FunctionsErrorCode } from "firebase-functions/
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { DocumentSchema, type ContentState } from "../../packages/types/src/document";
 import type { DocumentCommand } from "../../packages/db/src/documents";
+import type { ReaderActivity } from "../../packages/db/src/highlights";
 import { DbError, type DbErrorKind } from "../../packages/db/src/errors";
 import {
   appendPage, createDocument, deleteDocument, deletePage, reorderPages, updateDocumentMetadata,
@@ -14,6 +15,7 @@ import { listSharedDocuments } from "./collaborators";
 import { readDocumentForReader, readDraftByToken } from "./drafts";
 import { uploadAvatar } from "./avatars";
 import { publishScheduledDocuments, transitionDocument } from "./publish";
+import { changeHighlightColor, readReaderState, removeHighlight, saveHighlight, saveReadingProgress, setDocumentBookmark } from "./reader";
 import { MAX_AVATAR_BYTES, savePageWithImageCleanup } from "./uploads";
 
 export { onAuthUserCreated } from "./auth";
@@ -115,4 +117,24 @@ export const viewSharedDocuments = onCall(async ({ auth }) => {
   if (!auth) throw new HttpsError("unauthenticated", "Sign in to view shared documents.");
   const db = getFirestore(getApps().find(({ name }) => name === "[DEFAULT]") ?? initializeApp());
   return await listSharedDocuments(db, auth.uid);
+});
+
+export const readerActivity = onCall<ReaderActivity>(async ({ auth, data }) => {
+  if (!auth) throw new HttpsError("unauthenticated", "Sign in to save reading activity.");
+  if (!data || typeof data !== "object") throw new HttpsError("invalid-argument", "Invalid reader activity.");
+  const db = getFirestore(getApps().find(({ name }) => name === "[DEFAULT]") ?? initializeApp());
+  try {
+    switch (data.kind) {
+      case "state": return await readReaderState(db, auth.uid, data.documentId);
+      case "highlight": return await saveHighlight(db, auth.uid, data);
+      case "colour": await changeHighlightColor(db, auth.uid, data.documentId, data.highlightId, data.color); return null;
+      case "remove": await removeHighlight(db, auth.uid, data.documentId, data.highlightId); return null;
+      case "bookmark": return await setDocumentBookmark(db, auth.uid, data.documentId, data.bookmarked);
+      case "progress": await saveReadingProgress(db, auth.uid, data.documentId, data.pageNumber); return null;
+      default: throw new DbError("Invalid reader activity.", "invalid");
+    }
+  } catch (error) {
+    if (error instanceof DbError) throw new HttpsError(errorCodes[error.kind], error.message);
+    throw error;
+  }
 });

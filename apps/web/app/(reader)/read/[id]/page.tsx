@@ -1,4 +1,6 @@
 import { cache } from "react";
+import { readerHighlightRow } from "@manifest/db/highlights";
+import { readReaderState } from "../../../../../../functions/src/reader";
 import { currentAccount, firebaseDb } from "@/lib/server/firebase";
 import { DbError } from "../../../../../../packages/db/src/errors";
 import { DocumentSchema } from "@manifest/types";
@@ -27,7 +29,7 @@ const loadFirebaseReader = cache(async (id: string, token: string | undefined) =
     const content = token === undefined
       ? await readDocumentForReader(db, id, account?.uid)
       : await readDraftByToken(db, id, token);
-    return { content, isOwner: account?.uid === content.document.ownerId };
+    return { content, isOwner: account?.uid === content.document.ownerId, readerUid: token === undefined ? account?.uid : undefined };
   } catch (error) {
     if (!(error instanceof DbError)) throw error;
     if (error.kind === "not-found" || (token !== undefined && error.kind === "forbidden" &&
@@ -110,6 +112,9 @@ export default async function ReaderPage({ params, searchParams }: Props) {
   const firebase = await loadFirebaseReader(id, token);
   if (firebase) {
     if (!firebase.content) notFound();
+    const activity = firebase.readerUid
+      ? await readReaderState(firebaseDb(), firebase.readerUid, id)
+      : null;
     const { document, pages } = firebase.content;
     return (
       <ReaderShell
@@ -118,9 +123,11 @@ export default async function ReaderPage({ params, searchParams }: Props) {
         pages={pages}
         isOwner={firebase.isOwner ?? false}
         draftToken={null}
-        userId={null}
-        initialHighlights={[]}
-        isBookmarked={false}
+        firebaseReader
+        userId={firebase.readerUid ?? null}
+        initialHighlights={activity?.highlights.map(readerHighlightRow) ?? []}
+        isBookmarked={activity?.bookmarked ?? false}
+        initialPage={activity?.pageNumber ?? 1}
       />
     );
   }

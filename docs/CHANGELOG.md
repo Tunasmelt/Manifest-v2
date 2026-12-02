@@ -56,3 +56,9 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Moved draft tokens into private Firestore records while preserving existing links. The trusted reader checks the token and draft state before returning pages.
 - Added author-managed roles and revocation by username. Each grant updates the document and the collaborator's library together.
 - Added a Shared with me section in web Studio and the mobile library. Collaborators without the editor role open shared documents in the reader.
+
+## 2026-12-03 — FEAT-009 Reader, highlights, bookmarks
+
+- Saved Firebase highlights by page and block. Readers reopen highlights at the exact quote when it moves, and deleted or ambiguous quotes remain unanchored.
+- Added idempotent bookmarks and saved reading progress on web and mobile. Bookmark totals update with the bookmark record.
+- Shared five paper tones across both readers and checked text contrast at 4.5:1 or higher.

@@ -18,7 +18,8 @@
     "./pages": "./src/pages.ts",
     "./storage": "./src/storage.ts",
     "./publish": "./src/publish.ts",
-    "./collaborators": "./src/collaborators.ts"
+    "./collaborators": "./src/collaborators.ts",
+    "./highlights": "./src/highlights.ts"
   },
   "dependencies": {
     "@manifest/types": "workspace:*",
