@@ -46,3 +46,11 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - REQ-040.a passed in Chrome against local Firebase. The public reader saved and restored a highlight, re-anchored it after a page edit, toggled a bookmark, changed paper tone and font size, turned to page three, and restored that position after reload. A signed-out reader could read the public pages.
 - The mobile callable loaded and saved highlights, bookmarks and progress against local Firebase. Both app typechecks, the Functions build, and the Android debug JavaScript export passed. REQ-040.b still needs an on-device check of the reader screen with highlights. The harness stays verified pending that review.
 - Verification used only demo Firebase emulators. The live project remains on Spark. The branch is based on `feat/feat-008`.
+
+## FEAT-010 review
+
+- Solo Harness verified source commit `5e2a935` on `feat/feat-010` against `FEAT-010-b1`. All nine frozen cases and 26 unit tests passed. The full suite passed all 107 tests.
+- Chrome review against the demo Firebase emulators covered signed-out Explore and search, the signed-in search palette, read-time filtering, ordered collection notes, follow and unfollow counts, and the public-only Following feed.
+- The actual Firestore profile trigger refreshed author summaries and search tokens. The mobile discovery callable passed Explore, search and authenticated Following, including signed-out denial for Following. Both app typechecks, the Functions build and the Android JavaScript export passed. The Functions emulator ran on host Node 26 and the build targets Node 22.
+- REQ-047.a still needs an on-device run of the mobile Explore screen. The harness stays verified pending that review.
+- Verification used only the `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-009`. Legacy Supabase paths remain during the migration, with cleanup planned in FEAT-014.
