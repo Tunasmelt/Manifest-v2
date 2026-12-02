@@ -32,3 +32,10 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Browser review covered the guarded state PATCH, the editor state toggle, the scheduling and cancellation controls, rollback to private, and the first published time. A direct invocation of the built scheduler handler published a due draft with the editor closed. Replaying it kept the first published time.
 - The mobile publication callable rejected signed-out requests, a different user, and a private-to-public transition. The owner could publish through draft. Both app typechecks, the Functions build, and Android JavaScript debug export passed. The native state menu still needs a device run.
 - The scheduler is configured for a one-minute interval. Local review invoked the handler explicitly, and live scheduler delivery remains untested. The Firebase project remains on Spark. The branch is based on `feat/feat-006`.
+
+## FEAT-008 review
+
+- Solo Harness accepted source commit `996b18c` on `feat/feat-008` against `FEAT-008-b1`. All seven frozen cases and 23 unit tests passed. The full suite passed all 87 tests.
+- Browser review rendered a valid draft link in a fresh signed-out session. A wrong token and the same link after rollback denied the draft. Inviting a viewer added the item to Shared with me. Revocation removed the item and ended reader access.
+- The mobile reader and shared library callables passed against local Firebase. Both app typechecks, the Functions build, and the Android debug JavaScript export passed. The mobile reader and library screens still need a device run.
+- Legacy inline draft tokens move to private storage when the author opens sharing controls, grants access, or changes publication through the trusted service. Existing collaborator entries without library pointers appear after the author saves their grant through the new sharing controls. No bulk migration or live deployment ran. The live Firebase project remains on Spark.
