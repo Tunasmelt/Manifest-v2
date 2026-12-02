@@ -1,3 +1,6 @@
+import { discoveryCard, hasFirebaseDiscovery } from "@manifest/db/explore";
+import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { getCollection, listExplore } from "../../../../../functions/src/discovery";
 import type { Metadata }          from "next";
 import { createServerClient }      from "@/lib/supabase/server";
 import { ExploreClient }           from "@/components/explore/ExploreClient";
@@ -24,6 +27,35 @@ export const metadata: Metadata = {
 const PAGE_SIZE = 24;
 
 export default async function ExplorePage() {
+  if (hasFirebaseDiscovery()) {
+    const db = firebaseDb();
+    const [page, rows, account] = await Promise.all([
+      listExplore(db, { pageSize: PAGE_SIZE }),
+      db.collection("collections").limit(10).get(),
+      currentAccount(),
+    ]);
+    const collections: CollectionSummary[] = rows.docs.flatMap((row) => {
+      const { title, tagline } = row.data();
+      return typeof title === "string" ? [{ id: row.id, slug: row.id, title, tagline: typeof tagline === "string" ? tagline : null }] : [];
+    });
+    const featured = rows.docs.find((row) => row.get("isFeatured") === true && typeof row.get("title") === "string");
+    let featuredCollection: FeaturedCollection | null = null;
+    if (featured) {
+      const collection = await getCollection(db, featured.id);
+      const entry = collection.entries[0];
+      const first = entry && discoveryCard(entry.document);
+      featuredCollection = {
+        id: collection.slug, title: collection.title, tagline: collection.tagline ?? null,
+        firstPiece: first ? { document_id: first.id, editorial_note: entry.note ?? null, documents: first } : null,
+      };
+    }
+    const cursor = page.nextCursor && Buffer.from(JSON.stringify({ ts: page.nextCursor.publishedAt, id: page.nextCursor.id })).toString("base64url");
+    return renderExplore({
+      initialItems: page.items.map(discoveryCard), initialNextCursor: cursor, featuredCollection, collections,
+      firebase: true, initialUserId: account?.uid ?? null,
+    });
+  }
+
   const supabase = await createServerClient();
 
   // ── Parallel server fetches ────────────────────────────────────────────────
@@ -70,7 +102,8 @@ export default async function ExplorePage() {
   const rows       = docsRes.data ?? [];
   const hasMore    = rows.length > PAGE_SIZE;
   const items      = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
-  const nextCursor = hasMore ? (items[items.length - 1]?.updated_at ?? null) : null;
+  const lastItem = items[items.length - 1];
+  const nextCursor = hasMore && lastItem ? Buffer.from(JSON.stringify({ ts: lastItem.updated_at, id: lastItem.id })).toString("base64url") : null;
 
   // ── Featured collection ────────────────────────────────────────────────────
   let featuredCollection: FeaturedCollection | null = null;
@@ -105,6 +138,10 @@ export default async function ExplorePage() {
     tagline: c.tagline ?? null,
   }));
 
+  return renderExplore({ initialItems: items, initialNextCursor: nextCursor, featuredCollection, collections });
+}
+
+function renderExplore(props: React.ComponentProps<typeof ExploreClient>) {
   return (
     <main
       className="min-h-screen px-6 py-12 max-w-7xl mx-auto"
@@ -138,13 +175,7 @@ export default async function ExplorePage() {
       </div>
 
       {/* Client: feeds, filters, grid */}
-      <ExploreClient
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        initialItems={items as any}
-        initialNextCursor={nextCursor}
-        featuredCollection={featuredCollection}
-        collections={collections}
-      />
+      <ExploreClient {...props} />
     </main>
   );
 }

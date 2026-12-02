@@ -1,4 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { discoveryCard, hasFirebaseDiscovery } from "@manifest/db/explore";
+import { CanvasFormatSchema, DocumentSchema } from "@manifest/types";
+import { firebaseDb } from "@/lib/server/firebase";
+import { listExplore, searchExplore, type ExploreOptions } from "../../../../../../functions/src/discovery";
+import { isMood } from "../../../../../../packages/core/src";
 import { createServerClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -55,6 +60,27 @@ export async function GET(request: NextRequest) {
     timeThreshold = d.toISOString();
   } else if (time === "week") {
     timeThreshold = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  }
+
+  if (hasFirebaseDiscovery()) {
+    const readTime = searchParams.get("readTime");
+    const maxResults = Number(searchParams.get("limit") ?? PAGE_LIMIT);
+    const validFormat = CanvasFormatSchema.safeParse(format);
+    const validCursor = cursorTs && cursorId && DocumentSchema.shape.id.safeParse(cursorId).success;
+    const options: ExploreOptions = {
+      pageSize: Number.isInteger(maxResults) ? Math.max(1, Math.min(maxResults, PAGE_LIMIT)) : PAGE_LIMIT,
+      ...(validCursor && { cursor: { publishedAt: cursorTs!, id: cursorId! } }),
+      ...(isMood(rawMood) && { mood: rawMood }),
+      ...(validFormat.success && { format: validFormat.data }),
+      ...(timeThreshold && { publishedAfter: timeThreshold }),
+      ...((readTime === "short" || readTime === "medium" || readTime === "long") && { readTime }),
+    };
+    const db = firebaseDb();
+    const { items, nextCursor } = q ? await searchExplore(db, q, options) : await listExplore(db, options);
+    return NextResponse.json({
+      items: items.map(discoveryCard),
+      nextCursor: nextCursor && Buffer.from(JSON.stringify({ ts: nextCursor.publishedAt, id: nextCursor.id })).toString("base64url"),
+    });
   }
 
   // ── Query ───────────────────────────────────────────────────────────────────

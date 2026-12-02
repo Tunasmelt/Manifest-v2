@@ -7,6 +7,7 @@ import {
   type CanvasContent, type CanvasFormat, type Document, type Page, type TypographyPreset,
 } from "../../packages/types/src/document";
 
+import { authorSummary, searchTokens } from "./search";
 import { ProfileSchema } from "../../packages/types/src/profile";
 
 type Schema<T> = { safeParse(value: unknown): { success: true; data: T } | { success: false } };
@@ -133,8 +134,15 @@ export async function updateDocumentMetadata(
   if (!Object.keys(updates).length) throw new DbError("Supply a title or typography preset.", "invalid");
   await db.runTransaction(async (transaction) => {
     const document = await editableDocument(transaction, ref, uid);
+    const updateSearch = document.contentState === "public" && updates.title !== undefined;
+    const profile = updateSearch ? await transaction.get(db.collection("users").doc(document.ownerId)) : null;
+    const summary = (profile && authorSummary(profile)) ?? document.authorSummary;
     transaction.update(ref, {
       ...updates,
+      ...(updateSearch && {
+        ...(summary && { authorSummary: summary }),
+        searchTokens: searchTokens({ ...document, title: updates.title!, authorSummary: summary }),
+      }),
       readTimeMinutes: estimateReadMinutes(document.wordCount, updates.typographyPreset ?? document.typographyPreset),
       updatedAt: revision(document.updatedAt),
     });

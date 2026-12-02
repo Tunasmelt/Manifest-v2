@@ -102,6 +102,9 @@ service cloud.firestore {
       allow read: if canReadDocument(resource.data);
       allow create: if isUser(request.resource.data.ownerId) && validDocumentCreate();
       allow update: if canEditDocument(resource.data)
+        // Managed public metadata is updated with its index by the trusted editor.
+        && (resource.data.contentState != 'public' || !resource.data.get('publishingManaged', false)
+          || !changedFields().hasAny(['title', 'excerpt']))
         && (changedFields().hasOnly(editableDocumentFields())
           || (isUser(resource.data.ownerId) && validOwnerUpdate()));
       // Document deletion needs a trusted recursive delete so no orphan pages can be exposed.

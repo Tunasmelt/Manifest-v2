@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import type { Database } from "@manifest/db/types";
 import { toggleFollow } from "@/lib/actions/profile";
 
-type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+type Profile = Pick<Database["public"]["Tables"]["profiles"]["Row"], "id" | "username" | "display_name" | "avatar_url" | "bio">;
 
 type Props = {
   profile:        Profile;
@@ -33,12 +33,12 @@ export function ProfileHeader({
   function handleFollow() {
     setError(null);
     startTransition(async () => {
-      const result = await toggleFollow(profile.id, profile.username);
+      const result = await toggleFollow(profile.id, profile.username, !isFollowing);
       if ("error" in result) {
         setError(result.error);
       } else {
         setIsFollowing(result.following);
-        setFollowers((c) => c + (result.following ? 1 : -1));
+        setFollowers((count) => result.followerCount ?? count + (result.following ? 1 : -1));
       }
     });
   }

@@ -1,3 +1,8 @@
+import { httpsCallable } from "firebase/functions";
+import { discoveryCard } from "@manifest/db/explore";
+import { MOODS } from "../../../../../packages/core/src";
+import type { ExploreCursor, ExploreOptions, ExplorePage } from "../../../../../functions/src/discovery";
+import { mobileFirebase } from "@/lib/firebase";
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
   View,
@@ -16,7 +21,8 @@ import { DocCard, type DocCardItem } from "@/components/DocCard";
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 type Format  = "all" | "portrait" | "landscape" | "square";
-type MoodTag = "melancholy" | "hopeful" | "funny" | "sharp" | "quiet" | "strange" | "tender";
+type LegacyMood = "melancholy" | "hopeful" | "funny" | "sharp" | "quiet" | "strange" | "tender";
+type ReadTime = NonNullable<ExploreOptions["readTime"]>;
 type Time    = "all" | "week" | "today";
 type Feed    = "discover" | "following";
 
@@ -29,7 +35,7 @@ const FORMAT_TABS: { id: Format; label: string }[] = [
   { id: "square",    label: "Square"    },
 ];
 
-const MOOD_TABS: { id: MoodTag; emoji: string }[] = [
+const MOOD_TABS: { id: LegacyMood; emoji: string }[] = [
   { id: "melancholy", emoji: "🌧" },
   { id: "hopeful",    emoji: "🌱" },
   { id: "funny",      emoji: "😄" },
@@ -44,6 +50,20 @@ const TIME_TABS: { id: Time; label: string }[] = [
   { id: "week",  label: "This week" },
   { id: "today", label: "Today"     },
 ];
+
+const READ_TIMES: { label: string; id: ReadTime }[] = [
+  { id: "short", label: "≤5 min" },
+  { id: "medium", label: "6–15 min" },
+  { id: "long", label: "Over 15 min" },
+];
+const useFirebase = Boolean(process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID && process.env.EXPO_PUBLIC_FIREBASE_API_KEY);
+
+function discovery(kind: "explore" | "search" | "following", options: ExploreOptions, query?: string) {
+  const invoke = httpsCallable<{ kind: typeof kind; options: ExploreOptions; query?: string }, ExplorePage>(
+    mobileFirebase().functions, "discoverDocuments",
+  );
+  return invoke({ kind, options, ...(query && { query }) });
+}
 
 const PAGE_SIZE = 20;
 const DEBOUNCE  = 350;
@@ -65,10 +85,29 @@ function timeThreshold(time: Time): string | null {
 async function queryDiscover(
   q:          string,
   format:     Format,
-  mood:       MoodTag | null,
+  mood:       string | null,
   time:       Time,
+  readTime:   ReadTime | null,
   rangeStart: number,
-): Promise<{ rows: DocCardItem[]; error: boolean }> {
+  cursor:     ExploreCursor | null,
+): Promise<{ rows: DocCardItem[]; error: boolean; nextCursor: ExploreCursor | null }> {
+  const threshold = timeThreshold(time);
+  if (useFirebase) {
+    const term = q.trim().slice(0, 200);
+    try {
+      const { data } = await discovery(term ? "search" : "explore", {
+        pageSize: PAGE_SIZE,
+        cursor,
+        ...(format !== "all" && { format }),
+        ...(mood && { mood }),
+        ...(readTime && { readTime }),
+        ...(threshold && { publishedAfter: threshold }),
+      }, term);
+      return { rows: data.items.map(discoveryCard), error: false, nextCursor: data.nextCursor };
+    } catch {
+      return { rows: [], error: true, nextCursor: null };
+    }
+  }
   let query = supabase
     .from("documents")
     .select(
@@ -81,16 +120,19 @@ async function queryDiscover(
 
   if (q.trim()) query = query.ilike("title", `%${q.trim().slice(0, 200)}%`);
   if (format !== "all") query = query.eq("format", format);
-  if (mood)             query = query.eq("mood", mood);
+  if (mood)             query = query.eq("mood", mood as LegacyMood);
 
-  const thresh = timeThreshold(time);
-  if (thresh) query = query.gte("updated_at", thresh);
+  if (threshold) query = query.gte("updated_at", threshold);
 
   const { data, error } = await query;
-  return { rows: (data ?? []) as DocCardItem[], error: !!error };
+  return { rows: (data ?? []) as DocCardItem[], error: !!error, nextCursor: null };
 }
 
 async function queryFollowing(userId: string): Promise<DocCardItem[]> {
+  if (useFirebase) {
+    const { data } = await discovery("following", { pageSize: PAGE_SIZE });
+    return data.items.map(discoveryCard);
+  }
   const { data: followData } = await supabase
     .from("follows")
     .select("following_id")
@@ -122,8 +164,9 @@ export default function ExploreScreen() {
   const [feed,   setFeed]   = useState<Feed>("discover");
   const [query,  setQuery]  = useState("");
   const [format, setFormat] = useState<Format>("all");
-  const [mood,   setMood]   = useState<MoodTag | null>(null);
+  const [mood,   setMood]   = useState<string | null>(null);
   const [time,   setTime]   = useState<Time>("all");
+  const [readTime, setReadTime] = useState<ReadTime | null>(null);
 
   // Discover state
   const [items,       setItems]       = useState<DocCardItem[]>([]);
@@ -131,7 +174,9 @@ export default function ExploreScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore,     setHasMore]     = useState(true);
   const [page,        setPage]        = useState(0);
+  const [cursor, setCursor] = useState<ExploreCursor | null>(null);
   const [fetchError,  setFetchError]  = useState(false);
+  const [retry, setRetry] = useState(0);
 
   // Following state
   const [followItems,   setFollowItems]   = useState<DocCardItem[]>([]);
@@ -155,27 +200,30 @@ export default function ExploreScreen() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const delay = formatChanged || items.length === 0 ? 0 : DEBOUNCE;
 
+    const seq = ++seqRef.current;
+    setLoading(true);
+    setPage(0);
+    setCursor(null);
+    setHasMore(true);
+    setFetchError(false);
+
     debounceRef.current = setTimeout(() => {
-      seqRef.current += 1;
-      const seq = seqRef.current;
-
-      setLoading(true);
-      setPage(0);
-      setHasMore(true);
-      setFetchError(false);
-
-      queryDiscover(query, format, mood, time, 0).then(({ rows, error }) => {
+      queryDiscover(query, format, mood, time, readTime, 0, null).then(({ rows, error, nextCursor }) => {
         if (seq !== seqRef.current) return;
         if (error) { setFetchError(true); setLoading(false); return; }
         setItems(rows);
-        setHasMore(rows.length === PAGE_SIZE);
+        setCursor(nextCursor);
+        setHasMore(useFirebase ? nextCursor !== null : rows.length === PAGE_SIZE);
         setLoading(false);
       });
     }, delay);
 
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+    return () => {
+      seqRef.current++;
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, format, mood, time, feed]);
+  }, [query, format, mood, time, readTime, feed, retry]);
 
   // ── Following: load once when tab selected ────────────────────────────────
   useEffect(() => {
@@ -203,17 +251,19 @@ export default function ExploreScreen() {
     setLoadingMore(true);
 
     const nextPage = page + 1;
-    const { rows, error } = await queryDiscover(query, format, mood, time, nextPage * PAGE_SIZE);
+    const seq = seqRef.current;
+    const { rows, error, nextCursor } = await queryDiscover(query, format, mood, time, readTime, nextPage * PAGE_SIZE, cursor);
 
-    if (!error) {
+    if (!error && seq === seqRef.current) {
       setItems((prev) => [...prev, ...rows]);
-      setHasMore(rows.length === PAGE_SIZE);
+      setCursor(nextCursor);
+      setHasMore(useFirebase ? nextCursor !== null : rows.length === PAGE_SIZE);
       setPage(nextPage);
     }
 
     setLoadingMore(false);
     isLoadingMoreRef.current = false;
-  }, [hasMore, loading, page, query, format, mood, time, feed]);
+  }, [hasMore, loading, page, query, format, mood, time, readTime, cursor, feed]);
 
   // ── Derived ───────────────────────────────────────────────────────────────
   const showClearBtn   = query.length > 0;
@@ -306,7 +356,7 @@ export default function ExploreScreen() {
               style={{ marginBottom: 8 }}
               contentContainerStyle={{ gap: 6, paddingRight: 4 }}
             >
-              {MOOD_TABS.map((m) => {
+              {(useFirebase ? MOODS.map((id) => ({ id, emoji: "" })) : MOOD_TABS).map((m) => {
                 const active = mood === m.id;
                 return (
                   <Pressable
@@ -339,6 +389,23 @@ export default function ExploreScreen() {
                 );
               })}
             </ScrollView>
+
+            {useFirebase && (
+              <View className="mb-2 flex-row items-center gap-2" accessibilityLabel="Read time">
+                <Text className="text-xs text-muted">Read time</Text>
+                {READ_TIMES.map(({ id, label }) => (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: id === readTime }}
+                    onPress={() => setReadTime(id === readTime ? null : id)}
+                    className={id === readTime ? "rounded-full bg-ink px-2 py-1" : "rounded-full border border-border px-2 py-1"}
+                  >
+                    <Text className={id === readTime ? "text-xs text-paper" : "text-xs text-muted"}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
 
             {/* Time chips + Format pills on one row */}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
@@ -415,7 +482,7 @@ export default function ExploreScreen() {
                 setFollowError(false);
                 setFollowLoaded(false);
               } else {
-                setFormat((f) => f); // triggers discover refetch
+                setRetry((value) => value + 1);
               }
             }}
             className="border border-border rounded-xl px-6 py-2.5"

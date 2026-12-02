@@ -1,5 +1,7 @@
 "use server";
 
+import { hasFirebaseDiscovery } from "@manifest/db/explore";
+import { setFollow } from "../../../../functions/src/follows";
 import { isClaimableUsername } from "@manifest/db/profiles";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -163,8 +165,20 @@ export async function uploadAvatar(
 
 export async function toggleFollow(
   targetProfileId: string,
-  targetUsername:  string
-): Promise<{ following: boolean } | { error: string }> {
+  targetUsername: string,
+  following: boolean,
+): Promise<{ following: boolean; followerCount?: number } | { error: string }> {
+  if (hasFirebaseDiscovery()) {
+    const account = await currentAccount();
+    if (!account) return { error: "Not authenticated." };
+    try {
+      const result = await setFollow(firebaseDb(), account.uid, targetProfileId, following);
+      revalidatePath("/profile/" + encodeURIComponent(targetUsername));
+      return result;
+    } catch (error) {
+      return { error: error instanceof DbError ? error.message : "Unable to update the follow." };
+    }
+  }
   const supabase = await createServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Not authenticated." };

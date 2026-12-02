@@ -1,3 +1,8 @@
+import { cache } from "react";
+import { discoveryCard, hasFirebaseDiscovery } from "@manifest/db/explore";
+import { firebaseDb } from "@/lib/server/firebase";
+import { getCollection } from "../../../../../../functions/src/discovery";
+import { DbError } from "../../../../../../packages/db/src/errors";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createServerClient } from "@/lib/supabase/server";
@@ -26,17 +31,22 @@ type Piece = {
   } | null;
 };
 
+const firebaseCollection = cache(async (slug: string) => {
+  try {
+    return await getCollection(firebaseDb(), slug);
+  } catch (error) {
+    if (error instanceof DbError && error.kind === "not-found") return null;
+    throw error;
+  }
+});
+
 // ── Metadata ──────────────────────────────────────────────────────────────────
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const supabase  = await createServerClient();
-
-  const { data } = await supabase
-    .from("collections")
-    .select("title, tagline")
-    .eq("slug", slug)
-    .maybeSingle(); // maybeSingle() returns null instead of an error when not found
+  const data = hasFirebaseDiscovery()
+    ? await firebaseCollection(slug)
+    : (await (await createServerClient()).from("collections").select("title, tagline").eq("slug", slug).maybeSingle()).data;
 
   if (!data) return { title: "Manifest" };
 
@@ -54,8 +64,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default async function CollectionPage({ params }: Props) {
-  const { slug }  = await params;
-  const supabase  = await createServerClient();
+  const { slug } = await params;
+  if (hasFirebaseDiscovery()) {
+    const collection = await firebaseCollection(slug);
+    if (!collection) notFound();
+    const pieces = collection.entries.map(({ document, position, note }) => {
+      const card = discoveryCard(document);
+      return { document: card, position, editorial_note: note ?? null, author: card.profiles };
+    });
+    return renderCollection(collection, pieces);
+  }
+
+  const supabase = await createServerClient();
 
   // ── Fetch collection ────────────────────────────────────────────────────────
   const { data: collection } = await supabase
@@ -131,6 +151,10 @@ export default async function CollectionPage({ params }: Props) {
     }];
   });
 
+  return renderCollection(collection, pieces);
+}
+
+function renderCollection(collection: { title: string; tagline?: string | null }, pieces: Piece[]) {
   const pieceCount = pieces.length;
 
   // ── Render ──────────────────────────────────────────────────────────────────

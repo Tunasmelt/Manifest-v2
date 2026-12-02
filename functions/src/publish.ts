@@ -5,6 +5,7 @@ import { DbError } from "../../packages/db/src/errors";
 import type { Publication } from "../../packages/db/src/publish";
 import { ContentStateSchema, DocumentSchema, type ContentState } from "../../packages/types/src/document";
 
+import { authorSummary, searchFields } from "./search";
 import { draftAccessRef, storedDraftToken } from "./drafts";
 
 export type { Publication } from "../../packages/db/src/publish";
@@ -20,7 +21,16 @@ function readPublication(snapshot: DocumentSnapshot, access: DocumentSnapshot): 
   };
 }
 
-function writePublication(transaction: Transaction, snapshot: DocumentSnapshot, publication: Publication, now: Date, mood?: string | null) {
+async function writePublication(
+  db: Firestore, transaction: Transaction, snapshot: DocumentSnapshot, publication: Publication, now: Date, mood?: string | null,
+) {
+  const profile = publication.contentState === "public"
+    ? await transaction.get(db.collection("users").doc(snapshot.get("ownerId")))
+    : null;
+  const summary = (profile && authorSummary(profile)) ?? snapshot.get("authorSummary");
+  const index = publication.contentState === "public"
+    ? searchFields(snapshot, summary)
+    : { searchTokens: FieldValue.delete() };
   const previous = Date.parse(snapshot.get("updatedAt"));
   const updatedAt = new Date(Math.max(now.getTime(), Number.isFinite(previous) ? previous + 1 : 0)).toISOString();
   if (publication.draftToken) transaction.set(draftAccessRef(snapshot.ref), { draftToken: publication.draftToken });
@@ -30,6 +40,7 @@ function writePublication(transaction: Transaction, snapshot: DocumentSnapshot, 
     scheduledPublishAt: publication.scheduledPublishAt ?? FieldValue.delete(),
     publishedAt: publication.publishedAt ?? FieldValue.delete(),
     publishingManaged: true,
+    ...index,
     updatedAt,
     ...(mood !== undefined && { mood: mood ?? FieldValue.delete() }),
   });
@@ -49,7 +60,7 @@ function updatePublication(
     if (snapshot.get("deleting")) throw new DbError("This document is being deleted.", "conflict");
     const access = await transaction.get(draftAccessRef(snapshot.ref));
     const publication = update(readPublication(snapshot, access));
-    writePublication(transaction, snapshot, publication, now, mood);
+    await writePublication(db, transaction, snapshot, publication, now, mood);
     return publication;
   });
 }
@@ -130,7 +141,7 @@ export async function publishScheduledDocuments(db: Firestore, now = new Date())
       const publication = readPublication(snapshot, access);
       const time = Date.parse(publication.scheduledPublishAt ?? "");
       if (!Number.isFinite(time) || time > now.getTime()) return false;
-      writePublication(transaction, snapshot, transition(publication, "public", now), now);
+      await writePublication(db, transaction, snapshot, transition(publication, "public", now), now);
       return true;
     })));
     count += published.filter(Boolean).length;

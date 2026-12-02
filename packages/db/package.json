@@ -19,6 +19,7 @@
     "./storage": "./src/storage.ts",
     "./publish": "./src/publish.ts",
     "./collaborators": "./src/collaborators.ts",
+    "./explore": "./src/explore.ts",
     "./highlights": "./src/highlights.ts"
   },
   "dependencies": {

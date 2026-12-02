@@ -7,6 +7,7 @@ import { createBrowserClient } from "@/lib/supabase/client";
 import { DocumentCard }    from "./DocumentCard";
 import { EditorLetterCard, type FeaturedCollection } from "./EditorLetterCard";
 import { CollectionsRow,  type CollectionSummary   } from "./CollectionsRow";
+import { MOODS } from "@manifest/core";
 import type { Database } from "@manifest/db/types";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -14,8 +15,8 @@ import type { Database } from "@manifest/db/types";
 type DocRow = Pick<
   Database["public"]["Tables"]["documents"]["Row"],
   "id" | "title" | "format" | "word_count" | "page_count" | "cover_image_url" |
-  "mood" | "created_at"
-> & { updated_at: string };
+  "created_at"
+> & { mood: string | null; updated_at: string; read_time_minutes?: number | null };
 
 type Author = {
   username:     string;
@@ -26,7 +27,7 @@ type Author = {
 type Item = DocRow & { profiles: Author | null };
 
 type Format  = "all" | "portrait" | "landscape" | "square";
-type MoodTag = "melancholy" | "hopeful" | "funny" | "sharp" | "quiet" | "strange" | "tender";
+type ReadTime = "all" | "short" | "medium" | "long";
 type Time    = "all" | "week" | "today";
 type Feed    = "discover" | "following";
 
@@ -39,7 +40,7 @@ const FORMAT_TABS: { id: Format; label: string }[] = [
   { id: "square",    label: "Square"    },
 ];
 
-const MOOD_TABS: { id: MoodTag; emoji: string }[] = [
+const MOOD_TABS: { id: string; emoji: string }[] = [
   { id: "melancholy", emoji: "🌧" },
   { id: "hopeful",    emoji: "🌱" },
   { id: "funny",      emoji: "😄" },
@@ -65,8 +66,9 @@ const MAX_FOLLOWING = 50;
 async function fetchDiscover(
   q:      string,
   format: Format,
-  mood:   MoodTag | null,
+  mood:   string | null,
   time:   Time,
+  readTime: ReadTime,
   cursor: string | null, // opaque base64url compound cursor from the API
   signal?: AbortSignal,
 ): Promise<{ items: Item[]; nextCursor: string | null }> {
@@ -75,6 +77,7 @@ async function fetchDiscover(
   if (format !== "all") params.set("format", format);
   if (mood)           params.set("mood",   mood);
   if (time !== "all") params.set("time",   time);
+  if (readTime !== "all") params.set("readTime", readTime);
   if (cursor)         params.set("cursor", cursor); // pass compound cursor opaquely
 
   const res = await fetch(`/api/explore/search?${params.toString()}`, {
@@ -85,7 +88,12 @@ async function fetchDiscover(
 }
 
 // B4: cap at MAX_FOLLOWING most-recently-followed users
-async function fetchFollowing(userId: string): Promise<Item[]> {
+async function fetchFollowing(userId: string, firebase: boolean): Promise<Item[]> {
+  if (firebase) {
+    const response = await fetch("/api/explore/feed", { cache: "no-store" });
+    if (!response.ok) throw new Error("Unable to load following feed.");
+    return ((await response.json()) as { items: Item[] }).items;
+  }
   const supabase = createBrowserClient();
 
   const { data: followData } = await supabase
@@ -120,18 +128,23 @@ export function ExploreClient({
   initialNextCursor,
   featuredCollection,
   collections,
+  firebase = false,
+  initialUserId = null,
 }: {
   initialItems:       Item[];
   initialNextCursor:  string | null;
   featuredCollection: FeaturedCollection | null;
   collections:        CollectionSummary[];
+  firebase?: boolean;
+  initialUserId?: string | null;
 }) {
   // ── Filter state ──────────────────────────────────────────────────────────
   const [feed,   setFeed]   = useState<Feed>("discover");
   const [query,  setQuery]  = useState("");
   const [format, setFormat] = useState<Format>("all");
-  const [mood,   setMood]   = useState<MoodTag | null>(null);
+  const [mood,   setMood]   = useState<string | null>(null);
   const [time,   setTime]   = useState<Time>("all");
+  const [readTime, setReadTime] = useState<ReadTime>("all");
 
   // ── Discover state ────────────────────────────────────────────────────────
   const [items,         setItems]       = useState<Item[]>(initialItems);
@@ -141,7 +154,7 @@ export function ExploreClient({
   const [isLoadingMore, setLoadingMore] = useState(false);
 
   // ── Auth — for "Following" tab visibility ─────────────────────────────────
-  const [userId,         setUserId]         = useState<string | null>(null);
+  const [userId,         setUserId]         = useState<string | null>(initialUserId);
 
   // B1+B2: separate loading/loaded/error states; loaded only set after fetch resolves
   const [followingItems,   setFollowingItems]   = useState<Item[]>([]);
@@ -151,11 +164,12 @@ export function ExploreClient({
   const [hasFollows,       setHasFollows]       = useState(true); // optimistic
 
   useEffect(() => {
+    if (firebase) { setUserId(initialUserId); return; }
     const supabase = createBrowserClient();
     void supabase.auth.getUser().then(({ data }) => {
       setUserId(data.user?.id ?? null);
     });
-  }, []);
+  }, [firebase, initialUserId]);
 
   // ── Refs ──────────────────────────────────────────────────────────────────
   const debounceRef   = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -174,16 +188,15 @@ export function ExploreClient({
       return;
     }
 
-    if (debounceRef.current) clearTimeout(debounceRef.current);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setNextCursor(null);
 
     debounceRef.current = setTimeout(() => {
-      abortRef.current?.abort();
-      const ctrl = new AbortController();
-      abortRef.current = ctrl;
 
       startSearch(async () => {
         try {
-          const result = await fetchDiscover(query, format, mood, time, null, ctrl.signal);
+          const result = await fetchDiscover(query, format, mood, time, readTime, null, ctrl.signal);
           if (!ctrl.signal.aborted) {
             setItems(result.items);
             setNextCursor(result.nextCursor);
@@ -197,9 +210,12 @@ export function ExploreClient({
       });
     }, query ? DEBOUNCE_MS : 0);
 
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+    return () => {
+      ctrl.abort();
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, format, mood, time, feed]);
+  }, [query, format, mood, time, readTime, feed]);
 
   // ── Following: load once when tab selected ────────────────────────────────
   // B1: setFollowingLoaded(true) only after fetch resolves/rejects
@@ -208,7 +224,7 @@ export function ExploreClient({
     if (feed !== "following" || followingLoaded || followingLoading || !userId) return;
     setFollowingLoading(true);
 
-    fetchFollowing(userId)
+    fetchFollowing(userId, firebase)
       .then((rows) => {
         setFollowingItems(rows);
         setHasFollows(rows.length > 0);
@@ -220,14 +236,16 @@ export function ExploreClient({
         setFollowingLoading(false);
         setFollowingLoaded(true);
       });
-  }, [feed, followingLoaded, followingLoading, userId]);
+  }, [feed, followingLoaded, followingLoading, userId, firebase]);
 
   // ── Load more (discover only) ─────────────────────────────────────────────
   const loadMore = useCallback(async () => {
     if (!nextCursor || isLoadingMore || feed !== "discover") return;
+    const filter = abortRef.current;
     setLoadingMore(true);
     try {
-      const result = await fetchDiscover(query, format, mood, time, nextCursor);
+      const result = await fetchDiscover(query, format, mood, time, readTime, nextCursor, filter?.signal);
+      if (filter?.signal.aborted || filter !== abortRef.current) return;
       setItems((prev) => [...prev, ...result.items]);
       setNextCursor(result.nextCursor);
     } catch (err) {
@@ -238,7 +256,7 @@ export function ExploreClient({
     } finally {
       setLoadingMore(false);
     }
-  }, [nextCursor, isLoadingMore, query, format, mood, time, feed]);
+  }, [nextCursor, isLoadingMore, query, format, mood, time, readTime, feed]);
 
   // Infinite scroll sentinel
   useEffect(() => {
@@ -349,6 +367,22 @@ export function ExploreClient({
               />
             </div>
 
+            {firebase && (
+              <label className="flex items-center gap-2 text-paper-muted text-sm">
+                Read time
+                <select
+                  className="rounded border border-[#332C25] bg-[#1C1815] p-2 text-[#F2EDE3]"
+                  value={readTime}
+                  onChange={(e) => setReadTime(e.target.value as ReadTime)}
+                >
+                  <option value="all">Any length</option>
+                  <option value="short">5 minutes or less</option>
+                  <option value="medium">6–15 minutes</option>
+                  <option value="long">Over 15 minutes</option>
+                </select>
+              </label>
+            )}
+
             {/* Format tabs */}
             <div
               style={{
@@ -388,7 +422,7 @@ export function ExploreClient({
 
           {/* Mood pills */}
           <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap" }}>
-            {MOOD_TABS.map((m) => {
+            {(firebase ? MOODS.map((id) => ({ id, emoji: "" })) : MOOD_TABS).map((m) => {
               const active = mood === m.id;
               return (
                 <button

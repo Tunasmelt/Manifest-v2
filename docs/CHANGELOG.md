@@ -62,3 +62,9 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Saved Firebase highlights by page and block. Readers reopen highlights at the exact quote when it moves, and deleted or ambiguous quotes remain unanchored.
 - Added idempotent bookmarks and saved reading progress on web and mobile. Bookmark totals update with the bookmark record.
 - Shared five paper tones across both readers and checked text contrast at 4.5:1 or higher.
+
+## 2026-12-03 — FEAT-010 Explore, search, follows, collections
+
+- Connected web and mobile Explore to Firebase with published-time cursors and filters for mood and read time.
+- Updated public search tokens on publication, title edits, and author profile changes.
+- Added atomic follow counts and a public-only Following feed. Web profiles and collections show public documents, with collections preserving editor order and notes.

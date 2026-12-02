@@ -2,6 +2,7 @@ import { getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { HttpsError, onCall, type FunctionsErrorCode } from "firebase-functions/v2/https";
+import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { DocumentSchema, type ContentState } from "../../packages/types/src/document";
 import type { DocumentCommand } from "../../packages/db/src/documents";
@@ -11,6 +12,9 @@ import {
   appendPage, createDocument, deleteDocument, deletePage, reorderPages, updateDocumentMetadata,
 } from "./documents";
 
+import { listExplore, searchExplore, type ExploreOptions } from "./discovery";
+import { listFollowingFeed } from "./follows";
+import { refreshAuthorSearch } from "./search";
 import { listSharedDocuments } from "./collaborators";
 import { readDocumentForReader, readDraftByToken } from "./drafts";
 import { uploadAvatar } from "./avatars";
@@ -137,4 +141,46 @@ export const readerActivity = onCall<ReaderActivity>(async ({ auth, data }) => {
     if (error instanceof DbError) throw new HttpsError(errorCodes[error.kind], error.message);
     throw error;
   }
+});
+
+export const discoverDocuments = onCall<{
+  kind: "explore" | "search" | "following";
+  query?: string;
+  options?: ExploreOptions;
+}>(async ({ auth, data }) => {
+  if (!data || !["explore", "search", "following"].includes(data.kind)) {
+    throw new HttpsError("invalid-argument", "Invalid discovery request.");
+  }
+  if (data.kind === "following" && !auth) throw new HttpsError("unauthenticated", "Sign in to view your feed.");
+  const input = data.options;
+  const cursor = input?.cursor;
+  if (cursor && (!DocumentSchema.shape.publishedAt.safeParse(cursor.publishedAt).success || !cursor.publishedAt ||
+      !DocumentSchema.shape.id.safeParse(cursor.id).success)) {
+    throw new HttpsError("invalid-argument", "Invalid discovery cursor.");
+  }
+  const options: ExploreOptions = {
+    pageSize: Number.isInteger(input?.pageSize) ? Math.max(1, Math.min(input!.pageSize, 100)) : 24,
+    ...(cursor && { cursor }),
+    ...(typeof input?.mood === "string" && input.mood.length <= 40 && { mood: input.mood }),
+    ...(input?.readTime && ["short", "medium", "long"].includes(input.readTime) && { readTime: input.readTime }),
+    ...(typeof input?.ownerId === "string" && input.ownerId.length <= 128 && { ownerId: input.ownerId }),
+    ...(input?.format && DocumentSchema.shape.format.safeParse(input.format).success && { format: input.format }),
+    ...(input?.publishedAfter && DocumentSchema.shape.publishedAt.safeParse(input.publishedAfter).success &&
+      { publishedAfter: input.publishedAfter }),
+  };
+  const db = getFirestore(getApps().find(({ name }) => name === "[DEFAULT]") ?? initializeApp());
+  if (data.kind === "following") return { items: await listFollowingFeed(db, auth!.uid, options.pageSize), nextCursor: null };
+  if (data.kind === "search") {
+    if (typeof data.query !== "string") throw new HttpsError("invalid-argument", "Invalid search term.");
+    return searchExplore(db, data.query.slice(0, 200), options);
+  }
+  return listExplore(db, options);
+});
+
+export const refreshPublicAuthor = onDocumentUpdated("users/{uid}", async (event) => {
+  const before = event.data?.before;
+  const after = event.data?.after;
+  if (!before || !after ||
+      ["username", "displayName", "avatarUrl"].every((field) => before.get(field) === after.get(field))) return;
+  await refreshAuthorSearch(after.ref.firestore, event.params.uid);
 });
