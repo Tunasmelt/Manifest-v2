@@ -1,3 +1,8 @@
+import Link from "next/link";
+import { DocumentSchema } from "@manifest/types";
+import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { listSharedDocuments } from "../../../../../functions/src/collaborators";
+import { readDraftToken } from "../../../../../functions/src/drafts";
 import type { Metadata } from "next";
 import { createServerClient, getUser } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
@@ -6,6 +11,49 @@ import { StudioBoard } from "@/components/studio/StudioBoard";
 export const metadata: Metadata = { title: "Studio · Manifest" };
 
 export default async function StudioPage() {
+  const account = await currentAccount();
+  if (account) {
+    const db = firebaseDb();
+    const [owned, shared] = await Promise.all([
+      db.collection("documents").where("ownerId", "==", account.uid).orderBy("updatedAt", "desc").get(),
+      listSharedDocuments(db, account.uid),
+    ]);
+    const ownedDocuments = owned.docs.flatMap((snapshot) => {
+      const parsed = DocumentSchema.safeParse(snapshot.data());
+      return parsed.success && !snapshot.get("deleting") ? [parsed.data] : [];
+    });
+    const docs = await Promise.all(ownedDocuments.map(async (document) => ({
+      id: document.id,
+      title: document.title,
+      format: document.format,
+      word_count: document.wordCount,
+      content_state: document.contentState,
+      scheduled_publish_at: document.scheduledPublishAt ?? null,
+      draft_token: document.contentState === "draft" ? await readDraftToken(db, account.uid, document.id) : null,
+      updated_at: document.updatedAt,
+      highlights: 0,
+      bookmarks: 0,
+    })));
+
+    return (
+      <>
+        <section className="mx-auto max-w-6xl px-6 pt-6" aria-labelledby="shared-documents">
+          <h2 id="shared-documents" className="mb-2 text-lg font-medium">Shared with me</h2>
+          {shared.length === 0 ? <p className="text-sm text-muted">No shared documents yet.</p> : (
+            <ul className="flex flex-wrap gap-x-5 gap-y-2">
+              {shared.map(({ document, role }) => (
+                <li key={document.id} className="text-sm">
+                  <Link href={(role === "editor" ? "/editor/" : "/read/") + document.id} className="underline">{document.title}</Link>
+                  <span className="ml-2 text-muted">{role}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <StudioBoard docs={docs} />
+      </>
+    );
+  }
   const user = await getUser();
   if (!user) redirect("/login");
 

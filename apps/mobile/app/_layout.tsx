@@ -11,7 +11,7 @@ function RootNavigator() {
   const [group, page] = segments as readonly string[];
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || group === "read") return;
     if (!user) {
       if (group !== "(auth)") router.replace("/(auth)/login");
       return;
@@ -33,7 +33,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="read/[id]" options={{ presentation: "fullScreenModal" }} />
       </Stack>
-      {(loading || (user && !profile)) && (
+      {group !== "read" && (loading || (user && !profile)) && (
         <View className="absolute inset-0 items-center justify-center gap-4 bg-paper">
           <ActivityIndicator accessibilityLabel="Loading account" />
           {user && (

@@ -116,7 +116,13 @@ service cloud.firestore {
           && request.resource.data.get('collaborators', {}) is map
           && (!resource.data.get('publishingManaged', false)
             || !changedFields().hasAny(['contentState', 'scheduledPublishAt']))
+          && ((!resource.data.get('sharingManaged', false) && !resource.data.get('publishingManaged', false))
+            || !changedFields().hasAny(['collaborators']))
           && validContentTransition(resource.data.contentState, request.resource.data.contentState);
+      }
+
+      match /private/{doc} {
+        allow read, write: if false;
       }
 
       match /pages/{pageId} {

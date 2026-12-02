@@ -8,6 +8,8 @@ import { SaveIndicator } from "@/components/editor/SaveIndicator";
 import { TypographyToggle } from "@/components/editor/TypographyToggle";
 import { FormatBadge } from "@/components/editor/FormatBadge";
 import { ContentStateToggle } from "@/components/editor/ContentStateToggle";
+import type { ComponentProps } from "react";
+import { CollaboratorPanel } from "./CollaboratorPanel";
 import { PublishModal } from "@/components/editor/PublishModal";
 import { FocusMode } from "@/components/editor/FocusMode";
 import { Canvas } from "@/components/editor/canvas/Canvas";
@@ -25,9 +27,11 @@ type TypographyPreset = NonNullable<Document["typography_preset"]>;
 type Props = {
   document: Document;
   initialPages: Page[];
+  canPublish?: boolean;
+  collaborators?: ComponentProps<typeof CollaboratorPanel>["initial"];
 };
 
-export function EditorShell({ document: doc, initialPages }: Props) {
+export function EditorShell({ document: doc, initialPages, canPublish = true, collaborators }: Props) {
   const [title, setTitle]               = useState(doc.title);
   const titleRef                        = useRef(doc.title);
   const [metadataError, setMetadataError] = useState(false);
@@ -194,30 +198,35 @@ export function EditorShell({ document: doc, initialPages }: Props) {
 
         <Divider />
 
-        {/* Publish modal trigger */}
-        <button
-          onClick={() => setShowPublishModal(true)}
-          style={{
-            display: "flex", alignItems: "center", gap: 5,
-            padding: "4px 10px", borderRadius: 8,
-            fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.08em",
-            color: "#5C5648", background: "transparent", border: "0.5px solid #332C25",
-            cursor: "pointer", transition: "color 0.1s, background 0.1s",
-          }}
-          onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = "#26211C"; (e.currentTarget as HTMLElement).style.color = "#C4BBA9"; }}
-          onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = "transparent"; (e.currentTarget as HTMLElement).style.color = "#5C5648"; }}
-        >
-          {scheduledAt ? "⏱ Scheduled" : "Publish"}
-        </button>
+        {collaborators && <CollaboratorPanel documentId={doc.id} initial={collaborators} />}
+        {canPublish && (
+          <>
+            {/* Publish modal trigger */}
+            <button
+              onClick={() => setShowPublishModal(true)}
+              style={{
+                display: "flex", alignItems: "center", gap: 5,
+                padding: "4px 10px", borderRadius: 8,
+                fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.08em",
+                color: "#5C5648", background: "transparent", border: "0.5px solid #332C25",
+                cursor: "pointer", transition: "color 0.1s, background 0.1s",
+              }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = "#26211C"; (e.currentTarget as HTMLElement).style.color = "#C4BBA9"; }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = "transparent"; (e.currentTarget as HTMLElement).style.color = "#5C5648"; }}
+            >
+              {scheduledAt ? "⏱ Scheduled" : "Publish"}
+            </button>
 
-        {/* State pill */}
-        <ContentStateToggle
-          documentId={doc.id}
-          state={contentState}
-          draftToken={draftToken}
-          scheduledAt={scheduledAt}
-          onPublicationChange={setPublication}
-        />
+            {/* State pill */}
+            <ContentStateToggle
+              documentId={doc.id}
+              state={contentState}
+              draftToken={draftToken}
+              scheduledAt={scheduledAt}
+              onPublicationChange={setPublication}
+            />
+          </>
+        )}
 
         {/* Focus mode */}
         <button
@@ -273,7 +282,7 @@ export function EditorShell({ document: doc, initialPages }: Props) {
           />
         </div>
 
-        {showPublishModal && (
+        {canPublish && showPublishModal && (
           <PublishModal
             documentId={doc.id}
             state={contentState}
@@ -285,7 +294,7 @@ export function EditorShell({ document: doc, initialPages }: Props) {
         )}
 
         {/* Polls sidebar — only visible when doc is draft or public */}
-        {(contentState === "draft" || contentState === "public") && (
+        {canPublish && (contentState === "draft" || contentState === "public") && (
           <aside
             style={{
               width:       220,

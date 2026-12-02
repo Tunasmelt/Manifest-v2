@@ -18,12 +18,14 @@ import Animated, {
 } from "react-native-reanimated";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { openReaderDocument } from "@manifest/db/collaborators";
+import { mobileFirebase } from "@/lib/firebase";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import type { Database } from "@manifest/db/types";
 
-type Document  = Database["public"]["Tables"]["documents"]["Row"];
-type Page      = Database["public"]["Tables"]["pages"]["Row"];
+type Document = { title: string };
+type Page = { id: string; content: unknown };
 type HighlightRow = Database["public"]["Tables"]["highlights"]["Row"];
 type HighlightColor = HighlightRow["color"];
 
@@ -126,7 +128,7 @@ function buildSegments(text: string, highlights: HighlightRow[]): Segment[] {
 
 export default function MobileReaderScreen() {
   const { id, token } = useLocalSearchParams<{ id: string; token?: string }>();
-  const { user }       = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router         = useRouter();
   const insets         = useSafeAreaInsets();
   const { width: SCREEN_W } = Dimensions.get("window");
@@ -135,6 +137,7 @@ export default function MobileReaderScreen() {
   const [pages, setPages]       = useState<Page[]>([]);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
+  const [isLegacy, setLegacy] = useState(false);
   const [highlights, setHighlights] = useState<HighlightRow[]>([]);
 
   const [currentPage, setCurrentPage] = useState(0);
@@ -166,58 +169,67 @@ export default function MobileReaderScreen() {
 
   const animatedChromeStyle = useAnimatedStyle(() => ({ opacity: chromeOpacity.value }));
 
-  // ── Fetch document + pages ─────────────────────────────────────────────────
   useEffect(() => {
-    if (!id) return;
+    if (!id || authLoading) return;
+    let active = true;
+    const readerId = id;
+    const userId = user?.id;
 
     async function fetchData() {
       setLoading(true);
       setError(null);
+      setLegacy(false);
+      setDoc(null);
+      setPages([]);
+      setHighlights([]);
+      setCurrentPage(0);
 
       try {
-        if (token) {
-          await supabase.rpc("set_draft_token", { token_value: token }).maybeSingle();
+        try {
+          const { document, pages: firebasePages } = await openReaderDocument(mobileFirebase().functions, readerId, token);
+          if (active) {
+            setDoc({ title: document.title });
+            setPages(firebasePages);
+          }
+          return;
+        } catch (error) {
+          if ((error as { kind?: string })?.kind !== "not-found") throw error;
         }
 
-        const { data: docData, error: docError } = await supabase
-          .from("documents").select("*").eq("id", id).single();
+        if (token) await supabase.rpc("set_draft_token", { token_value: token }).maybeSingle();
 
-        if (docError || !docData) { setError("Document not found."); return; }
+        const { data: document, error: docError } = await supabase
+          .from("documents").select("title, owner_id, content_state, draft_token").eq("id", readerId).single();
+        if (docError || !document) throw new Error("Document not found.");
+        const isOwner = userId === document.owner_id;
+        if ((token !== undefined && (document.content_state !== "draft" || token !== document.draft_token))
+          || (document.content_state !== "public" && !isOwner && !token)) {
+          throw new Error("Document unavailable.");
+        }
 
-        const isOwner  = !!user && user.id === docData.owner_id;
-        const tokenOk  = !!token && docData.draft_token === token;
-        const isDraft  = docData.content_state === "draft";
-        const isPrivate = docData.content_state === "private";
+        const { data: legacyPages, error: pageError } = await supabase
+          .from("pages").select("id, content").eq("document_id", readerId).order("position", { ascending: true });
+        if (pageError) throw new Error("Could not load pages.");
+        if (!active) return;
+        setDoc({ title: document.title });
+        setPages(legacyPages ?? []);
+        setLegacy(true);
 
-        if (isPrivate && !isOwner) { setError("This document is private."); return; }
-        if (isDraft && !isOwner && !tokenOk) { setError("This draft is not available."); return; }
-
-        setDoc(docData);
-
-        const { data: pagesData, error: pagesError } = await supabase
-          .from("pages").select("*").eq("document_id", id).order("position", { ascending: true });
-
-        if (pagesError) { setError("Failed to load pages."); return; }
-        setPages(pagesData ?? []);
-
-        // Load highlights for authenticated users
-        if (user) {
-          const { data: hlData } = await supabase
-            .from("highlights")
-            .select("*")
-            .eq("document_id", id)
-            .eq("user_id", user.id);
-          setHighlights((hlData ?? []) as HighlightRow[]);
+        if (userId) {
+          const { data } = await supabase.from("highlights").select("*")
+            .eq("document_id", readerId).eq("user_id", userId);
+          if (active) setHighlights(data ?? []);
         }
       } catch {
-        setError("An unexpected error occurred.");
+        if (active) setError("This document is unavailable.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
-    fetchData();
-  }, [id, token, user]);
+    void fetchData();
+    return () => { active = false; };
+  }, [id, token, user?.id, authLoading]);
 
   // ── Page navigation ────────────────────────────────────────────────────────
   const goToPage = useCallback((idx: number) => {
@@ -235,7 +247,7 @@ export default function MobileReaderScreen() {
     selectedText: string,
     color: HighlightColor
   ) {
-    if (!user || !id) return;
+    if (!isLegacy || !user || !id) return;
     const { data, error: err } = await supabase
       .from("highlights")
       .insert({
@@ -257,6 +269,7 @@ export default function MobileReaderScreen() {
 
   // ── Delete highlight ──────────────────────────────────────────────────────
   async function deleteHighlight(highlightId: string) {
+    if (!isLegacy) return;
     await supabase.from("highlights").delete().eq("id", highlightId).eq("user_id", user?.id ?? "");
     setHighlights((prev) => prev.filter((h) => h.id !== highlightId));
   }
@@ -336,7 +349,7 @@ export default function MobileReaderScreen() {
               void saveHighlight(page.id, start, end, text, color)
             }
             onDeleteHighlight={deleteHighlight}
-            isAuthenticated={!!user}
+            isAuthenticated={isLegacy && !!user}
           />
         )}
         getItemLayout={(_, index) => ({ length: SCREEN_W, offset: SCREEN_W * index, index })}

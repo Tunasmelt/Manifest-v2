@@ -50,3 +50,9 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Moved web and mobile document state transitions to an author-only Firebase service.
 - Added scheduling and cancellation for drafts. The one-minute handler rechecks each due draft inside a transaction and preserves its first published time on retries and republication.
 - Kept the live Firebase project on Spark and exercised the publish pipeline with the local emulators.
+
+## 2026-12-03 — FEAT-008 Draft links and collaborators
+
+- Moved draft tokens into private Firestore records while preserving existing links. The trusted reader checks the token and draft state before returning pages.
+- Added author-managed roles and revocation by username. Each grant updates the document and the collaborator's library together.
+- Added a Shared with me section in web Studio and the mobile library. Collaborators without the editor role open shared documents in the reader.

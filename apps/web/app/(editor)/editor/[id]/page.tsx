@@ -1,3 +1,5 @@
+import { listCollaborators } from "../../../../../../functions/src/collaborators";
+import { readDraftToken } from "../../../../../../functions/src/drafts";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { createServerClient, getUser } from "@/lib/supabase/server";
@@ -30,6 +32,11 @@ export default async function EditorPage({ params }: Props) {
   const account = await currentAccount();
   if (account) {
     const { document, pages } = await loadFirebaseEditor(account.uid, id);
+    const isOwner = document.ownerId === account.uid;
+    const [token, collaborators] = isOwner ? await Promise.all([
+      readDraftToken(firebaseDb(), account.uid, id),
+      listCollaborators(firebaseDb(), account.uid, id),
+    ]) : [null, []];
     return (
       <EditorShell
         key={id}
@@ -40,10 +47,12 @@ export default async function EditorPage({ params }: Props) {
           typography_preset: document.typographyPreset,
           content_state: document.contentState,
           scheduled_publish_at: document.scheduledPublishAt ?? null,
-          draft_token: document.draftToken ?? null,
+          draft_token: token,
           published_at: document.publishedAt ?? null,
         }}
         initialPages={pages}
+        canPublish={isOwner}
+        {...(isOwner && { collaborators })}
       />
     );
   }

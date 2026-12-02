@@ -12,8 +12,8 @@ import { toggleBookmark } from "@/lib/actions/bookmarks";
 import type { Database } from "@manifest/db/types";
 import type { CanvasContent } from "@manifest/types";
 
-type Document  = Database["public"]["Tables"]["documents"]["Row"];
-type Page      = Database["public"]["Tables"]["pages"]["Row"];
+type Document = Pick<Database["public"]["Tables"]["documents"]["Row"], "id" | "title" | "content_state" | "typography_preset" | "format">;
+type Page = { id: string; content: unknown };
 type Highlight = Database["public"]["Tables"]["highlights"]["Row"];
 type HighlightColor = Highlight["color"];
 

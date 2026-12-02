@@ -5,14 +5,16 @@ import { DbError } from "../../packages/db/src/errors";
 import type { Publication } from "../../packages/db/src/publish";
 import { ContentStateSchema, DocumentSchema, type ContentState } from "../../packages/types/src/document";
 
+import { draftAccessRef, storedDraftToken } from "./drafts";
+
 export type { Publication } from "../../packages/db/src/publish";
 
-function readPublication(snapshot: DocumentSnapshot): Publication {
+function readPublication(snapshot: DocumentSnapshot, access: DocumentSnapshot): Publication {
   const state = ContentStateSchema.safeParse(snapshot.get("contentState"));
   if (!state.success) throw new DbError("Invalid stored content state.", "invalid");
   return {
     contentState: state.data,
-    draftToken: snapshot.get("draftToken") ?? null,
+    draftToken: storedDraftToken(access, snapshot),
     scheduledPublishAt: snapshot.get("scheduledPublishAt") ?? null,
     publishedAt: snapshot.get("publishedAt") ?? null,
   };
@@ -21,9 +23,10 @@ function readPublication(snapshot: DocumentSnapshot): Publication {
 function writePublication(transaction: Transaction, snapshot: DocumentSnapshot, publication: Publication, now: Date, mood?: string | null) {
   const previous = Date.parse(snapshot.get("updatedAt"));
   const updatedAt = new Date(Math.max(now.getTime(), Number.isFinite(previous) ? previous + 1 : 0)).toISOString();
+  if (publication.draftToken) transaction.set(draftAccessRef(snapshot.ref), { draftToken: publication.draftToken });
   transaction.update(snapshot.ref, {
     contentState: publication.contentState,
-    draftToken: publication.draftToken ?? FieldValue.delete(),
+    draftToken: FieldValue.delete(),
     scheduledPublishAt: publication.scheduledPublishAt ?? FieldValue.delete(),
     publishedAt: publication.publishedAt ?? FieldValue.delete(),
     publishingManaged: true,
@@ -44,7 +47,8 @@ function updatePublication(
     if (!snapshot.exists) throw new DbError("Document not found.", "not-found");
     if (snapshot.get("ownerId") !== uid) throw new DbError("Only the author can change publication.", "forbidden");
     if (snapshot.get("deleting")) throw new DbError("This document is being deleted.", "conflict");
-    const publication = update(readPublication(snapshot));
+    const access = await transaction.get(draftAccessRef(snapshot.ref));
+    const publication = update(readPublication(snapshot, access));
     writePublication(transaction, snapshot, publication, now, mood);
     return publication;
   });
@@ -122,7 +126,8 @@ export async function publishScheduledDocuments(db: Firestore, now = new Date())
     const published = await Promise.all(batch.docs.map(({ ref }) => db.runTransaction(async (transaction) => {
       const snapshot = await transaction.get(ref);
       if (!snapshot.exists || snapshot.get("deleting") || snapshot.get("contentState") !== "draft") return false;
-      const publication = readPublication(snapshot);
+      const access = await transaction.get(draftAccessRef(snapshot.ref));
+      const publication = readPublication(snapshot, access);
       const time = Date.parse(publication.scheduledPublishAt ?? "");
       if (!Number.isFinite(time) || time > now.getTime()) return false;
       writePublication(transaction, snapshot, transition(publication, "public", now), now);

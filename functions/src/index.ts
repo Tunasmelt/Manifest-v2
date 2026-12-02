@@ -3,13 +3,15 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { HttpsError, onCall, type FunctionsErrorCode } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import type { ContentState } from "../../packages/types/src/document";
+import { DocumentSchema, type ContentState } from "../../packages/types/src/document";
 import type { DocumentCommand } from "../../packages/db/src/documents";
 import { DbError, type DbErrorKind } from "../../packages/db/src/errors";
 import {
   appendPage, createDocument, deleteDocument, deletePage, reorderPages, updateDocumentMetadata,
 } from "./documents";
 
+import { listSharedDocuments } from "./collaborators";
+import { readDocumentForReader, readDraftByToken } from "./drafts";
 import { uploadAvatar } from "./avatars";
 import { publishScheduledDocuments, transitionDocument } from "./publish";
 import { MAX_AVATAR_BYTES, savePageWithImageCleanup } from "./uploads";
@@ -90,4 +92,27 @@ export const changePublication = onCall<{ documentId: string; nextState: Content
 export const scheduledPublish = onSchedule("* * * * *", async () => {
   const db = getFirestore(getApps().find(({ name }) => name === "[DEFAULT]") ?? initializeApp());
   await publishScheduledDocuments(db);
+});
+
+export const openReaderDocument = onCall<{ documentId: string; token?: string }>(async ({ auth, data }) => {
+  if (!DocumentSchema.shape.id.safeParse(data?.documentId).success || (data.token !== undefined && typeof data.token !== "string")) {
+    throw new HttpsError("invalid-argument", "Invalid document link.");
+  }
+  const db = getFirestore(getApps().find(({ name }) => name === "[DEFAULT]") ?? initializeApp());
+  try {
+    if (data.token === undefined) return await readDocumentForReader(db, data.documentId, auth?.uid);
+    if (!(await db.collection("documents").doc(data.documentId).get()).exists) {
+      throw new DbError("Document not found.", "not-found");
+    }
+    return await readDraftByToken(db, data.documentId, data.token);
+  } catch (error) {
+    if (error instanceof DbError) throw new HttpsError(errorCodes[error.kind], error.message);
+    throw error;
+  }
+});
+
+export const viewSharedDocuments = onCall(async ({ auth }) => {
+  if (!auth) throw new HttpsError("unauthenticated", "Sign in to view shared documents.");
+  const db = getFirestore(getApps().find(({ name }) => name === "[DEFAULT]") ?? initializeApp());
+  return await listSharedDocuments(db, auth.uid);
 });

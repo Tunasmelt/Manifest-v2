@@ -1,3 +1,8 @@
+import { cache } from "react";
+import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { DbError } from "../../../../../../packages/db/src/errors";
+import { DocumentSchema } from "@manifest/types";
+import { readDocumentForReader, readDraftByToken } from "../../../../../../functions/src/drafts";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createServerClient, getUser } from "@/lib/supabase/server";
@@ -13,9 +18,37 @@ type Props = {
   searchParams: Promise<{ token?: string; anthology?: string }>;
 };
 
+const loadFirebaseReader = cache(async (id: string, token: string | undefined) => {
+  if (!DocumentSchema.shape.id.safeParse(id).success ||
+      !(process.env.FIREBASE_PROJECT_ID ?? process.env.GCLOUD_PROJECT ?? process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID)) return null;
+  const account = await currentAccount();
+  const db = firebaseDb();
+  try {
+    const content = token === undefined
+      ? await readDocumentForReader(db, id, account?.uid)
+      : await readDraftByToken(db, id, token);
+    return { content, isOwner: account?.uid === content.document.ownerId };
+  } catch (error) {
+    if (!(error instanceof DbError)) throw error;
+    if (error.kind === "not-found" || (token !== undefined && error.kind === "forbidden" &&
+      !(await db.collection("documents").doc(id).get()).exists)) return null;
+    if (error.kind === "forbidden") return { content: null };
+    throw error;
+  }
+});
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { id }    = await params;
   const { token } = await searchParams;
+  const firebase = await loadFirebaseReader(id, token);
+  if (firebase) {
+    if (!firebase.content) return { title: "Manifest", robots: { index: false, follow: false }, referrer: "no-referrer" };
+    const { document } = firebase.content;
+    return {
+      title: document.title,
+      robots: { index: document.contentState === "public", follow: document.contentState === "public" },
+      referrer: "no-referrer",
+    };
+  }
   const supabase  = await createServerClient();
   const user      = await getUser();
 
@@ -37,6 +70,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const isOwner   = !!user && user.id === data.owner_id;
   const tokenOk   = token && data.draft_token && token === data.draft_token;
 
+  if (token !== undefined && (data.content_state !== "draft" || !tokenOk)) return { title: "Manifest", robots: { index: false, follow: false }, referrer: "no-referrer" };
   if (data.content_state === "private" && !isOwner) return { title: "Manifest" };
   if (data.content_state === "draft"   && !isOwner && !tokenOk) return { title: "Manifest" };
 
@@ -53,6 +87,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   return {
     title,
     description,
+    referrer: "no-referrer",
     robots: isPublic ? "index,follow" : "noindex,nofollow",
     openGraph: {
       title,
@@ -72,6 +107,23 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 export default async function ReaderPage({ params, searchParams }: Props) {
   const { id }                     = await params;
   const { token, anthology: anthId } = await searchParams;
+  const firebase = await loadFirebaseReader(id, token);
+  if (firebase) {
+    if (!firebase.content) notFound();
+    const { document, pages } = firebase.content;
+    return (
+      <ReaderShell
+        document={{ id: document.id, title: document.title, content_state: document.contentState,
+          typography_preset: document.typographyPreset, format: document.format }}
+        pages={pages}
+        isOwner={firebase.isOwner ?? false}
+        draftToken={null}
+        userId={null}
+        initialHighlights={[]}
+        isBookmarked={false}
+      />
+    );
+  }
   const supabase  = await createServerClient();
   const user      = await getUser();
 
@@ -93,6 +145,7 @@ export default async function ReaderPage({ params, searchParams }: Props) {
   // ── Access control ──────────────────────────────────────────────────────────
   const isOwner  = !!user && user.id === doc.owner_id;
 
+  if (token !== undefined && (doc.content_state !== "draft" || token !== doc.draft_token)) notFound();
   if (doc.content_state === "private" && !isOwner) notFound();
 
   if (doc.content_state === "draft") {
@@ -233,10 +286,11 @@ export default async function ReaderPage({ params, searchParams }: Props) {
   return (
     <>
       <ReaderShell
-        document={doc}
+        document={{ id: doc.id, title: doc.title, content_state: doc.content_state,
+          typography_preset: doc.typography_preset, format: doc.format }}
         pages={pages ?? []}
         isOwner={isOwner}
-        draftToken={doc.draft_token ?? null}
+        draftToken={isOwner && doc.content_state === "draft" ? doc.draft_token : null}
         userId={user?.id ?? null}
         initialHighlights={initialHighlights ?? []}
         isBookmarked={isBookmarked}

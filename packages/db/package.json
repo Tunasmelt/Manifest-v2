@@ -17,7 +17,8 @@
     "./documents": "./src/documents.ts",
     "./pages": "./src/pages.ts",
     "./storage": "./src/storage.ts",
-    "./publish": "./src/publish.ts"
+    "./publish": "./src/publish.ts",
+    "./collaborators": "./src/collaborators.ts"
   },
   "dependencies": {
     "@manifest/types": "workspace:*",
