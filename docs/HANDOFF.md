@@ -39,3 +39,10 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Browser review rendered a valid draft link in a fresh signed-out session. A wrong token and the same link after rollback denied the draft. Inviting a viewer added the item to Shared with me. Revocation removed the item and ended reader access.
 - The mobile reader and shared library callables passed against local Firebase. Both app typechecks, the Functions build, and the Android debug JavaScript export passed. The mobile reader and library screens still need a device run.
 - Legacy inline draft tokens move to private storage when the author opens sharing controls, grants access, or changes publication through the trusted service. Existing collaborator entries without library pointers appear after the author saves their grant through the new sharing controls. No bulk migration or live deployment ran. The live Firebase project remains on Spark.
+
+## FEAT-009 review
+
+- Solo Harness verified source commit `2a704cf` on `feat/feat-009` against `FEAT-009-b1`. All eight frozen cases and 25 unit tests passed. The full suite passed all 97 tests.
+- REQ-040.a passed in Chrome against local Firebase. The public reader saved and restored a highlight, re-anchored it after a page edit, toggled a bookmark, changed paper tone and font size, turned to page three, and restored that position after reload. A signed-out reader could read the public pages.
+- The mobile callable loaded and saved highlights, bookmarks and progress against local Firebase. Both app typechecks, the Functions build, and the Android debug JavaScript export passed. REQ-040.b still needs an on-device check of the reader screen with highlights. The harness stays verified pending that review.
+- Verification used only demo Firebase emulators. The live project remains on Spark. The branch is based on `feat/feat-008`.
