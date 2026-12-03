@@ -22,14 +22,21 @@ Nothing in the shipped code depends on Supabase or the dropped AI assistant.
 
 ## Issues
 
+## Agreed checks
+
+- Scan shipped repository-controlled source and configuration, excluding generated build output and dependencies. Remove the legacy provider clients, generated types, package dependencies, migration directory and AI assist route, component and entry points. Preserve the migrated Firebase workflows.
+- `node scripts/check-dependencies.mjs [root]` checks the workspace import graph, including package subpaths and relative imports. It rejects upward imports, cross-app imports and client access to Firebase Admin or trusted modules. Server actions are callable from client modules through the Next.js server-action boundary. It reports source paths and uses a nonzero exit status for violations.
+- `node scripts/check-no-mocks.mjs [root]` rejects catch blocks that hide data-layer failures by returning fabricated records, empty arrays or objects, and mock variables. A typed not-found result, a surfaced error, and a fallback used only for display formatting are valid.
+- The cleanup acceptance test proves the builds run with Firebase demo environment variables and no legacy credentials. It checks removal of the runtime dependency before attempting the web build and both app typechecks.
+
 ## Paths
-- supabase
-- apps/web/lib/supabase
-- apps/mobile/lib/supabase.ts
-- packages/db/src/types.ts
-- packages/db/src/queries
-- apps/web/app/api/ai-assist/route.ts
-- apps/web/components/editor/AIAssistPanel.tsx
+- apps/** (planned)
+- packages/** (planned)
+- functions/** (planned)
+- supabase/** (planned)
+- package.json
+- pnpm-lock.yaml
+- scripts/check-dependencies.mjs (planned)
 - scripts/check-no-mocks.mjs (planned)
 - .dependency-cruiser.cjs (planned)
 - tests/acceptance/feat-014-cleanup.test.ts (planned)
