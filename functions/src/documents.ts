@@ -166,6 +166,7 @@ export async function changeDocumentFormat(db: Firestore, uid: string, documentI
 export async function savePageBlocks(
   db: Firestore, uid: string, documentId: string, pageId: string, blocks: unknown, expectedUpdatedAt?: string,
   beforeWrite?: (document: Document, original: Page, content: CanvasContent) => Promise<void>,
+  _writing?: { timeZone?: string; now?: Date },
 ): Promise<Page> {
   actor(uid);
   const content = validated(CanvasContentSchema, { blocks }, "Invalid page blocks.");
