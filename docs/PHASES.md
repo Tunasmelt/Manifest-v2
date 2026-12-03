@@ -6,5 +6,5 @@
 - Phase 4 — Interaction: FEAT-011, FEAT-012, FEAT-013
 - Phase 5 — Cleanup: FEAT-014
 - Phase 6 — Offline recovery: FEAT-015, FEAT-016
-- Phase 7 — Neon migration: FEAT-017 text editor preview
+- Phase 7 — Neon migration: FEAT-017 text editor preview, FEAT-018 multiple preview pages
 - Later (not specified yet): offline navigation, notifications, ePub export, soundscapes, discover-similar, mobile canvas editor steps 2–5, Next 16 / Expo 54 upgrade
