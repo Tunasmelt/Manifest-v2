@@ -91,3 +91,10 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Chrome checked that a same-tab reload recovered unsent text, synced it through the Firebase revision check, and kept a stale draft visible while Firestore retained the newer text.
 - Recovery covers existing page content in the web editor. The roadmap leaves offline navigation and mobile editing for later slices.
 - Both app typechecks, the Functions build, and architecture checks passed. Verification used the `demo-manifest` Firebase emulators. The live project remains on Spark. The branch is based on `feat/feat-014`.
+
+## FEAT-016 review
+
+- Solo Harness accepted source commit `5ee1dc5` against `FEAT-016-b1`. All four frozen cases and 31 unit tests passed. The full regression suite passed all 143 tests.
+- The mobile data layer restored a locally stored draft and saved it through the real `editDocument` callable on the `demo-manifest` Auth, Firestore, and Functions emulators. A stale save was rejected and the newer Firestore text persisted.
+- The emulator review used a filesystem adapter for device storage. Native AsyncStorage restart and editor UI interaction remain unverified. The slice covers existing page text after an authorized online load.
+- Both app typechecks, the Functions build, architecture checks, and the Android release JavaScript export passed. The Android development export hit a Windows path error. The live Firebase project remains on Spark. The branch was created from GitHub `main` at `ccdfe9c`.
