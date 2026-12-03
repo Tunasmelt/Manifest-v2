@@ -32,6 +32,15 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(sanitiseNext(request.nextUrl.searchParams.get("next")), request.url));
   }
 
+  if (process.env.MANIFEST_NEON_EDITOR_URL) {
+    if (pathname === "/create" || includesPath(pathname, "/editor")) return NextResponse.next();
+    if (isOnboarding) {
+      const next = sanitiseNext(request.nextUrl.searchParams.get("next"));
+      const target = next === "/create" || includesPath(next, "/editor") ? next : "/create";
+      return NextResponse.redirect(new URL(target, request.url));
+    }
+  }
+
   if (!isPublic && !isOnboarding && !includesPath(pathname, "/api")) {
     const profile = await getAccountProfile(account.uid);
     if (!profile || profile.username.startsWith("user_")) {

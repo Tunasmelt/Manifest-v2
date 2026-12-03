@@ -98,3 +98,11 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - The mobile data layer restored a locally stored draft and saved it through the real `editDocument` callable on the `demo-manifest` Auth, Firestore, and Functions emulators. A stale save was rejected and the newer Firestore text persisted.
 - The emulator review used a filesystem adapter for device storage. Native AsyncStorage restart and editor UI interaction remain unverified. The slice covers existing page text after an authorized online load.
 - Both app typechecks, the Functions build, architecture checks, and the Android release JavaScript export passed. The Android development export hit a Windows path error. The live Firebase project remains on Spark. The branch was created from GitHub `main` at `ccdfe9c`.
+
+## FEAT-017 review
+
+- FEAT-016 merged through PR #3 and this branch starts from GitHub `main` at `15887d8`.
+- Solo Harness verified `FEAT-017-b1` with five frozen cases and 32 unit tests. The full regression suite passed all 149 tests. Both app typechecks, the Functions typecheck, architecture checks, and the Android release JavaScript export passed.
+- The editor schema and `manifesteditor` Function ran on the disposable `feat-017-preview` branch in Neon project `cold-block-07615407`. The runtime role can read and write editor rows and cannot change the schema.
+- Chrome exercised Firebase sign-in, Neon-backed creation, autosave, reload, and stale draft preservation. The mobile HTTP client and draft helpers exercised the same hosted API using real Firebase sign-in. The native editor UI and restart remain open under REQ-074.a.
+- The smoke test deleted its temporary Firebase Auth accounts and Neon rows. Editor previews are opt-in. The production Firestore data path and Firebase billing settings were left in place.

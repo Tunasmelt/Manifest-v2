@@ -3,6 +3,7 @@ import { Stack, useRouter, useSegments } from "expo-router";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
+import { neonEditorPreview } from "@/lib/neon-editor";
 
 function RootNavigator() {
   const { user, profile, loading, signOut } = useAuth();
@@ -11,9 +12,13 @@ function RootNavigator() {
   const [group, page] = segments as readonly string[];
 
   useEffect(() => {
-    if (loading || group === "read") return;
+    if (loading || (!neonEditorPreview && group === "read")) return;
     if (!user) {
       if (group !== "(auth)") router.replace("/(auth)/login");
+      return;
+    }
+    if (neonEditorPreview) {
+      if (group !== "editor" && !(group === "(tabs)" && page === "create")) router.replace("/(tabs)/create");
       return;
     }
     if (!profile) return;
@@ -33,7 +38,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="read/[id]" options={{ presentation: "fullScreenModal" }} />
       </Stack>
-      {group !== "read" && (loading || (user && !profile)) && (
+      {group !== "read" && (loading || (!neonEditorPreview && user && !profile)) && (
         <View className="absolute inset-0 items-center justify-center gap-4 bg-paper">
           <ActivityIndicator accessibilityLabel="Loading account" />
           {user && (

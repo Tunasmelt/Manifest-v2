@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { EditorShell } from "@/components/editor/EditorShell";
 import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { isNeonEditorPreview, webNeonEditor } from "@/lib/server/neon-editor";
 import { DbError } from "../../../../../../packages/db/src/errors";
 import { readEditableDocument } from "../../../../../../functions/src/documents";
 
@@ -13,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const account = await currentAccount();
   if (!account) return { title: "Editor · Manifest" };
-  const result = await loadFirebaseEditor(account.uid, id);
+  const result = await loadEditor(account, id);
   return { title: result.document.title };
 }
 
@@ -22,16 +23,18 @@ export default async function EditorPage({ params }: Props) {
 
   const account = await currentAccount();
   if (!account) redirect("/login");
-  const { document, pages } = await loadFirebaseEditor(account.uid, id);
-  const isOwner = document.ownerId === account.uid;
-  const [token, collaborators] = isOwner ? await Promise.all([
+  const preview = isNeonEditorPreview();
+  const { document, pages } = await loadEditor(account, id);
+  const canPublish = !preview && document.ownerId === account.uid;
+  const [token, collaborators] = canPublish ? await Promise.all([
     readDraftToken(firebaseDb(), account.uid, id),
     listCollaborators(firebaseDb(), account.uid, id),
   ]) : [null, []];
   return (
     <EditorShell
       key={`${account.uid}:${id}`}
-      viewerUid={account.uid}
+      viewerUid={preview ? "neon:" + account.uid : account.uid}
+      preview={preview}
       document={{
         id: document.id,
         title: document.title,
@@ -43,15 +46,17 @@ export default async function EditorPage({ params }: Props) {
         published_at: document.publishedAt ?? null,
       }}
       initialPages={pages}
-      canPublish={isOwner}
-      {...(isOwner && { collaborators })}
+      canPublish={canPublish}
+      {...(canPublish && { collaborators })}
     />
   );
 }
 
-async function loadFirebaseEditor(uid: string, id: string) {
+async function loadEditor(account: NonNullable<Awaited<ReturnType<typeof currentAccount>>>, id: string) {
   try {
-    return await readEditableDocument(firebaseDb(), uid, id);
+    return await (isNeonEditorPreview()
+      ? webNeonEditor(account, { kind: "open", documentId: id })
+      : readEditableDocument(firebaseDb(), account.uid, id));
   } catch (error) {
     if (error instanceof DbError && ["forbidden", "not-found", "invalid", "conflict"].includes(error.kind)) notFound();
     throw error;

@@ -21,6 +21,7 @@ import { buildPageContent, getPageText, readTextDrafts, textDraftStatus, writeTe
 import { mobileFirebase } from "@/lib/firebase";
 import { readDocument, sendDocumentCommand } from "@manifest/db/documents";
 import { listDocumentPages } from "@manifest/db/pages";
+import { mobileNeonEditor, neonEditorPreview } from "@/lib/neon-editor";
 import { DbError } from "@manifest/db";
 import type { CanvasContent, ContentState, Document, Page, TypographyPreset as Preset } from "@manifest/types";
 
@@ -169,7 +170,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
 
   const persistDrafts = useCallback(() => {
     if (!uid) return;
-    draftWrite.current = writeTextDrafts(AsyncStorage, uid, id, [...pendingTexts.current.values()]).then(
+    draftWrite.current = writeTextDrafts(AsyncStorage, neonEditorPreview ? "neon:" + uid : uid, id, [...pendingTexts.current.values()]).then(
       () => true,
       () => false,
     );
@@ -209,12 +210,13 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
         if (!page || conflicts.current.has(pageId) || pendingTexts.current.get(pageId) !== draft) continue;
         let savedPage: Page;
         try {
-          savedPage = await sendDocumentCommand(functions, {
+          const command = {
             kind: "save", documentId: id, pageId,
             blocks: buildPageContent(page.content, draft.text).blocks,
             expectedUpdatedAt: draft.baseUpdatedAt,
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          });
+          } as const;
+          savedPage = await (neonEditorPreview ? mobileNeonEditor(command) : sendDocumentCommand(functions, command));
         } catch (error) {
           if (!mounted.current) return false;
           const { kind } = DbError.from(error);
@@ -270,17 +272,19 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
     async function load() {
       try {
         const { db, functions } = mobileFirebase();
-        const [document, pages] = await Promise.all([readDocument(db, id), listDocumentPages(db, id)]);
+        const { document, pages } = neonEditorPreview
+          ? await mobileNeonEditor({ kind: "open", documentId: id })
+          : await Promise.all([readDocument(db, id), listDocumentPages(db, id)]).then(([document, pages]) => ({ document, pages }));
         if (document.ownerId !== viewer && document.collaborators?.[viewer] !== "editor") {
           throw new Error("You cannot edit this document.");
         }
         if (!current) return;
-        const firstPage = pages.length ? undefined : await sendDocumentCommand(functions, { kind: "append", documentId: id });
+        const firstPage = neonEditorPreview || pages.length ? undefined : await sendDocumentCommand(functions, { kind: "append", documentId: id });
         if (!current) return;
         const editorPages = firstPage ? [firstPage] : pages;
         const texts = Object.fromEntries(editorPages.map((page) => [page.id, getPageText(page.content)]));
         try {
-          const drafts = await readTextDrafts(AsyncStorage, viewer, id);
+          const drafts = await readTextDrafts(AsyncStorage, neonEditorPreview ? "neon:" + viewer : viewer, id);
           if (!current) return;
           let acknowledged = false;
           for (const draft of drafts) {
@@ -568,6 +572,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           {/* Title input */}
           <TextInput
             value={title}
+            editable={!neonEditorPreview}
             onChangeText={handleTitleChange}
             placeholder="Untitled"
             placeholderTextColor="#3D352D"
@@ -593,6 +598,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           </Pressable>
 
           {/* Content state pill (Fix 6: disabled while a change is in-flight) */}
+          {!neonEditorPreview && <>
           <Pressable
             onPress={showStateMenu}
             disabled={isStateChanging}
@@ -646,18 +652,25 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
               Canvas
             </Text>
           </Pressable>
+          </>}
         </View>
+
+        {neonEditorPreview && (
+          <Text selectable style={{ color: "#8A8275", fontSize: 11, padding: 12 }}>
+            {doc.id}
+          </Text>
+        )}
 
         {hasConflicts && (
           <Text accessibilityLiveRegion="polite" style={{ color: "#D4A24C", fontSize: 12, padding: 12 }}>
             {currentPage && conflicts.current.has(currentPage.id)
-              ? "This page changed in Firebase. You can copy your draft from the editor."
-              : "A page changed in Firebase. The conflicting draft is kept on this device."}
+              ? "This page changed on the server. You can copy your draft from the editor."
+              : "A page changed on the server. The conflicting draft is kept on this device."}
           </Text>
         )}
 
         {/* ── Typography preset strip ──────────────────────────────────────── */}
-        <View
+        {!neonEditorPreview && <View
           style={{
             flexDirection:     "row",
             paddingHorizontal: 16,
@@ -691,7 +704,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
               </Text>
             </Pressable>
           ))}
-        </View>
+        </View>}
 
         {/* ── Writing area ─────────────────────────────────────────────────── */}
         <ScrollView
@@ -855,7 +868,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           </View>
 
           {/* Page actions */}
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minWidth: 60, justifyContent: "flex-end" }}>
+          {!neonEditorPreview && <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minWidth: 60, justifyContent: "flex-end" }}>
             {pages.length > 1 && (
               <Pressable onPress={deletePage} hitSlop={10}>
                 <Text style={{ color: "#5C5648", fontSize: 18, lineHeight: 18 }}>−</Text>
@@ -866,7 +879,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
                 + page
               </Text>
             </Pressable>
-          </View>
+          </View>}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

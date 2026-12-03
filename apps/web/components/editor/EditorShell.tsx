@@ -29,10 +29,11 @@ type Props = {
   viewerUid: string;
   initialPages: Page[];
   canPublish?: boolean;
+  preview?: boolean;
   collaborators?: ComponentProps<typeof CollaboratorPanel>["initial"];
 };
 
-export function EditorShell({ document: doc, viewerUid, initialPages, canPublish = true, collaborators }: Props) {
+export function EditorShell({ document: doc, viewerUid, initialPages, canPublish = true, preview = false, collaborators }: Props) {
   const [title, setTitle]               = useState(doc.title);
   const titleRef                        = useRef(doc.title);
   const [metadataError, setMetadataError] = useState(false);
@@ -84,17 +85,18 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
   useAutosave(doc.id, viewerUid);
 
   useEffect(() => {
-    if (!focusMode) return;
+    if (preview || !focusMode) return;
     let active = true;
     void loadFocusStreak(Intl.DateTimeFormat().resolvedOptions().timeZone).then(
       (count) => { if (active) setStreak(count); },
       (error) => { console.error("Unable to load the writing streak", error); },
     );
     return () => { active = false; };
-  }, [focusMode]);
+  }, [focusMode, preview]);
 
   // Keyboard shortcut: Ctrl/Cmd+Shift+F → toggle focus mode
   useEffect(() => {
+    if (preview) return;
     function onKey(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "F") {
         e.preventDefault();
@@ -103,7 +105,7 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [preview]);
 
   async function handlePresetChange(preset: TypographyPreset) {
     try {
@@ -132,7 +134,7 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
 
         {/* Back */}
         <a
-          href="/explore"
+          href={preview ? "/create" : "/explore"}
           className="flex items-center gap-1 transition-colors shrink-0 mr-1"
           style={{ color: "#8A8275", fontFamily: "var(--font-sans)", fontSize: 13, textDecoration: "none" }}
           onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = "#F2EDE3")}
@@ -150,6 +152,7 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
         {/* Editable title */}
         <input
           type="text"
+          readOnly={preview}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
 
@@ -166,7 +169,7 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
         />
 
         {/* Typography preset toggle */}
-        <TypographyToggle value={typographyPreset} onChange={handlePresetChange} />
+        {!preview && <TypographyToggle value={typographyPreset} onChange={handlePresetChange} />}
 
         <Divider />
 
@@ -206,7 +209,7 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
         )}
 
         {/* Focus mode */}
-        <button
+        {!preview && <button
           onClick={() => setFocusMode(true)}
           title="Focus mode (⌘⇧F)"
           style={{
@@ -220,10 +223,10 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
           onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = "transparent"; (e.currentTarget as HTMLElement).style.color = "#5C5648"; }}
         >
           ✦ Focus
-        </button>
+        </button>}
 
         {/* Preview */}
-        <a
+        {!preview && <a
           href={`/read/${doc.id}`}
           target="_blank"
           rel="noopener noreferrer"
@@ -245,17 +248,18 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
           }}
         >
           Preview
-        </a>
+        </a>}
       </header>
 
       {/* ══ Body: page sidebar + canvas + polls panel ═══════════════════════ */}
       <div className="flex flex-1 overflow-hidden">
-        <PageSidebar format={doc.format} documentId={doc.id} />
+        {!preview && <PageSidebar format={doc.format} documentId={doc.id} />}
         <div className="flex-1 overflow-hidden">
           <Canvas
             format={doc.format}
             typographyPreset={typographyPreset}
             documentId={doc.id}
+            textOnly={preview}
           />
         </div>
 

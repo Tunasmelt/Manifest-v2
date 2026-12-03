@@ -61,9 +61,10 @@ type Props = {
   format:           Format;
   typographyPreset: TypographyPreset;
   documentId:       string;
+  textOnly?: boolean;
 };
 
-export function Canvas({ format, typographyPreset, documentId }: Props) {
+export function Canvas({ format, typographyPreset, documentId, textOnly = false }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(100);
 
@@ -168,13 +169,13 @@ export function Canvas({ format, typographyPreset, documentId }: Props) {
       if ((e.key === "t" || e.key === "T") && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault(); handleAddTextBlock(); return;
       }
-      if ((e.key === "i" || e.key === "I") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (!textOnly && (e.key === "i" || e.key === "I") && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault(); handleAddImageZone(); return;
       }
-      if ((e.key === "q" || e.key === "Q") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (!textOnly && (e.key === "q" || e.key === "Q") && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault(); handleAddQuoteBlock(); return;
       }
-      if ((e.key === "h" || e.key === "H") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (!textOnly && (e.key === "h" || e.key === "H") && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault(); handleAddHighlightBlock(); return;
       }
 
@@ -192,7 +193,7 @@ export function Canvas({ format, typographyPreset, documentId }: Props) {
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [selectedBlockId, handleAddTextBlock, handleAddImageZone, handleAddQuoteBlock, handleAddHighlightBlock, removeBlock, setSelectedBlockId]);
+  }, [selectedBlockId, handleAddTextBlock, handleAddImageZone, handleAddQuoteBlock, handleAddHighlightBlock, removeBlock, setSelectedBlockId, textOnly]);
 
   // ── Reflow ────────────────────────────────────────────────────────────────
   const prevImageHashRef = useRef<string>("");
@@ -240,6 +241,7 @@ export function Canvas({ format, typographyPreset, documentId }: Props) {
         <ToolButton active={false} title="Add text (T)" onClick={handleAddTextBlock}>
           <TypeIcon />
         </ToolButton>
+        {!textOnly && <>
         <ToolButton active={false} title="Add image (I)" onClick={handleAddImageZone}>
           <ImageIcon />
         </ToolButton>
@@ -270,6 +272,7 @@ export function Canvas({ format, typographyPreset, documentId }: Props) {
         <ToolButton active={false} title="Typography" onClick={() => {}}>
           <AaIcon />
         </ToolButton>
+        </>}
       </aside>
 
       {/* ══ Canvas scroll area ═════════════════════════════════════════════ */}

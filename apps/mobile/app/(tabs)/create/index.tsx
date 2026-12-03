@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   View,
   Text,
+  TextInput,
   Pressable,
   ActivityIndicator,
   ScrollView,
@@ -12,6 +13,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { mobileFirebase } from "@/lib/firebase";
 import { sendDocumentCommand } from "@manifest/db/documents";
 import { useAuth } from "@/lib/auth-context";
+import { mobileNeonEditor, neonEditorPreview } from "@/lib/neon-editor";
+import { DocumentSchema } from "@manifest/types";
 
 type CanvasFormat = "portrait" | "landscape" | "square";
 
@@ -56,15 +59,17 @@ export default function CreateScreen() {
   const router = useRouter();
   const [creating, setCreating] = useState<CanvasFormat | null>(null);
   const [preset, setPreset] = useState<"novel" | "journal" | "magazine">("novel");
+  const [documentId, setDocumentId] = useState("");
 
   async function handleSelect(format: CanvasFormat) {
     if (!user || creating) return;
     setCreating(format);
 
     try {
-      const { document } = await sendDocumentCommand(mobileFirebase().functions, {
-        kind: "create", format, typographyPreset: preset,
-      });
+      const command = { kind: "create", format, typographyPreset: preset } as const;
+      const { document } = await (neonEditorPreview
+        ? mobileNeonEditor(command)
+        : sendDocumentCommand(mobileFirebase().functions, command));
       router.push(`/editor/${document.id}`);
     } catch {
       Alert.alert("Error", "Couldn't create the document. Please try again.");
@@ -76,6 +81,27 @@ export default function CreateScreen() {
   return (
     <SafeAreaView className="flex-1 bg-paper">
       <ScrollView contentContainerClassName="px-6 pt-10 pb-16">
+        {neonEditorPreview && (
+          <View className="gap-2 mb-8">
+            <Text className="text-ink">Neon editor preview</Text>
+            <TextInput
+              accessibilityLabel="Document ID"
+              className="border border-border rounded-lg px-3 py-2 text-ink"
+              value={documentId}
+              onChangeText={setDocumentId}
+              placeholder="Document ID"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <Pressable
+              accessibilityRole="button"
+              disabled={!DocumentSchema.shape.id.safeParse(documentId.trim()).success}
+              onPress={() => router.push(`/editor/${documentId.trim()}`)}
+            >
+              <Text className="text-accent">Open document</Text>
+            </Pressable>
+          </View>
+        )}
         <Text className="text-2xl font-medium text-ink mb-1">New document</Text>
         <Text className="text-base text-muted mb-10">
           Choose a format to begin.

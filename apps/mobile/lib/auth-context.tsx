@@ -5,6 +5,7 @@ import { readProfile } from "@manifest/db/profiles";
 import { ProfileSchema, type Profile } from "@manifest/types";
 import { mobileFirebase } from "./firebase";
 import { mobileMediaUrl } from "./storage";
+import { mobileNeonEditor, neonEditorPreview } from "./neon-editor";
 
 type ProfileView = Omit<Profile, "displayName" | "avatarUrl"> & {
   display_name: string;
@@ -39,6 +40,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(account);
         setLoading(false);
         if (!account) return;
+        if (neonEditorPreview) {
+          let active = true;
+          stopProfile = () => { active = false; };
+          void mobileNeonEditor({ kind: "profile" }).then(
+            (result) => { if (active) setProfile(profileView(result)); },
+            (error: unknown) => console.error("Unable to load the Neon preview profile", error),
+          );
+          return;
+        }
         stopProfile = onSnapshot(doc(db, "users", account.uid), (snapshot) => {
           const result = ProfileSchema.safeParse(snapshot.data());
           setProfile(result.success ? profileView(result.data) : null);
@@ -61,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { auth, db } = mobileFirebase();
     const account = auth.currentUser;
     if (!account) return;
-    const fresh = await readProfile(db, account.uid);
+    const fresh = await (neonEditorPreview ? mobileNeonEditor({ kind: "profile" }) : readProfile(db, account.uid));
     if (auth.currentUser?.uid === account.uid) setProfile(profileView(fresh));
   }, []);
 
