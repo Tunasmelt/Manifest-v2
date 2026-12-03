@@ -68,3 +68,11 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Solo Harness accepted source commit `4605431` on `feat/feat-012` against `FEAT-012-b1`. All five frozen cases and 28 unit tests passed. The full suite passed all 120 tests.
 - Chrome exercised Studio creation, renaming, chapter ordering, chapter titles and notes, cover upload and cleanup, publication, rollback, and deletion. Signed-out readers saw only public chapters and followed chapter navigation. Both Firestore and the rendered anthology reflected document deletion.
 - Both app typechecks and the Functions build passed. The Functions emulator ran on Node 26 and the build targets Node 22. Verification used only the `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-011`.
+
+## FEAT-013 review
+
+- Solo Harness verified source commit `75f55a0` on `feat/feat-013` against `FEAT-013-b1`. All six frozen cases and 29 unit tests passed. The full suite passed all 127 tests.
+- Chrome checked two editor saves accumulating on the same local date, exclusive Studio lanes, the dashboard calendar and streak, and document engagement figures. Trusted highlight creation and removal updated the stored document counter.
+- The local Functions emulator accepted a mobile editor save with its time zone and returned the author's sessions, document counts, and archive from `authorHome`. The callable denied a signed-out request. Both app typechecks, the Functions build and the Android JavaScript export passed.
+- REQ-061.a still needs on-device review of mobile Home after an editor save. Existing documents without highlight or poll vote counters display zero until a trusted mutation initializes those counters. The Functions emulator ran on Node 26 and the build targets Node 22.
+- Verification used only the `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-012`.
