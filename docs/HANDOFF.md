@@ -62,3 +62,9 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - The Firebase client SDK exercised public comments and polls, an authenticated vote, comment deletion, and signed-out write denial through the callable used by mobile. Both app typechecks, the Functions build and the Android JavaScript export passed. The Functions emulator ran on host Node 26 and the build targets Node 22.
 - REQ-052.a still needs an on-device review of the mobile comments sheet and polls. The harness stays verified pending that review.
 - Verification used only the `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-010`. Legacy Supabase paths remain during the migration, with cleanup planned in FEAT-014.
+
+## FEAT-012 review
+
+- Solo Harness accepted source commit `4605431` on `feat/feat-012` against `FEAT-012-b1`. All five frozen cases and 28 unit tests passed. The full suite passed all 120 tests.
+- Chrome exercised Studio creation, renaming, chapter ordering, chapter titles and notes, cover upload and cleanup, publication, rollback, and deletion. Signed-out readers saw only public chapters and followed chapter navigation. Both Firestore and the rendered anthology reflected document deletion.
+- Both app typechecks and the Functions build passed. The Functions emulator ran on Node 26 and the build targets Node 22. Verification used only the `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-011`.
