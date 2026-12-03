@@ -54,3 +54,11 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - The actual Firestore profile trigger refreshed author summaries and search tokens. The mobile discovery callable passed Explore, search and authenticated Following, including signed-out denial for Following. Both app typechecks, the Functions build and the Android JavaScript export passed. The Functions emulator ran on host Node 26 and the build targets Node 22.
 - REQ-047.a still needs an on-device run of the mobile Explore screen. The harness stays verified pending that review.
 - Verification used only the `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-009`. Legacy Supabase paths remain during the migration, with cleanup planned in FEAT-014.
+
+## FEAT-011 review
+
+- Solo Harness verified source commit `98a64e1` on `feat/feat-011` against `FEAT-011-b1`. All six frozen cases and 27 unit tests passed. The full suite passed all 114 tests.
+- Chrome used the web editor to create a poll on a draft. After publication the reader changed its vote and restored the correct tally after reload. The comments panel posted and deleted a comment, and the document count followed both writes. Signed-out readers could list public comments and were denied writes.
+- The Firebase client SDK exercised public comments and polls, an authenticated vote, comment deletion, and signed-out write denial through the callable used by mobile. Both app typechecks, the Functions build and the Android JavaScript export passed. The Functions emulator ran on host Node 26 and the build targets Node 22.
+- REQ-052.a still needs an on-device review of the mobile comments sheet and polls. The harness stays verified pending that review.
+- Verification used only the `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-010`. Legacy Supabase paths remain during the migration, with cleanup planned in FEAT-014.
