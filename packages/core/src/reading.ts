@@ -1,5 +1,6 @@
-import type { CanvasBlock, TypographyPreset } from '@manifest/types';
-import { TYPOGRAPHY_PRESETS } from './constants';
+import { TYPOGRAPHY_PRESETS, type TypographyPreset } from './constants';
+
+type WordCountBlock = { type: "image" } | { type: "text" | "quote" | "highlight"; content: string };
 
 function textOf(node: unknown): string {
   if (node === null || typeof node !== 'object') return '';
@@ -19,7 +20,7 @@ function textOf(node: unknown): string {
 }
 
 /** Count words in block bodies. Image zones and quote attributions are excluded. */
-export function countWords(blocks: readonly CanvasBlock[]): number {
+export function countWords(blocks: readonly WordCountBlock[]): number {
   let total = 0;
   for (const block of blocks) {
     if (block.type === 'image') continue;

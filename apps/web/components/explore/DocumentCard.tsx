@@ -1,12 +1,12 @@
 "use client";
 
+import type { DocumentView } from "@/lib/view-types";
 import Image from "next/image";
-import type { Database } from "@manifest/db/types";
 
 type Document = Pick<
-  Database["public"]["Tables"]["documents"]["Row"],
+  DocumentView,
   "id" | "title" | "format" | "word_count" | "page_count" | "cover_image_url" | "created_at"
->;
+> & { read_time_minutes?: number | null };
 
 type Author = {
   username: string;
@@ -14,8 +14,8 @@ type Author = {
   avatar_url: string | null;
 };
 
-function formatEtr(wordCount: number) {
-  const minutes = Math.max(1, Math.round(wordCount / 200));
+function formatEtr(wordCount: number, readTimeMinutes?: number | null) {
+  const minutes = readTimeMinutes ?? Math.max(1, Math.round(wordCount / 200));
   return `${minutes} min read`;
 }
 
@@ -132,7 +132,7 @@ export function DocumentCard({
             {formatLabels[doc.format]}
           </span>
           <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "#5C5648", letterSpacing: "0.04em" }}>
-            {formatEtr(doc.word_count)}
+            {formatEtr(doc.word_count, doc.read_time_minutes)}
           </span>
           {doc.page_count > 1 && (
             <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "#5C5648", letterSpacing: "0.04em" }}>

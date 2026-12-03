@@ -154,3 +154,11 @@ export type ReaderTone = keyof typeof readerTones;
 export type ColorKey = keyof typeof colors;
 export type TypographyPreset = keyof typeof typographyPresets;
 export type CanvasFormat = keyof typeof canvasFormats;
+
+export const readerPaperTones = {
+  cream: { bg: colors.cream, fg: colors.creamInk, label: "Cream" },
+  sepia: { bg: colors.sepia, fg: colors.sepiaInk, label: "Sepia" },
+  paper: { bg: colors.paper2, fg: colors.ink, label: "Paper" },
+  night: { bg: colors.night, fg: colors.nightInk, label: "Night" },
+  truedark: { bg: colors.trueDark, fg: colors.trueDarkInk, label: "True Dark" },
+} as const;

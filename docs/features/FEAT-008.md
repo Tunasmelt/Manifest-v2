@@ -25,11 +25,33 @@ An author shares a draft with a secret link, or invites specific people with a r
 
 ## Issues
 
+## Agreed interfaces
+
+- `transitionDocument` still returns the draft token to the author on successful publication changes. Store new and migrated tokens in a server-only child record, since Firestore rules cannot hide fields on readable documents. An owner-only `readDraftToken(db, authorUid, documentId)` returns the existing token or null. Never serialize the token to collaborators or signed-out readers.
+- `readDraftByToken(db, documentId, token)` in `functions/src/drafts.ts` returns `{ document, pages }` only while the document is a draft, with pages ordered by position. Invalid, missing, and out-of-state tokens fail with `DbError` kind `forbidden`. `readDocumentForReader(db, documentId, uid?)` supports ordinary access through public state, ownership, or a collaborator role. Both return a document without its token.
+- `inviteCollaborator(db, authorUid, documentId, username, role)` and `revokeCollaborator(db, authorUid, documentId, collaboratorUid)` in `functions/src/collaborators.ts` require the author. Invite resolves the username reservation to a profile and returns `{ uid, username, role }`. Unknown usernames fail with `not-found`. The role is `viewer`, `commenter`, or `editor`.
+- Invitation and revocation write the collaborator map and per-user library pointer in the same transaction. `listSharedDocuments(db, uid)` returns `{ document, role }[]` for current grants, independently of the author's existing document list. A pointer alone never authorizes document access.
+
 ## Paths
 - functions/src/drafts.ts (planned)
 - packages/db/src/collaborators.ts (planned)
 - apps/web/app/(reader)/read/[id]/page.tsx
+- apps/web/components/reader/ReaderShell.tsx
+- apps/web/components/reader/ReaderToolbar.tsx
+- apps/web/components/reader/ReaderCanvas.tsx
 - apps/mobile/app/read/[id].tsx
+- functions/src/collaborators.ts (planned)
+- functions/src/publish.ts
+- functions/src/index.ts
+- packages/db/package.json
+- firestore.rules
+- apps/web/app/(editor)/editor/[id]/page.tsx
+- apps/web/components/editor/EditorShell.tsx
+- apps/web/lib/actions/collaborators.ts (planned)
+- apps/web/components/editor/CollaboratorPanel.tsx (planned)
+- apps/mobile/app/(tabs)/library/index.tsx
+- apps/mobile/app/_layout.tsx
+- apps/web/app/(app)/studio/page.tsx
 - tests/acceptance/feat-008-sharing.test.ts (planned)
 
 ## Open questions

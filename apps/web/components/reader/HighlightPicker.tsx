@@ -1,9 +1,9 @@
 "use client";
 
+import type { HighlightColor as ManifestHighlightColor } from "@manifest/types";
 import { useEffect, useRef } from "react";
-import type { Database } from "@manifest/db/types";
 
-type HighlightColor = Database["public"]["Tables"]["highlights"]["Row"]["color"];
+type HighlightColor = ManifestHighlightColor;
 
 // Design-token colors for each DB highlight_color variant
 export const HIGHLIGHT_COLOR_MAP: Record<HighlightColor, string> = {

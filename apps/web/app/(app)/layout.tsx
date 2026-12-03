@@ -1,29 +1,26 @@
 import { redirect } from "next/navigation";
-import { createServerClient, getUser } from "@/lib/supabase/server";
+import { onboardingPath } from "@/lib/auth-navigation";
+import { currentAccount, getAccountProfile } from "@/lib/server/firebase";
 import { AppNav } from "@/components/nav/AppNav";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = await getUser();
-  if (!user) redirect("/login");
+  const account = await currentAccount();
+  let navProfile: Parameters<typeof AppNav>[0]["profile"] | null = null;
 
-  const supabase = await createServerClient();
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user.id)
-    .single();
-
-  if (!profile) redirect("/login");
-
-  // Push incomplete onboarding
-  if (profile.username.startsWith("user_")) {
-    redirect("/onboarding/username");
+  if (account) {
+    const profile = await getAccountProfile(account.uid);
+    if (!profile || profile.username.startsWith("user_")) redirect(onboardingPath("username"));
+    if (profile.interests == null) redirect(onboardingPath("interests"));
+    navProfile = {
+      username: profile.username,
+      display_name: profile.displayName,
+      avatar_url: profile.avatarUrl ?? null,
+    };
   }
 
   return (
-    // Dark ink background — all authenticated app screens sit on #14110F
     <div style={{ minHeight: "100vh", background: "#14110F" }}>
-      <AppNav profile={profile} />
+      {navProfile && <AppNav profile={navProfile} />}
       <main style={{ color: "#F2EDE3" }}>{children}</main>
     </div>
   );

@@ -8,7 +8,9 @@
     "lint": "turbo lint",
     "test": "vitest run",
     "harness": "node .claude/harness/harness.mjs",
-    "db:types": "supabase gen types typescript --local > packages/db/src/types.ts"
+    "deps:check": "node scripts/check-dependencies.mjs",
+    "check:no-mocks": "node scripts/check-no-mocks.mjs",
+    "check:architecture": "pnpm deps:check && pnpm check:no-mocks"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",

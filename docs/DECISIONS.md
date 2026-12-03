@@ -37,3 +37,8 @@ Append-only. Supersede, never edit.
 - Decision: client signs in with the Firebase JS SDK; a route handler exchanges the ID token for an httpOnly session cookie; `next-firebase-auth-edge` verifies it in middleware. Mobile uses the Firebase JS SDK with AsyncStorage persistence and `expo-auth-session` for Google.
 - Alternatives: client-only auth; `@react-native-firebase` (needs a custom dev build).
 - Consequences: one more dependency on web.
+
+## ADR-007 — Firebase session cookies on Node middleware
+
+- Context: Manifest uses Next.js 15.5, which supports a Node.js middleware runtime. The Auth emulator and production Firebase both expose the Admin SDK’s session-cookie APIs.
+- Decision: use the Admin SDK’s native session-cookie exchange and verification in server code. Node middleware calls the same verification helper as route handlers and server components. This supersedes ADR-006’s choice of `next-firebase-auth-edge`. Browser SDK sign-in and the mobile persistence design still apply. Use native Google Sign-In in the Expo development build because Google no longer supports Android custom-scheme OAuth redirects.

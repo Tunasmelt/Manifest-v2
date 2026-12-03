@@ -1,11 +1,11 @@
 "use client";
 
+import type { ProfileView } from "@/lib/view-types";
 import { useState, useEffect } from "react";
 import { signOut } from "@/lib/actions/auth";
 import { SearchPalette } from "@/components/search/SearchPalette";
-import type { Database } from "@manifest/db/types";
 
-type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+type Profile = Pick<ProfileView, "username" | "display_name" | "avatar_url">;
 
 export function AppNav({ profile }: { profile: Profile }) {
   const initial = profile.display_name?.[0]?.toUpperCase() ?? profile.username[0]?.toUpperCase() ?? "?";

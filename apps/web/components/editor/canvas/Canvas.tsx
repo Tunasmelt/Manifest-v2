@@ -1,5 +1,6 @@
 "use client";
 
+import type { CanvasFormat, Page } from "@manifest/types";
 import { useRef, useCallback, useEffect, useState } from "react";
 import { useEditorStore } from "@manifest/db/stores/editor";
 import { TextBlock } from "./TextBlock";
@@ -7,7 +8,6 @@ import { ImageZoneBlock } from "./ImageZoneBlock";
 import { QuoteBlock } from "./QuoteBlock";
 import { HighlightBlock } from "./HighlightBlock";
 import { reflowTextBlocks } from "./reflow";
-import { AIAssistPanel } from "@/components/editor/AIAssistPanel";
 import type {
   CanvasBlock,
   HighlightBlock as THighlightBlock,
@@ -17,10 +17,9 @@ import type {
   TypographyPreset,
   WrapMode,
 } from "@manifest/types";
-import type { Database } from "@manifest/db/types";
 import { canvasFormats } from "@manifest/config/theme";
 
-type Format = Database["public"]["Tables"]["documents"]["Row"]["format"];
+type Format = CanvasFormat;
 
 const ZOOM_LEVELS = [50, 75, 100, 125, 150] as const;
 
@@ -67,7 +66,6 @@ type Props = {
 export function Canvas({ format, typographyPreset, documentId }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(100);
-  const [showAI, setShowAI]         = useState(false);
 
   const {
     pages,
@@ -158,7 +156,6 @@ export function Canvas({ format, typographyPreset, documentId }: Props) {
 
       if (e.key === "Escape") {
         setSelectedBlockId(null);
-        setShowAI(false);
         return;
       }
 
@@ -232,11 +229,6 @@ export function Canvas({ format, typographyPreset, documentId }: Props) {
   const totalPages               = pages.length;
   const zoomFactor               = zoom / 100;
 
-  // The AI assist panel needs the selected block's TipTap content
-  const aiBlockContent = selectedBlock && "content" in selectedBlock
-    ? (selectedBlock as { content: string }).content
-    : JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] });
-
   return (
     <div className="flex h-full overflow-hidden" style={{ background: "#14110F" }}>
 
@@ -277,9 +269,6 @@ export function Canvas({ format, typographyPreset, documentId }: Props) {
 
         <ToolButton active={false} title="Typography" onClick={() => {}}>
           <AaIcon />
-        </ToolButton>
-        <ToolButton active={showAI} title="AI assist (Claude)" onClick={() => setShowAI((v) => !v)}>
-          <SparkleIcon />
         </ToolButton>
       </aside>
 
@@ -457,17 +446,6 @@ export function Canvas({ format, typographyPreset, documentId }: Props) {
         />
       )}
 
-      {/* ══ AI Assist panel ════════════════════════════════════════════════ */}
-      <AIAssistPanel
-        open={showAI}
-        onClose={() => setShowAI(false)}
-        blockContent={aiBlockContent}
-        onInsert={(json) => {
-          if (selectedBlock && activePage) {
-            updateBlock(activePage.id, selectedBlock.id, { content: json });
-          }
-        }}
-      />
     </div>
   );
 }
@@ -817,7 +795,6 @@ function PagePortIcon()  { return <svg width="16" height="16" viewBox="0 0 24 24
 function PageLandIcon()  { return <svg width="16" height="16" viewBox="0 0 24 24"><rect {...S} x="3" y="6" width="18" height="12" rx="1"/><path {...S} d="M6 10h12M6 14h8"/></svg>; }
 function PageSqIcon()    { return <svg width="16" height="16" viewBox="0 0 24 24"><rect {...S} x="5" y="5" width="14" height="14" rx="1"/><path {...S} d="M8 10h8M8 14h6"/></svg>; }
 function AaIcon()        { return <svg width="16" height="16" viewBox="0 0 24 24"><path {...S} d="M3 18 7 8l4 10M4.5 14h5"/><path {...S} d="m13 18 4-8 4 8M14 16h6"/></svg>; }
-function SparkleIcon()   { return <svg width="16" height="16" viewBox="0 0 24 24"><path {...S} d="M12 3v6M12 15v6M3 12h6M15 12h6M6 6l3.5 3.5M14.5 14.5 18 18M18 6l-3.5 3.5M9.5 14.5 6 18"/></svg>; }
 
 function EmptyIllustration() {
   return (

@@ -14,47 +14,14 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import { supabase } from "@/lib/supabase";
+import { deleteField, doc, updateDoc } from "firebase/firestore";
+import { sendAvatarUpload } from "@manifest/db/storage";
+import { mobileFirebase } from "@/lib/firebase";
+import { mobileMediaUrl } from "@/lib/storage";
 import { useAuth } from "@/lib/auth-context";
 
-// ── Avatar upload helpers ──────────────────────────────────────────────────────
-
-async function uploadAvatarToStorage(
-  userId:   string,
-  uri:      string,
-  mimeType: string
-): Promise<{ url: string } | { error: string }> {
-  // Read file as ArrayBuffer via fetch (works for both file:// and content:// URIs)
-  let blob: Blob;
-  try {
-    const res = await fetch(uri);
-    blob = await res.blob();
-  } catch {
-    return { error: "Could not read image file." };
-  }
-
-  const ext  = mimeType.split("/")[1] ?? "jpg";
-  const path = `${userId}/avatar.${ext}`;
-
-  // Use the dedicated "avatars" bucket (public-read, separate quota)
-  const { error: uploadErr } = await supabase.storage
-    .from("avatars")
-    .upload(path, blob, { contentType: mimeType, upsert: true });
-
-  if (uploadErr) return { error: uploadErr.message };
-
-  const { data } = supabase.storage
-    .from("avatars")
-    .getPublicUrl(path);
-
-  // Bust cache
-  return { url: `${data.publicUrl}?t=${Date.now()}` };
-}
-
-// ── Screen ─────────────────────────────────────────────────────────────────────
-
 export default function EditProfileScreen() {
-  const { profile, user, refreshProfile } = useAuth();
+  const { profile, refreshProfile } = useAuth();
   const router = useRouter();
 
   const [displayName,    setDisplayName]    = useState(profile?.display_name ?? "");
@@ -66,6 +33,7 @@ export default function EditProfileScreen() {
   // ── Pick + upload avatar ───────────────────────────────────────────────────
 
   async function handlePickAvatar() {
+    if (avatarUploading) return;
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
       Alert.alert(
@@ -80,41 +48,27 @@ export default function EditProfileScreen() {
       allowsEditing: true,
       aspect:        [1, 1],
       quality:       0.85,
+      base64:        true,
     });
 
     if (result.canceled || !result.assets[0]) return;
 
-    const asset    = result.assets[0];
-    const mimeType = asset.mimeType ?? "image/jpeg";
+    const { base64, fileSize } = result.assets[0];
+    if (!base64 || (fileSize ?? 0) > 5 * 1024 * 1024 || base64.length > Math.ceil(5 * 1024 * 1024 / 3) * 4) {
+      Alert.alert("Upload failed", "Choose an image of 5 MB or smaller.");
+      return;
+    }
 
     setAvatarUploading(true);
-
-    const uploadResult = await uploadAvatarToStorage(
-      user!.id,
-      asset.uri,
-      mimeType
-    );
-
-    setAvatarUploading(false);
-
-    if ("error" in uploadResult) {
-      Alert.alert("Upload failed", uploadResult.error);
-      return;
+    try {
+      const { url } = await sendAvatarUpload(mobileFirebase().functions, base64);
+      setAvatarUri(mobileMediaUrl(url));
+      await refreshProfile();
+    } catch (error) {
+      Alert.alert("Upload failed", error instanceof Error ? error.message : "Couldn't upload the avatar.");
+    } finally {
+      setAvatarUploading(false);
     }
-
-    // Persist URL to profile row
-    const { error: updateErr } = await supabase
-      .from("profiles")
-      .update({ avatar_url: uploadResult.url })
-      .eq("id", user!.id);
-
-    if (updateErr) {
-      Alert.alert("Error", updateErr.message);
-      return;
-    }
-
-    setAvatarUri(uploadResult.url);
-    await refreshProfile();
   }
 
   // ── Save display name + bio ────────────────────────────────────────────────
@@ -130,21 +84,24 @@ export default function EditProfileScreen() {
       Alert.alert("Display name must be 60 characters or fewer.");
       return;
     }
-    setSaving(true);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ display_name: trimmed, bio: bio.trim() || null })
-      .eq("id", profile.id);
-
-    if (error) {
-      setSaving(false);
-      Alert.alert("Error", error.message);
+    const biography = bio.trim();
+    if (biography.length > 280) {
+      Alert.alert("Profile too long", "Bio must be 280 characters or fewer.");
       return;
     }
-
-    await refreshProfile();
-    setSaving(false);
-    router.back();
+    setSaving(true);
+    try {
+      await updateDoc(doc(mobileFirebase().db, "users", profile.id), {
+        displayName: trimmed,
+        bio: biography || deleteField(),
+      });
+      await refreshProfile();
+      router.back();
+    } catch {
+      Alert.alert("Error", "Couldn't save your profile.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────

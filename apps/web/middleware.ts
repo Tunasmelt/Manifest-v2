@@ -1,102 +1,50 @@
-import { createServerClient, type SetAllCookies } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import type { Database } from "@manifest/db/types";
+import { onboardingPath, sanitiseNext } from "./lib/auth-navigation";
+import { accountForSession, getAccountProfile, sessionCookieName } from "./lib/server/firebase";
 
-type CookieSetArgs = Parameters<SetAllCookies>[0];
-
-// Paths that don't require authentication
-const PUBLIC_PATHS = [
-  "/",
-  "/login",
-  "/signup",
-  "/forgot-password",
-  "/explore",
-  "/read",
-  "/auth",
-  "/anthologies",   // public anthology overview pages
-  "/collections",   // public editorial collections
-  "/profile",       // public profile pages
+const publicPaths = [
+  "/login", "/signup", "/forgot-password", "/explore", "/read", "/auth",
+  "/api/explore/search", "/anthologies", "/collections", "/profile", "/privacy", "/terms", "/icon",
 ];
 
-// Paths that require auth but bypass the onboarding check
-// (onboarding itself must be reachable while username is still a placeholder)
-const ONBOARDING_PATHS = ["/onboarding"];
-
-function isPublicPath(pathname: string) {
-  return PUBLIC_PATHS.some(
-    (p) => pathname === p || pathname.startsWith(p + "/")
-  );
-}
-
-function isOnboardingPath(pathname: string) {
-  return ONBOARDING_PATHS.some(
-    (p) => pathname === p || pathname.startsWith(p + "/")
-  );
-}
-
-// Sanitise the `next` redirect param — only allow relative paths within our origin.
-// Guards against open-redirect attacks (e.g. next=//evil.com).
-function sanitiseNext(value: string | null): string {
-  if (!value) return "/explore";
-  // Must be a relative path starting with a single /
-  if (/^\/(?!\/)/.test(value)) return value;
-  return "/explore";
+function includesPath(path: string, prefix: string) {
+  return path === prefix || path.startsWith(prefix + "/");
 }
 
 export async function middleware(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  const { pathname, search } = request.nextUrl;
+  if (pathname === "/api/auth/session") return NextResponse.next();
+  const isOnboarding = includesPath(pathname, "/onboarding");
+  const publicInteraction = request.method === "GET" && ["/api/comments", "/api/polls"].includes(pathname);
+  const isPublic = pathname === "/" || publicInteraction || publicPaths.some((prefix) => includesPath(pathname, prefix));
+  const session = request.cookies.get(sessionCookieName)?.value;
+  const account = await accountForSession(session);
 
-  const supabase = createServerClient<Database>(
-    process.env["NEXT_PUBLIC_SUPABASE_URL"]!,
-    process.env["NEXT_PUBLIC_SUPABASE_ANON_KEY"]!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet: CookieSetArgs) {
-          for (const { name, value } of cookiesToSet) {
-            request.cookies.set(name, value);
-          }
-          response = NextResponse.next({ request });
-          for (const { name, value, options } of cookiesToSet) {
-            response.cookies.set(name, value, options);
-          }
-        },
-      },
+  if (!account) {
+    if (isPublic) return NextResponse.next();
+    if (includesPath(pathname, "/api")) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    const login = new URL("/login", request.url);
+    login.searchParams.set("next", pathname + search);
+    return NextResponse.redirect(login);
+  }
+
+  if (pathname === "/login" || pathname === "/signup") {
+    return NextResponse.redirect(new URL(sanitiseNext(request.nextUrl.searchParams.get("next")), request.url));
+  }
+
+  if (!isPublic && !isOnboarding && !includesPath(pathname, "/api")) {
+    const profile = await getAccountProfile(account.uid);
+    if (!profile || profile.username.startsWith("user_")) {
+      return NextResponse.redirect(new URL(onboardingPath("username", pathname + search), request.url));
     }
-  );
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const { pathname } = request.nextUrl;
-
-  // Redirect authenticated users away from pure auth pages (not /auth/callback)
-  if (user && (pathname === "/login" || pathname === "/signup")) {
-    return NextResponse.redirect(new URL("/explore", request.url));
+    if (profile.interests == null) {
+      return NextResponse.redirect(new URL(onboardingPath("interests", pathname + search), request.url));
+    }
   }
-
-  // Protect all non-public, non-onboarding routes
-  if (!user && !isPublicPath(pathname) && !isOnboardingPath(pathname)) {
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
-  }
-
-  // Redirect unauthenticated users away from onboarding
-  if (!user && isOnboardingPath(pathname)) {
-    return NextResponse.redirect(new URL("/login", request.url));
-  }
-
-  return response;
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
-  ],
+  runtime: "nodejs",
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|woff2?)$).*)"],
 };
-
-export { sanitiseNext };

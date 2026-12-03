@@ -1,39 +1,52 @@
 import { useEffect } from "react";
 import { Stack, useRouter, useSegments } from "expo-router";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 
 function RootNavigator() {
-  const { session, profile, loading } = useAuth();
+  const { user, profile, loading, signOut } = useAuth();
   const router = useRouter();
   const segments = useSegments();
+  const [group, page] = segments as readonly string[];
 
   useEffect(() => {
-    if (loading) return;
-
-    const inAuthGroup = segments[0] === "(auth)";
-
-    if (!session && !inAuthGroup) {
-      router.replace("/(auth)/login");
-    } else if (session && inAuthGroup) {
-      // Check onboarding
-      if (profile?.username.startsWith("user_")) {
-        router.replace("/onboarding/username");
-      } else {
-        router.replace("/(tabs)/home");
-      }
-    } else if (session && !inAuthGroup && profile?.username.startsWith("user_")) {
-      router.replace("/onboarding/username");
+    if (loading || group === "read") return;
+    if (!user) {
+      if (group !== "(auth)") router.replace("/(auth)/login");
+      return;
     }
-  }, [session, profile, loading, segments]);
+    if (!profile) return;
+    if (profile.username.startsWith("user_")) {
+      if (group !== "onboarding" || page !== "username") router.replace("/onboarding/username");
+    } else if (profile.interests == null) {
+      if (group !== "onboarding" || page !== "interests") router.replace("/onboarding/interests");
+    } else if (group === "(auth)" || group === "onboarding") {
+      router.replace("/(tabs)/home");
+    }
+  }, [user, profile, loading, group, page, router]);
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(auth)" />
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="onboarding" />
-      <Stack.Screen name="read/[id]" options={{ presentation: "fullScreenModal" }} />
-    </Stack>
+    <View style={{ flex: 1 }}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="read/[id]" options={{ presentation: "fullScreenModal" }} />
+      </Stack>
+      {group !== "read" && (loading || (user && !profile)) && (
+        <View className="absolute inset-0 items-center justify-center gap-4 bg-paper">
+          <ActivityIndicator accessibilityLabel="Loading account" />
+          {user && (
+            <>
+              <Text className="text-ink">Preparing your profile…</Text>
+              <Pressable onPress={() => void signOut()}>
+                <Text className="text-accent">Sign out</Text>
+              </Pressable>
+            </>
+          )}
+        </View>
+      )}
+    </View>
   );
 }
 

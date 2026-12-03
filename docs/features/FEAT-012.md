@@ -23,11 +23,21 @@ An author binds their documents into an ordered volume with chapter titles and p
 
 ## Issues
 
+## Agreed interfaces
+
+- The trusted service in `functions/src/anthologies.ts` exposes `createAnthology(db, uid, { title, tagline? })` and returns an anthology with `id`, `ownerId`, `title`, `contentState` and `entries`. A new record is private with no entries. The owner can update title and tagline and delete the anthology. Reuse the document transition rules for moving between private, draft and public.
+- `addAnthologyEntry(db, uid, anthologyId, documentId, position?)` verifies both ownerships and adds each document at most once. `reorderAnthologyEntries(db, uid, anthologyId, orderedDocumentIds)` accepts a permutation of existing documents and preserves their chapter titles and notes. `updateAnthologyEntry(db, uid, anthologyId, documentId, { chapterTitle, chapterNote })` updates those fields. `removeAnthologyEntry(db, uid, anthologyId, documentId)` removes the entry. Mutations preserve order and are atomic.
+- `readAnthology(db, anthologyId, uid?)` returns the visible anthology and its ordered entries. Each entry has `documentId`, `position`, optional `chapterTitle` and `chapterNote`, and a visible document summary. Signed-out readers can open a public anthology and see only its currently public, non-deleting documents. Only the owner can preview a private or draft anthology and its own non-deleting documents. Unavailable anthologies return `DbError` kind `not-found`. Invalid inputs or transitions use `invalid`, and non-owner writes use `forbidden`.
+- The trusted `deleteDocument` flow removes the document from all its author's anthologies before deleting it. Use the existing deletion marker to prevent new entries during cleanup and let a retry finish partial cleanup.
+
 ## Paths
-- packages/db/src/anthologies.ts (planned)
+- functions/src/anthologies.ts (planned)
+- functions/src/documents.ts
 - apps/web/lib/actions/anthology.ts
 - apps/web/app/(app)/anthologies/[id]/page.tsx
 - apps/web/app/(app)/studio/anthologies/page.tsx
+- apps/web/app/(reader)/read/[id]/page.tsx
+- apps/web/app/sitemap.ts
 - apps/web/components/anthology/AnthologyManager.tsx
 - tests/acceptance/feat-012-anthologies.test.ts (planned)
 

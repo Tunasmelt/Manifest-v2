@@ -1,6 +1,43 @@
 import type { Metadata } from "next";
 import { notFound }         from "next/navigation";
-import { createServerClient, getUser } from "@/lib/supabase/server";
+
+import { cache } from "react";
+import { DocumentSchema } from "@manifest/types";
+import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { readAnthology } from "../../../../../../functions/src/anthologies";
+import { DbError } from "../../../../../../packages/db/src/errors";
+
+const loadFirebaseAnthology = cache(async (id: string) => {
+  if (!DocumentSchema.shape.id.safeParse(id).success) return null;
+  const account = await currentAccount();
+  try {
+    const anthology = await readAnthology(firebaseDb(), id, account?.uid);
+    return { anthology, isOwner: account?.uid === anthology.ownerId };
+  } catch (error) {
+    if (error instanceof DbError && error.kind === "not-found") return null;
+    throw error;
+  }
+});
+
+type Entry = {
+  id:            string;
+  position:      number;
+  chapter_title: string | null;
+  chapter_note:  string | null;
+  doc: {
+    id:              string;
+    title:           string;
+    format:          "portrait" | "landscape" | "square";
+    word_count:      number;
+    page_count:      number;
+    cover_image_url: string | null;
+  };
+  author: {
+    username:     string;
+    display_name: string;
+    avatar_url:   string | null;
+  } | null;
+};
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -8,16 +45,12 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const supabase = await createServerClient();
-  const { data } = await supabase
-    .from("anthologies")
-    .select("title, tagline")
-    .eq("id", id)
-    .maybeSingle();
-  if (!data) return { title: "Anthology · Manifest" };
+  const loaded = await loadFirebaseAnthology(id);
+  if (!loaded) return { title: "Anthology · Manifest", robots: { index: false } };
   return {
-    title:       `${data.title} · Manifest`,
-    description: data.tagline ?? undefined,
+    title: loaded.anthology.title + " · Manifest",
+    ...(loaded.anthology.tagline && { description: loaded.anthology.tagline }),
+    robots: { index: loaded.anthology.contentState === "public" },
   };
 }
 
@@ -25,89 +58,34 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function AnthologyPage({ params }: Props) {
   const { id } = await params;
-  const supabase = await createServerClient();
-  const currentUser = await getUser();
-
-  // Fetch anthology (RLS: public OR owner)
-  const { data: anthology } = await supabase
-    .from("anthologies")
-    .select("id, owner_id, title, tagline, cover_image_url, content_state")
-    .eq("id", id)
-    .maybeSingle();
-
-  if (!anthology) notFound();
-
-  // Non-owners can't see private or draft anthologies
-  const isOwner = currentUser?.id === anthology.owner_id;
-  if (anthology.content_state !== "public" && !isOwner) notFound();
-
-  // Fetch entries with document + author info
-  const { data: rawEntries } = await supabase
-    .from("anthology_entries")
-    .select(`
-      id, position, chapter_title, chapter_note,
-      document_id,
-      documents (
-        id, title, format, word_count, page_count, cover_image_url, content_state,
-        profiles:owner_id ( username, display_name, avatar_url )
-      )
-    `)
-    .eq("anthology_id", id)
-    .order("position", { ascending: true });
-
-  // Normalize entries — filter to public docs only (non-owners can't see drafts)
-  type Entry = {
-    id:            string;
-    position:      number;
-    chapter_title: string | null;
-    chapter_note:  string | null;
+  const loaded = await loadFirebaseAnthology(id);
+  if (!loaded) notFound();
+  const { anthology, isOwner } = loaded;
+  return renderAnthology({
+    id: anthology.id, title: anthology.title, tagline: anthology.tagline ?? null,
+    content_state: anthology.contentState, cover_image_url: anthology.coverImageUrl ?? null,
+  }, isOwner, anthology.entries.map(entry => ({
+    id: entry.documentId, position: entry.position,
+    chapter_title: entry.chapterTitle ?? null, chapter_note: entry.chapterNote ?? null,
     doc: {
-      id:              string;
-      title:           string;
-      format:          "portrait" | "landscape" | "square";
-      word_count:      number;
-      page_count:      number;
-      cover_image_url: string | null;
-    };
-    author: {
-      username:     string;
-      display_name: string;
-      avatar_url:   string | null;
-    } | null;
-  };
+      id: entry.document.id, title: entry.document.title, format: entry.document.format,
+      word_count: entry.document.wordCount, page_count: entry.document.pageCount,
+      cover_image_url: entry.document.coverImageUrl ?? null,
+    },
+    author: entry.document.authorSummary ? {
+      username: entry.document.authorSummary.username,
+      display_name: entry.document.authorSummary.displayName,
+      avatar_url: entry.document.authorSummary.avatarUrl ?? null,
+    } : null,
+  })));
+}
 
-  const entries: Entry[] = (rawEntries ?? []).flatMap((e) => {
-    const docRaw = Array.isArray(e.documents) ? e.documents[0] : e.documents;
-    if (!docRaw?.id) return [];
-    if (!isOwner && docRaw.content_state !== "public") return [];
-
-    const profileRaw = Array.isArray(docRaw.profiles)
-      ? (docRaw.profiles[0] ?? null)
-      : (docRaw.profiles ?? null);
-
-    return [{
-      id:            e.id,
-      position:      e.position,
-      chapter_title: e.chapter_title ?? null,
-      chapter_note:  e.chapter_note  ?? null,
-      doc: {
-        id:              docRaw.id,
-        title:           docRaw.title ?? "Untitled",
-        format:          (docRaw.format ?? "portrait") as "portrait" | "landscape" | "square",
-        word_count:      docRaw.word_count ?? 0,
-        page_count:      docRaw.page_count ?? 0,
-        cover_image_url: docRaw.cover_image_url ?? null,
-      },
-      author: profileRaw
-        ? {
-            username:     profileRaw.username,
-            display_name: profileRaw.display_name ?? profileRaw.username,
-            avatar_url:   profileRaw.avatar_url ?? null,
-          }
-        : null,
-    }];
-  });
-
+function renderAnthology(
+  anthology: {
+    id: string; title: string; tagline: string | null; cover_image_url: string | null; content_state: string;
+  },
+  isOwner: boolean, entries: Entry[],
+) {
   const firstDocId = entries[0]?.doc.id ?? null;
 
   // ── Render ──────────────────────────────────────────────────────────────────

@@ -45,7 +45,10 @@ export function CommentsPanel({
   useEffect(() => {
     setLoading(true);
     fetch(`/api/comments?documentId=${encodeURIComponent(documentId)}&pageId=${encodeURIComponent(pageId)}`)
-      .then((r) => r.json())
+      .then((response) => {
+        if (!response.ok) throw new Error("Could not load comments.");
+        return response.json();
+      })
       .then((data: { comments?: CommentRow[] }) => {
         const all = data.comments ?? [];
 
@@ -63,47 +66,50 @@ export function CommentsPanel({
         const forBlock = all.filter((c) => c.block_id === blockId);
         setComments(forBlock);
       })
-      .catch(() => { /* ignore */ })
+      .catch(() => setError("Could not load comments."))
       .finally(() => setLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentId, pageId, blockId]);
 
   async function submit() {
-    if (!body.trim() || posting || !userId) return;
+    if (!body.trim() || loading || posting || !userId) return;
     setPosting(true);
     setError(null);
 
-    const res = await fetch("/api/comments", {
-      method:  "POST",
-      headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({ documentId, pageId, blockId, body: body.trim() }),
-    });
-
-    const data = (await res.json()) as { comment?: CommentRow; error?: string };
-
-    if (!res.ok || data.error) {
-      setError(data.error ?? "Failed to post comment");
-    } else if (data.comment) {
+    try {
+      const res = await fetch("/api/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ documentId, pageId, blockId, body: body.trim() }),
+      });
+      const data = await res.json() as { comment?: CommentRow; error?: string };
+      if (!res.ok || !data.comment) throw new Error(data.error ?? "Could not post comment.");
       const next = [...comments, data.comment];
       setComments(next);
       onCountChange?.(blockId, next.length);
       setBody("");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not post comment.");
+    } finally {
+      setPosting(false);
     }
-    setPosting(false);
   }
 
   async function deleteComment(id: string) {
-    // Optimistic removal
-    const prev = comments;
-    const next = comments.filter((c) => c.id !== id);
-    setComments(next);
-    onCountChange?.(blockId, next.length);
-
-    const res = await fetch(`/api/comments?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (!res.ok) {
-      // Rollback if server rejected the delete
-      setComments(prev);
-      onCountChange?.(blockId, prev.length);
+    if (posting) return;
+    setPosting(true);
+    setError(null);
+    try {
+      const query = new URLSearchParams({ id, documentId });
+      const res = await fetch(`/api/comments?${query}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Could not delete comment.");
+      const next = comments.filter((c) => c.id !== id);
+      setComments(next);
+      onCountChange?.(blockId, next.length);
+    } catch {
+      setError("Could not delete comment.");
+    } finally {
+      setPosting(false);
     }
   }
 
@@ -252,7 +258,7 @@ export function CommentsPanel({
             </span>
             <button
               onClick={() => void submit()}
-              disabled={!body.trim() || posting}
+              disabled={!body.trim() || loading || posting}
               style={{
                 padding:      "5px 16px",
                 borderRadius: 8,

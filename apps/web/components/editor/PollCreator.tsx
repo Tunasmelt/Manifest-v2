@@ -41,29 +41,25 @@ export function PollCreator({ documentId, pageCount, onCreated }: Props) {
     setSaving(true);
     setError(null);
 
-    const res = await fetch("/api/polls", {
-      method:  "POST",
-      headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({
-        documentId,
-        question:        question.trim(),
-        afterPageIndex:  afterPage,
-        options:         trimmedOptions,
-      }),
-    });
-
-    const data = (await res.json()) as { pollId?: string; error?: string };
-    if (!res.ok || data.error) {
-      setError(data.error ?? "Failed to create poll");
-    } else {
+    try {
+      const res = await fetch("/api/polls", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ documentId, question: question.trim(), afterPageIndex: afterPage, options: trimmedOptions }),
+      });
+      const data = await res.json() as { pollId?: string; error?: string };
+      if (!res.ok || !data.pollId) throw new Error(data.error ?? "Could not create poll.");
       setSuccess(true);
       setQuestion("");
       setOptions(["", ""]);
       setAfterPage(0);
       onCreated?.();
       setTimeout(() => { setSuccess(false); setOpen(false); }, 1500);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not create poll.");
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   return (

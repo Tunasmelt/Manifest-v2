@@ -1,14 +1,15 @@
 "use client";
 
+import type { CanvasFormat, TypographyPreset as ManifestTypographyPreset } from "@manifest/types";
 import { useMemo, useEffect, useRef, useCallback } from "react";
-import type { CanvasContent, CanvasBlock } from "@manifest/types";
-import type { Database } from "@manifest/db/types";
+import { readerBlockText, type CanvasContent, type CanvasBlock } from "@manifest/types";
+import type { ReaderHighlightRow } from "@manifest/db/highlights";
 import { canvasFormats } from "@manifest/config/theme";
 import { HIGHLIGHT_COLOR_MAP } from "./HighlightPicker";
 
-type Format          = Database["public"]["Tables"]["documents"]["Row"]["format"];
-type TypographyPreset = Database["public"]["Tables"]["documents"]["Row"]["typography_preset"];
-type Highlight       = Database["public"]["Tables"]["highlights"]["Row"];
+type Format          = CanvasFormat;
+type TypographyPreset = ManifestTypographyPreset;
+type Highlight       = ReaderHighlightRow;
 
 type Props = {
   page:              { id: string; content: CanvasContent };
@@ -21,11 +22,11 @@ type Props = {
   /** map of block_id → comment count, for margin indicators */
   commentCounts?:    Record<string, number>;
   /** Called when user selects text in this page */
-  onTextSelect?: (pageId: string, start: number, end: number, text: string, rect: DOMRect) => void;
+  onTextSelect?: (pageId: string, blockId: string, start: number, end: number, text: string, rect: DOMRect) => void;
   /** Called when user clicks an existing highlight mark */
   onHighlightClick?: (highlight: Highlight, rect: DOMRect) => void;
   /** Called when user clicks a comment indicator or "+ comment" button */
-  onCommentClick?: (pageId: string, blockId: string) => void;
+  onCommentClick?: ((pageId: string, blockId: string) => void) | undefined;
 };
 
 // Typography preset → CSS font-family variable
@@ -35,7 +36,6 @@ const PRESET_FONT_FAMILY: Record<NonNullable<TypographyPreset>, string> = {
   magazine: "var(--font-sans)",     // Geist
 };
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 
 export function ReaderCanvas({
   page,
@@ -77,7 +77,9 @@ export function ReaderCanvas({
           block={block}
           fontFamily={fontFamily}
           fontSizeOverride={fontSizeOverride}
-          highlights={pageHighlights}
+          highlights={pageHighlights.filter((highlight) => !highlight.unanchored && (highlight.block_id
+            ? highlight.block_id === block.id
+            : block.type === "text" && readerBlockText(block.content).slice(highlight.start_offset, highlight.end_offset) === highlight.selected_text))}
           applyDropCap={dropCap && idx === firstTextIdx && block.type === "text"}
           pageId={page.id}
           commentCount={commentCounts[block.id] ?? 0}
@@ -150,12 +152,11 @@ function ReaderBlock({
     );
   }
 
-  if (block.type === "image" && block.storagePath) {
-    const imageUrl = `${SUPABASE_URL}/storage/v1/object/public/document-images/${block.storagePath}`;
+  if (block.type === "image" && block.imageUrl) {
     return (
       <div className="absolute overflow-hidden" style={{ ...style, height: `${block.height}%` }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={imageUrl} alt={block.alt ?? ""} className="w-full h-full object-cover" loading="lazy" />
+        <img src={block.imageUrl} alt={block.alt ?? ""} className="w-full h-full object-cover" loading="lazy" />
       </div>
     );
   }
@@ -225,18 +226,15 @@ function ReaderTextBlock({
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
 
-    const selectedText = sel.toString().trim();
-    if (selectedText.length < 2) return;
-
     const range = sel.getRangeAt(0);
-    if (!containerRef.current.contains(range.startContainer)) return;
+    if (!containerRef.current.contains(range.startContainer) || !containerRef.current.contains(range.endContainer)) return;
 
     const offsets = getSelectionOffsets(containerRef.current, range);
     if (!offsets) return;
-
-    const rect = range.getBoundingClientRect();
-    onTextSelect(pageId, offsets.start, offsets.end, selectedText, rect);
-  }, [onTextSelect, pageId]);
+    const selectedText = (containerRef.current.textContent ?? "").slice(offsets.start, offsets.end);
+    if (!selectedText.trim()) return;
+    onTextSelect(pageId, block.id, offsets.start, offsets.end, selectedText, range.getBoundingClientRect());
+  }, [onTextSelect, pageId, block.id]);
 
   // Handle click on existing highlight
   const handleClick = useCallback((e: React.MouseEvent) => {

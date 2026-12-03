@@ -8,19 +8,27 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  BackHandler,
   ScrollView,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { supabase } from "@/lib/supabase";
+import { sendPublicationTransition } from "@manifest/db/publish";
 import { useAuth } from "@/lib/auth-context";
-import type { Database } from "@manifest/db/types";
-import type { Json } from "@manifest/db/types";
+import { mobileFirebase } from "@/lib/firebase";
+import { readDocument, sendDocumentCommand } from "@manifest/db/documents";
+import { listDocumentPages } from "@manifest/db/pages";
+import type { CanvasContent, ContentState, Document, Page, TypographyPreset as Preset } from "@manifest/types";
 
-type Document     = Database["public"]["Tables"]["documents"]["Row"];
-type Page         = Database["public"]["Tables"]["pages"]["Row"];
-type ContentState = Document["content_state"];
-type Preset       = Document["typography_preset"];
+type SaveStatus = "saved" | "saving" | "unsaved" | "offline" | "error";
+
+const SAVE_LABEL: Record<SaveStatus, string> = {
+  saved: "Saved",
+  saving: "Saving…",
+  unsaved: "Unsaved",
+  offline: "Offline",
+  error: "Save failed",
+};
 
 // ── Content state config ──────────────────────────────────────────────────────
 
@@ -146,68 +154,40 @@ function plainToTipTap(text: string): string {
 
 // ── Page content helpers ──────────────────────────────────────────────────────
 
-type Block = {
-  id:       string;
-  type:     string;
-  content?: string;
-  x:        number;
-  y:        number;
-  width:    number;
-  height:   number;
-};
-
-// ── Non-text block display ────────────────────────────────────────────────────
-
 const BLOCK_ICON: Record<string, string> = {
-  image:  "🖼",
-  shape:  "⬡",
-  line:   "─",
-  embed:  "▣",
+  image: "🖼",
+  quote: "❝",
+  highlight: "▣",
 };
 
 const BLOCK_LABEL: Record<string, string> = {
-  image:  "Image",
-  shape:  "Shape",
-  line:   "Divider",
-  embed:  "Embed",
+  image: "Image",
+  quote: "Quote",
+  highlight: "Highlight",
 };
 
-function getNonTextBlocks(content: Json): Block[] {
-  const c = content as { blocks?: Block[] } | null;
-  return (c?.blocks ?? []).filter((b) => b.type !== "text");
+function getNonTextBlocks(content: CanvasContent) {
+  return content.blocks.filter((block) => block.type !== "text");
 }
 
-/** Extract the plain text from the first text block of a page's content JSON */
-function getPageText(content: Json): string {
-  const c  = content as { blocks?: Block[] } | null;
-  const tb = c?.blocks?.find((b) => b.type === "text");
-  if (!tb?.content) return "";
-  return tipTapToPlain(tb.content);
+function getPageText(content: CanvasContent): string {
+  const block = content.blocks.find((item) => item.type === "text");
+  return block ? tipTapToPlain(block.content) : "";
 }
 
-/** Produce new pages.content with the first text block updated.
- *  Non-text blocks (images etc.) are preserved unchanged.
- */
-function buildPageContent(content: Json, text: string): Json {
-  const c        = (content as { blocks?: Block[] }) ?? { blocks: [] };
-  const existing = c.blocks ?? [];
-  const tbIdx    = existing.findIndex((b) => b.type === "text");
-  const prev     = tbIdx >= 0 ? existing[tbIdx] : undefined;
-
-  const newBlock: Block = {
-    id:      prev?.id ?? `m-text-${Date.now()}`,
-    type:    "text",
-    content: plainToTipTap(text),
-    x: 0, y: 0, width: 100, height: 100,
-  };
-
-  if (tbIdx >= 0) {
-    const updated = [...existing];
-    updated[tbIdx] = newBlock;
-    return { blocks: updated };
+function buildPageContent(content: CanvasContent, text: string): CanvasContent {
+  const existing = content.blocks.find((block) => block.type === "text");
+  const nextText = plainToTipTap(text);
+  if (existing) {
+    return { blocks: content.blocks.map((block) => block === existing ? { ...existing, content: nextText } : block) };
   }
-  // No text block yet — prepend one, keep image blocks
-  return { blocks: [newBlock, ...existing.filter((b) => b.type !== "text")] };
+  return { blocks: [{
+    id: "mobile-text",
+    type: "text",
+    content: nextText,
+    x: 0, y: 0, width: 100,
+    alignment: "left",
+  }, ...content.blocks] };
 }
 
 /** Count total words across an array of plain-text strings */
@@ -221,7 +201,7 @@ function countWords(texts: string[]): number {
 
 export default function MobileEditorScreen() {
   const { id }   = useLocalSearchParams<{ id: string }>();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router   = useRouter();
 
   // ── Document meta ──────────────────────────────────────────────────────────
@@ -237,221 +217,162 @@ export default function MobileEditorScreen() {
 
   // ── UI states ──────────────────────────────────────────────────────────────
   const [loading,        setLoading]        = useState(true);
-  const [saveStatus,     setSaveStatus]     = useState<"saved" | "saving" | "unsaved">("saved");
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
+  const [loadError, setLoadError] = useState<string>();
   const [isStateChanging, setIsStateChanging] = useState(false);
+  const pagesRef = useRef<Page[]>([]);
+  const pendingTexts = useRef(new Map<string, string>());
+  const pendingTitle = useRef<string | undefined>(undefined);
+  const pendingPreset = useRef<Preset | undefined>(undefined);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const inFlight = useRef<Promise<boolean> | null>(null);
+  const isAddingPageRef = useRef(false);
+  const isGoingBackRef = useRef(false);
 
-  // ── Stable refs — mirror state so callbacks don't need state in deps ───────
-  // Fix 1: use refs inside timer callbacks so handleTextChange is stable
-  const pagesRef        = useRef<Page[]>([]);
-  const editedTextsRef  = useRef<Record<string, string>>({});
-  const titleRef        = useRef("Untitled");
+  function replacePages(change: (pages: Page[]) => Page[]) {
+    pagesRef.current = change(pagesRef.current);
+    setPages(pagesRef.current);
+  }
 
-  // Keep refs in sync
-  pagesRef.current       = pages;
-  editedTextsRef.current = editedTexts;
-  titleRef.current       = title;
+  const savePending = useCallback((): Promise<boolean> => {
+    if (inFlight.current) return inFlight.current;
+    const flush = async () => {
+      if (!pendingTexts.current.size && pendingTitle.current === undefined && pendingPreset.current === undefined) return true;
+      const functions = mobileFirebase().functions;
+      setSaveStatus("saving");
+      const nextTitle = pendingTitle.current;
+      const nextPreset = pendingPreset.current;
 
-  // ── Timer refs ────────────────────────────────────────────────────────────
-  // Fix 10: tracked in a ref so unmount cleanup can clear all of them
-  const saveTimers   = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
-  const titleTimer   = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // ── Guard refs (prevent double-tap race conditions) ───────────────────────
-  const isAddingPageRef  = useRef(false); // Fix 3
-  const isGoingBackRef   = useRef(false); // Fix 2
-
-  // ── Cleanup all timers on unmount (Fix 10) ────────────────────────────────
-  useEffect(() => {
-    return () => {
-      if (titleTimer.current) clearTimeout(titleTimer.current);
-      Object.values(saveTimers.current).forEach(clearTimeout);
+      if (nextTitle !== undefined || nextPreset !== undefined) {
+        await sendDocumentCommand(functions, {
+          kind: "metadata", documentId: id,
+          ...(nextTitle !== undefined && { title: nextTitle }),
+          ...(nextPreset !== undefined && { typographyPreset: nextPreset }),
+        });
+        if (pendingTitle.current === nextTitle) pendingTitle.current = undefined;
+        if (pendingPreset.current === nextPreset) pendingPreset.current = undefined;
+      }
+      for (const [pageId, text] of [...pendingTexts.current]) {
+        const page = pagesRef.current.find((current) => current.id === pageId);
+        if (!page || pendingTexts.current.get(pageId) !== text) continue;
+        const savedPage = await sendDocumentCommand(functions, {
+          kind: "save", documentId: id, pageId,
+          blocks: buildPageContent(page.content, text).blocks,
+          expectedUpdatedAt: page.updatedAt,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        });
+        replacePages((current) => current.map((item) => item.id === pageId ? { ...savedPage, position: item.position } : item));
+        if (pendingTexts.current.get(pageId) === text) pendingTexts.current.delete(pageId);
+      }
+      const clean = !pendingTexts.current.size && pendingTitle.current === undefined && pendingPreset.current === undefined;
+      setSaveStatus(clean ? "saved" : "unsaved");
+      return clean;
     };
-  }, []);
+    inFlight.current = flush().catch((error: { kind?: string }) => {
+      setSaveStatus(error.kind === "network" ? "offline" : "error");
+      return false;
+    }).finally(() => { inFlight.current = null; });
+    return inFlight.current;
+  }, [id]);
 
-  // ── Word-count tracking for writing sessions ─────────────────────────────
-  // Tracks the last word count we persisted to the DB so we can compute the
-  // delta on each save and increment the writing_sessions counter.
-  const lastSavedWordCountRef = useRef(0); // initialised to doc.word_count on load
+  const scheduleSave = useCallback(() => {
+    setSaveStatus("unsaved");
+    if (timer.current !== undefined) clearTimeout(timer.current);
+    timer.current = setTimeout(async () => {
+      const activeSave = inFlight.current;
+      if (activeSave) await activeSave;
+      await savePending();
+    }, 1800);
+  }, [savePending]);
 
-  // ── Core: save a single page immediately (no debounce) ───────────────────
-  // Used both by the debounce timer AND by the back-flush (Fix 2).
-  const savePageNow = useCallback(async (
-    pid:         string,
-    text:        string,
-    pageContent: Json,
-  ): Promise<void> => {
-    const newContent = buildPageContent(pageContent, text);
-    const wc = countWords(
-      pagesRef.current.map((p) => (p.id === pid ? text : (editedTextsRef.current[p.id] ?? "")))
-    );
-
-    await Promise.all([
-      supabase
-        .from("pages")
-        .update({ content: newContent, updated_at: new Date().toISOString() })
-        .eq("id", pid),
-      supabase
-        .from("documents")
-        .update({ word_count: wc, updated_at: new Date().toISOString() })
-        .eq("id", id),
-    ]);
-
-    // Record words added in today's writing session (positive delta only)
-    const delta = wc - lastSavedWordCountRef.current;
-    lastSavedWordCountRef.current = wc;
-
-    if (delta > 0 && user) {
-      // Use LOCAL calendar date (not UTC) so users in e.g. UTC−5 who write at
-      // 10 PM don't get credited to tomorrow's date.
-      const now = new Date();
-      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      // Fire-and-forget: writing session is best-effort, not critical path
-      void supabase.rpc("upsert_writing_session", {
-        p_user_id: user.id,
-        p_date:    today,
-        p_words:   delta,
-      });
-    }
-  }, [id, user]);
-
-  // ── Load document + pages ─────────────────────────────────────────────────
   useEffect(() => {
-    if (!id || !user) return;
+    let current = true;
+    if (timer.current !== undefined) clearTimeout(timer.current);
+    pendingTexts.current.clear();
+    pendingTitle.current = undefined;
+    pendingPreset.current = undefined;
+    setLoading(true);
+    setLoadError(undefined);
+    setPageIndex(0);
+    if (authLoading) return;
+    if (!user) {
+      setLoadError("Sign in to edit this document.");
+      setLoading(false);
+      return;
+    }
 
     async function load() {
-      const [docRes, pagesRes] = await Promise.all([
-        supabase
-          .from("documents")
-          .select("*")
-          .eq("id", id)
-          .eq("owner_id", user!.id)
-          .single(),
-        supabase
-          .from("pages")
-          .select("*")
-          .eq("document_id", id)
-          .order("position", { ascending: true }),
-      ]);
-
-      if (docRes.error || !docRes.data) {
-        router.back();
-        return;
-      }
-
-      const d = docRes.data;
-      setDoc(d);
-      setTitle(d.title);
-      setPreset(d.typography_preset);
-      setContentState(d.content_state);
-      // Seed the last-saved word count so the first save delta is correct
-      lastSavedWordCountRef.current = d.word_count;
-
-      let ps = pagesRes.data ?? [];
-
-      // Fix 6: if no pages exist (e.g. first-page insert failed in create flow),
-      // auto-create one so the editor is always functional.
-      if (ps.length === 0) {
-        const { data: newPage } = await supabase
-          .from("pages")
-          .insert({ document_id: id, position: 0, content: { blocks: [] } })
-          .select()
-          .single();
-        if (newPage) {
-          ps = [newPage];
-          await supabase
-            .from("documents")
-            .update({ page_count: 1, updated_at: new Date().toISOString() })
-            .eq("id", id);
+      try {
+        const { db, functions } = mobileFirebase();
+        const [document, pages] = await Promise.all([readDocument(db, id), listDocumentPages(db, id)]);
+        if (document.ownerId !== user?.id && document.collaborators?.[user?.id ?? ""] !== "editor") {
+          throw new Error("You cannot edit this document.");
         }
+        if (!current) return;
+        const firstPage = pages.length ? undefined : await sendDocumentCommand(functions, { kind: "append", documentId: id });
+        if (!current) return;
+        const editorPages = firstPage ? [firstPage] : pages;
+        setDoc(document);
+        setTitle(document.title);
+        setPreset(document.typographyPreset);
+        setContentState(document.contentState);
+        replacePages(() => editorPages);
+        setEditedTexts(Object.fromEntries(editorPages.map((page) => [page.id, getPageText(page.content)])));
+        setSaveStatus("saved");
+      } catch {
+        if (current) setLoadError("Couldn't open this document for editing.");
+      } finally {
+        if (current) setLoading(false);
       }
-
-      setPages(ps);
-
-      const texts: Record<string, string> = {};
-      for (const p of ps) {
-        texts[p.id] = getPageText(p.content);
-      }
-      setEditedTexts(texts);
-      setLoading(false);
     }
 
     void load();
-  }, [id, user]);
+    return () => {
+      current = false;
+      if (timer.current !== undefined) clearTimeout(timer.current);
+    };
+  }, [id, user?.id, authLoading]);
 
-  // ── Derived ───────────────────────────────────────────────────────────────
   const currentPage = pages[pageIndex] ?? null;
   const currentText = currentPage ? (editedTexts[currentPage.id] ?? "") : "";
-  const wordCount   = countWords(pages.map((p) => editedTexts[p.id] ?? ""));
+  const wordCount = countWords(pages.map((page) => editedTexts[page.id] ?? ""));
 
-  // ── Text change (Fix 1: stable callback, refs inside timer) ───────────────
   const handleTextChange = useCallback((text: string) => {
-    // Read current page from ref — no state dep needed
     const page = pagesRef.current[pageIndex];
     if (!page) return;
-    const pid = page.id;
+    pendingTexts.current.set(page.id, text);
+    setEditedTexts((previous) => ({ ...previous, [page.id]: text }));
+    scheduleSave();
+  }, [pageIndex, scheduleSave]);
 
-    setEditedTexts((prev) => ({ ...prev, [pid]: text }));
-    setSaveStatus("unsaved");
-
-    if (saveTimers.current[pid]) clearTimeout(saveTimers.current[pid]);
-    saveTimers.current[pid] = setTimeout(() => {
-      delete saveTimers.current[pid];
-      setSaveStatus("saving");
-      void savePageNow(pid, text, page.content).then(() => setSaveStatus("saved"));
-    }, 1800);
-  // Fix 1: only pageIndex and savePageNow in deps — editedTexts/pages read
-  // from refs, so this callback is stable across keystrokes.
-  }, [pageIndex, savePageNow]);
-
-  // ── Title change ──────────────────────────────────────────────────────────
-  const handleTitleChange = useCallback((text: string) => {
+  function handleTitleChange(text: string) {
     setTitle(text);
-    setSaveStatus("unsaved");
-    if (titleTimer.current) clearTimeout(titleTimer.current);
-    titleTimer.current = setTimeout(async () => {
-      titleTimer.current = null;
-      if (!id) return;
-      setSaveStatus("saving");
-      await supabase
-        .from("documents")
-        .update({ title: text.trim() || "Untitled", updated_at: new Date().toISOString() })
-        .eq("id", id);
-      setSaveStatus("saved");
-    }, 1800);
-  }, [id]);
+    pendingTitle.current = text;
+    scheduleSave();
+  }
 
-  // ── Preset change ─────────────────────────────────────────────────────────
-  const handlePresetChange = useCallback(async (p: Preset) => {
-    if (!id) return;
-    setPreset(p);
-    setSaveStatus("saving");
-    await supabase
-      .from("documents")
-      .update({ typography_preset: p, updated_at: new Date().toISOString() })
-      .eq("id", id);
-    setSaveStatus("saved");
-  }, [id]);
+  function handlePresetChange(preset: Preset) {
+    setPreset(preset);
+    pendingPreset.current = preset;
+    scheduleSave();
+  }
 
-  // ── Content state change (Fix 5 + 6: capture prev, guard against double-tap)
-  const handleStateChange = useCallback((to: ContentState) => {
+  const handleStateChange = useCallback(async (to: ContentState) => {
     if (!id || isStateChanging) return;
-    // Fix 5: capture the state we're leaving *before* the optimistic update
-    const prevState = contentState;
     setIsStateChanging(true);
-    setContentState(to);
-    supabase
-      .from("documents")
-      .update({ content_state: to, updated_at: new Date().toISOString() })
-      .eq("id", id)
-      .then(({ error }) => {
-        setIsStateChanging(false);
-        if (error) {
-          setContentState(prevState); // correct revert target
-          Alert.alert("Error", "Couldn't update content state. Please try again.");
-        }
-      });
-  // Fix 6: isStateChanging is read as local state but also prevents re-entry
-  }, [id, contentState, isStateChanging]);
+    try {
+      if (to === "public" && !await savePending()) {
+        Alert.alert("Couldn't publish", "Save the document before publishing.");
+        return;
+      }
+      const publication = await sendPublicationTransition(mobileFirebase().functions, id, to);
+      setContentState(publication.contentState);
+    } catch (error) {
+      Alert.alert("Couldn't change publication", error instanceof Error ? error.message : "Please try again.");
+    } finally {
+      setIsStateChanging(false);
+    }
+  }, [id, isStateChanging, savePending]);
 
   const showStateMenu = useCallback(() => {
     if (isStateChanging) return;
@@ -476,126 +397,76 @@ export default function MobileEditorScreen() {
     Alert.alert(STATE_LABEL[contentState], STATE_DESC[contentState], buttons);
   }, [contentState, handleStateChange, isStateChanging]);
 
-  // ── Back — flush all pending saves first (Fix 2) ──────────────────────────
-  const handleBack = useCallback(async () => {
+  const openRoute = useCallback(async (route: "back" | "preview") => {
     if (isGoingBackRef.current) return;
     isGoingBackRef.current = true;
-
-    const pendingPids = Object.keys(saveTimers.current);
-    const hasPendingTitle = titleTimer.current !== null;
-
-    if (pendingPids.length > 0 || hasPendingTitle) {
-      setSaveStatus("saving");
-
-      // Flush title timer
-      if (titleTimer.current) {
-        clearTimeout(titleTimer.current);
-        titleTimer.current = null;
-        const t = titleRef.current.trim() || "Untitled";
-        if (id) {
-          await supabase
-            .from("documents")
-            .update({ title: t, updated_at: new Date().toISOString() })
-            .eq("id", id);
-        }
-      }
-
-      // Flush all pending page saves in parallel
-      await Promise.all(
-        pendingPids.map((pid) => {
-          const t = saveTimers.current[pid];
-          if (t !== undefined) clearTimeout(t);
-          delete saveTimers.current[pid];
-          const text = editedTextsRef.current[pid] ?? "";
-          const page = pagesRef.current.find((p) => p.id === pid);
-          if (!page) return Promise.resolve();
-          return savePageNow(pid, text, page.content);
-        })
-      );
-    }
-
-    router.back();
-  }, [id, savePageNow]);
-
-  // ── Add page (Fix 3: guard against double-tap race) ───────────────────────
-  const addPage = useCallback(async () => {
-    if (!id || isAddingPageRef.current) return;
-    isAddingPageRef.current = true;
+    if (timer.current !== undefined) clearTimeout(timer.current);
     try {
-      // Fix 3: read position from ref so even a rapid second tap gets the
-      // correct position rather than using stale state.
-      const position = pagesRef.current.length;
-      const { data, error } = await supabase
-        .from("pages")
-        .insert({ document_id: id, position, content: { blocks: [] } })
-        .select()
-        .single();
-
-      if (error || !data) {
-        Alert.alert("Error", "Couldn't add page. Please try again.");
+      const activeSave = inFlight.current;
+      if (activeSave) await activeSave;
+      if (!await savePending()) {
+        Alert.alert("Changes not saved", "Check the save status and try again.");
         return;
       }
+      if (route === "preview") router.push(`/canvas-preview/${id}`);
+      else router.back();
+    } finally {
+      isGoingBackRef.current = false;
+    }
+  }, [id, router, savePending]);
 
-      setPages((prev) => [...prev, data]);
-      setEditedTexts((prev) => ({ ...prev, [data.id]: "" }));
-      await supabase
-        .from("documents")
-        .update({ page_count: position + 1, updated_at: new Date().toISOString() })
-        .eq("id", id);
-      setPageIndex(position);
+  useFocusEffect(useCallback(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!pendingTexts.current.size && pendingTitle.current === undefined && pendingPreset.current === undefined && !inFlight.current) {
+        return false;
+      }
+      void openRoute("back");
+      return true;
+    });
+    return () => subscription.remove();
+  }, [openRoute]));
+
+  async function addPage() {
+    if (isAddingPageRef.current) return;
+    isAddingPageRef.current = true;
+    try {
+      const page = await sendDocumentCommand(mobileFirebase().functions, { kind: "append", documentId: id });
+      replacePages((current) => [...current, page]);
+      setEditedTexts((previous) => ({ ...previous, [page.id]: "" }));
+      setPageIndex(pagesRef.current.length - 1);
+    } catch {
+      Alert.alert("Error", "Couldn't add page. Please try again.");
     } finally {
       isAddingPageRef.current = false;
     }
-  }, [id]);
+  }
 
-  // ── Delete current page (Fix 4: clear pending timer for deleted page) ─────
-  const deletePage = useCallback(() => {
-    if (pages.length <= 1) {
-      Alert.alert("Can't delete", "A document must have at least one page.");
-      return;
-    }
+  function deletePage() {
     const page = currentPage;
-    if (!page || !id) return;
-
-    Alert.alert("Delete page?", "This can't be undone.", [
+    if (!page || pages.length <= 1) return;
+    Alert.alert("Delete page?", "The page will be permanently deleted.", [
       { text: "Cancel", style: "cancel" },
       {
-        text:  "Delete",
+        text: "Delete",
         style: "destructive",
         onPress: async () => {
-          // Fix 4: cancel any pending save for the page being deleted before
-          // removing it from the DB — prevents a post-delete Supabase write
-          const t = saveTimers.current[page.id];
-          if (t !== undefined) {
-            clearTimeout(t);
-            delete saveTimers.current[page.id];
+          try {
+            await sendDocumentCommand(mobileFirebase().functions, { kind: "deletePage", documentId: id, pageId: page.id });
+            pendingTexts.current.delete(page.id);
+            replacePages((current) => current.filter((item) => item.id !== page.id).map((item, position) => ({ ...item, position })));
+            setEditedTexts((previous) => {
+              const { [page.id]: removed, ...remaining } = previous;
+              return remaining;
+            });
+            setPageIndex((index) => Math.min(index, pagesRef.current.length - 1));
+            void savePending();
+          } catch {
+            Alert.alert("Error", "Couldn't delete the page. Please try again.");
           }
-
-          await supabase.from("pages").delete().eq("id", page.id);
-
-          const remaining = pages.filter((p) => p.id !== page.id);
-          await Promise.all(
-            remaining.map((p, i) =>
-              supabase.from("pages").update({ position: i }).eq("id", p.id)
-            )
-          );
-          await supabase
-            .from("documents")
-            .update({ page_count: remaining.length, updated_at: new Date().toISOString() })
-            .eq("id", id);
-
-          const updatedPages = remaining.map((p, i) => ({ ...p, position: i }));
-          setPages(updatedPages);
-          setEditedTexts((prev) => {
-            const next = { ...prev };
-            delete next[page.id];
-            return next;
-          });
-          setPageIndex((i) => Math.min(i, updatedPages.length - 1));
         },
       },
     ]);
-  }, [currentPage, pages, id]);
+  }
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -610,7 +481,16 @@ export default function MobileEditorScreen() {
     );
   }
 
-  if (!doc) return null;
+  if (loadError || !doc) {
+    return (
+      <SafeAreaView className="flex-1 bg-ink items-center justify-center px-6">
+        <Text className="text-paper text-center">{loadError ?? "Document unavailable."}</Text>
+        <Pressable className="mt-4" onPress={() => router.back()}>
+          <Text className="text-muted">Go back</Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
 
   const fontSize   = PRESET_FONT_SIZE[preset];
   const lineHeight = PRESET_LINE_HEIGHT[preset];
@@ -621,6 +501,7 @@ export default function MobileEditorScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#14110F" }} edges={["top"]}>
+      <Stack.Screen options={{ gestureEnabled: saveStatus === "saved" }} />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
@@ -640,7 +521,7 @@ export default function MobileEditorScreen() {
         >
           {/* Back — flushes pending saves first (Fix 2) */}
           <Pressable
-            onPress={() => void handleBack()}
+            onPress={() => void openRoute("back")}
             hitSlop={10}
             style={{ padding: 4, marginLeft: -4 }}
           >
@@ -689,10 +570,10 @@ export default function MobileEditorScreen() {
           <Text
             style={{
               fontSize: 11,
-              color:    saveStatus === "saving" ? "#D4A24C" : "#3D352D",
+              color:    saveStatus === "saved" ? "#8A8275" : "#D4A24C",
             }}
           >
-            {saveStatus === "saving" ? "Saving…" : saveStatus === "saved" ? "Saved" : "•"}
+            {SAVE_LABEL[saveStatus]}
           </Text>
 
           {/* Content state pill (Fix 6: disabled while a change is in-flight) */}
@@ -736,7 +617,7 @@ export default function MobileEditorScreen() {
           {/* M8 phase 1: read-only Skia canvas preview, additive — see
               apps/mobile/app/canvas-preview/[id].tsx */}
           <Pressable
-            onPress={() => router.push(`/canvas-preview/${id}`)}
+            onPress={() => void openRoute("preview")}
             style={{
               paddingHorizontal: 9,
               paddingVertical:   4,

@@ -11,8 +11,9 @@ import {
   Modal,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
+import { commentRow, sendReaderInteraction } from "@manifest/db/interactions";
+import { mobileFirebase } from "@/lib/firebase";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -52,44 +53,56 @@ export function CommentsSheet({
 
   useEffect(() => {
     if (!visible) return;
+    let active = true;
     setLoading(true);
+    setError(null);
+    setComments([]);
 
-    supabase
-      .from("paragraph_comments")
-      .select(`id, block_id, body, created_at, user_id, profiles(username, display_name, avatar_url)`)
-      .eq("document_id", documentId)
-      .eq("page_id", pageId)
-      .eq("block_id", blockId)
-      .order("created_at", { ascending: true })
-      .then(({ data }) => {
-        setComments((data ?? []) as unknown as CommentRow[]);
-        setLoading(false);
-      });
+    async function load() {
+      try {
+        const result = await sendReaderInteraction(mobileFirebase().functions, { kind: "listComments", documentId, pageId });
+        if (active) setComments(result.filter(comment => comment.blockId === blockId).map(commentRow));
+      } catch {
+        if (active) setError("Could not load comments.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void load();
+    return () => { active = false; };
   }, [visible, documentId, pageId, blockId]);
 
   async function submit() {
-    if (!body.trim() || posting || !user) return;
+    if (!body.trim() || loading || posting || !user) return;
     setPosting(true);
     setError(null);
 
-    const { data, error: err } = await supabase
-      .from("paragraph_comments")
-      .insert({ document_id: documentId, page_id: pageId, block_id: blockId, user_id: user.id, body: body.trim() })
-      .select(`id, block_id, body, created_at, user_id, profiles(username, display_name, avatar_url)`)
-      .single();
-
-    if (err) {
-      setError(err.message);
-    } else if (data) {
-      setComments((prev) => [...prev, data as unknown as CommentRow]);
+    try {
+      const result = await sendReaderInteraction(mobileFirebase().functions, {
+        kind: "addComment", documentId, pageId, blockId, body: body.trim(),
+      });
+      setComments(prev => [...prev, commentRow(result)]);
       setBody("");
+    } catch {
+      setError("Could not post comment.");
+    } finally {
+      setPosting(false);
     }
-    setPosting(false);
   }
 
   async function deleteComment(id: string) {
-    await supabase.from("paragraph_comments").delete().eq("id", id).eq("user_id", user?.id ?? "");
-    setComments((prev) => prev.filter((c) => c.id !== id));
+    if (!user || posting) return;
+    setPosting(true);
+    setError(null);
+    try {
+      await sendReaderInteraction(mobileFirebase().functions, { kind: "deleteComment", documentId, commentId: id });
+      setComments(prev => prev.filter(comment => comment.id !== id));
+    } catch {
+      setError("Could not delete comment.");
+    } finally {
+      setPosting(false);
+    }
   }
 
   return (
@@ -165,6 +178,8 @@ export function CommentsSheet({
             />
           )}
 
+          {error && <Text accessibilityRole="alert" style={{ color: "#C75A3A", padding: 12 }}>{error}</Text>}
+
           {/* Compose */}
           {user ? (
             <View
@@ -194,12 +209,9 @@ export function CommentsSheet({
                   textAlignVertical: "top",
                 }}
               />
-              {error && (
-                <Text style={{ color: "#C75A3A", fontSize: 12 }}>{error}</Text>
-              )}
               <Pressable
                 onPress={() => void submit()}
-                disabled={!body.trim() || posting}
+                disabled={!body.trim() || loading || posting}
                 style={{
                   backgroundColor: body.trim() && !posting ? "#D4A24C" : "#2A2520",
                   borderRadius:    8,
@@ -274,6 +286,7 @@ function CommentItem({
 
         <Text style={{ flex: 1, color: "#C4BBA9", fontSize: 13, fontWeight: "600" }}>
           {comment.profiles?.display_name ?? "Anonymous"}
+          {comment.profiles?.username ? " @" + comment.profiles.username : ""}
         </Text>
 
         <Text style={{ color: "#3A342C", fontSize: 10 }}>
@@ -281,7 +294,7 @@ function CommentItem({
         </Text>
 
         {isMine && (
-          <Pressable onPress={onDelete} hitSlop={8}>
+          <Pressable onPress={onDelete} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete comment">
             <Text style={{ color: "#3A342C", fontSize: 16 }}>×</Text>
           </Pressable>
         )}

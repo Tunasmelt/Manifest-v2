@@ -1,5 +1,6 @@
 "use client";
 
+import type { DocumentView } from "@/lib/view-types";
 import { useState, useEffect, useRef } from "react";
 import { useEditorStore } from "@manifest/db/stores/editor";
 import { useAutosave } from "@/hooks/use-autosave";
@@ -8,29 +9,40 @@ import { SaveIndicator } from "@/components/editor/SaveIndicator";
 import { TypographyToggle } from "@/components/editor/TypographyToggle";
 import { FormatBadge } from "@/components/editor/FormatBadge";
 import { ContentStateToggle } from "@/components/editor/ContentStateToggle";
+import type { ComponentProps } from "react";
+import { CollaboratorPanel } from "./CollaboratorPanel";
 import { PublishModal } from "@/components/editor/PublishModal";
 import { FocusMode } from "@/components/editor/FocusMode";
 import { Canvas } from "@/components/editor/canvas/Canvas";
 import { PageSidebar } from "@/components/editor/sidebar/PageSidebar";
 import { PollCreator } from "@/components/editor/PollCreator";
-import { createBrowserClient } from "@/lib/supabase/client";
-import type { Database } from "@manifest/db/types";
+import { loadFocusStreak } from "@/lib/actions/writing";
 import type { CanvasContent } from "@manifest/types";
+import type { Publication } from "@manifest/db/publish";
 
-type Document = Database["public"]["Tables"]["documents"]["Row"];
-type Page     = Database["public"]["Tables"]["pages"]["Row"];
+type Document = Pick<DocumentView, "id" | "title" | "content_state" | "scheduled_publish_at" | "format" | "typography_preset" | "draft_token"> & { published_at?: string | null };
+type Page = { id: string; position: number; content: unknown; updatedAt?: string };
 type TypographyPreset = NonNullable<Document["typography_preset"]>;
 
 type Props = {
   document: Document;
+  viewerUid: string;
   initialPages: Page[];
+  canPublish?: boolean;
+  collaborators?: ComponentProps<typeof CollaboratorPanel>["initial"];
 };
 
-export function EditorShell({ document: doc, initialPages }: Props) {
+export function EditorShell({ document: doc, viewerUid, initialPages, canPublish = true, collaborators }: Props) {
   const [title, setTitle]               = useState(doc.title);
   const titleRef                        = useRef(doc.title);
-  const [contentState, setContentState] = useState(doc.content_state);
-  const [scheduledAt, setScheduledAt]   = useState(doc.scheduled_publish_at ?? null);
+  const [metadataError, setMetadataError] = useState(false);
+  const [publication, setPublication] = useState<Publication>({
+    contentState: doc.content_state,
+    draftToken: doc.draft_token,
+    scheduledPublishAt: doc.scheduled_publish_at,
+    publishedAt: doc.published_at ?? null,
+  });
+  const { contentState, draftToken, scheduledPublishAt: scheduledAt } = publication;
   const [showPublishModal, setShowPublishModal] = useState(false);
   const [focusMode, setFocusMode]               = useState(false);
   const [streak, setStreak]                     = useState(0);
@@ -47,6 +59,7 @@ export function EditorShell({ document: doc, initialPages }: Props) {
       initialPages.map((p) => ({
         id:       p.id,
         position: p.position,
+        ...(p.updatedAt !== undefined && { updatedAt: p.updatedAt }),
         content:  (p.content ?? { blocks: [] }) as CanvasContent,
       }))
     );
@@ -56,46 +69,29 @@ export function EditorShell({ document: doc, initialPages }: Props) {
   // Debounced title autosave (2 s)
   useEffect(() => {
     if (title === titleRef.current) return;
-    titleRef.current = title;
-    const t = setTimeout(() => updateDocumentTitle(doc.id, title), 2000);
+    const t = setTimeout(async () => {
+      try {
+        const result = await updateDocumentTitle(doc.id, title);
+        setMetadataError(Boolean(result.error));
+        if (!result.error) titleRef.current = title;
+      } catch {
+        setMetadataError(true);
+      }
+    }, 2000);
     return () => clearTimeout(t);
   }, [title, doc.id]);
 
-  useAutosave(doc.id);
+  useAutosave(doc.id, viewerUid);
 
-  // Fetch streak count for focus mode ribbon (lazy — only when needed)
   useEffect(() => {
-    if (!focusMode || streak > 0) return;
-    const supabase = createBrowserClient();
-    const today = new Date();
-    const startStr = (() => {
-      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 21);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    })();
-    supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) return;
-      const { data: sessions } = await supabase
-        .from("writing_sessions")
-        .select("session_date")
-        .eq("user_id", data.user.id)
-        .gte("session_date", startStr)
-        .order("session_date", { ascending: true });
-      if (!sessions) return;
-      const dateSet = new Set(sessions.map((s) => s.session_date));
-      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-      const yest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-      const yesterStr = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, "0")}-${String(yest.getDate()).padStart(2, "0")}`;
-      const start = dateSet.has(todayStr) ? todayStr : dateSet.has(yesterStr) ? yesterStr : null;
-      if (!start) return;
-      let count = 0;
-      const cursor = new Date(start + "T12:00:00");
-      while (dateSet.has(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`)) {
-        count++;
-        cursor.setDate(cursor.getDate() - 1);
-      }
-      setStreak(count);
-    }).catch(() => {/* non-fatal */});
-  }, [focusMode, streak]);
+    if (!focusMode) return;
+    let active = true;
+    void loadFocusStreak(Intl.DateTimeFormat().resolvedOptions().timeZone).then(
+      (count) => { if (active) setStreak(count); },
+      (error) => { console.error("Unable to load the writing streak", error); },
+    );
+    return () => { active = false; };
+  }, [focusMode]);
 
   // Keyboard shortcut: Ctrl/Cmd+Shift+F → toggle focus mode
   useEffect(() => {
@@ -110,8 +106,13 @@ export function EditorShell({ document: doc, initialPages }: Props) {
   }, []);
 
   async function handlePresetChange(preset: TypographyPreset) {
-    setTypographyPreset(preset);
-    await updateTypographyPreset(doc.id, preset);
+    try {
+      const result = await updateTypographyPreset(doc.id, preset);
+      setMetadataError(Boolean(result.error));
+      if (!result.error) setTypographyPreset(preset);
+    } catch {
+      setMetadataError(true);
+    }
   }
 
   return (
@@ -151,7 +152,7 @@ export function EditorShell({ document: doc, initialPages }: Props) {
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          onBlur={() => updateDocumentTitle(doc.id, title)}
+
           placeholder="Untitled"
           maxLength={120}
           spellCheck={false}
@@ -170,37 +171,39 @@ export function EditorShell({ document: doc, initialPages }: Props) {
         <Divider />
 
         {/* Save indicator */}
-        <SaveIndicator status={saveStatus} />
+        <SaveIndicator status={metadataError && saveStatus === "saved" ? "error" : saveStatus} />
 
         <Divider />
 
-        {/* Publish modal trigger */}
-        <button
-          onClick={() => setShowPublishModal(true)}
-          style={{
-            display: "flex", alignItems: "center", gap: 5,
-            padding: "4px 10px", borderRadius: 8,
-            fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.08em",
-            color: "#5C5648", background: "transparent", border: "0.5px solid #332C25",
-            cursor: "pointer", transition: "color 0.1s, background 0.1s",
-          }}
-          onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = "#26211C"; (e.currentTarget as HTMLElement).style.color = "#C4BBA9"; }}
-          onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = "transparent"; (e.currentTarget as HTMLElement).style.color = "#5C5648"; }}
-        >
-          {scheduledAt ? "⏱ Scheduled" : "Publish"}
-        </button>
+        {collaborators && <CollaboratorPanel documentId={doc.id} initial={collaborators} />}
+        {canPublish && (
+          <>
+            {/* Publish modal trigger */}
+            <button
+              onClick={() => setShowPublishModal(true)}
+              style={{
+                display: "flex", alignItems: "center", gap: 5,
+                padding: "4px 10px", borderRadius: 8,
+                fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.08em",
+                color: "#5C5648", background: "transparent", border: "0.5px solid #332C25",
+                cursor: "pointer", transition: "color 0.1s, background 0.1s",
+              }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = "#26211C"; (e.currentTarget as HTMLElement).style.color = "#C4BBA9"; }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = "transparent"; (e.currentTarget as HTMLElement).style.color = "#5C5648"; }}
+            >
+              {scheduledAt ? "⏱ Scheduled" : "Publish"}
+            </button>
 
-        {/* State pill */}
-        <ContentStateToggle
-          documentId={doc.id}
-          initialState={contentState}
-          draftToken={doc.draft_token ?? null}
-          scheduledAt={scheduledAt}
-          onStateChange={(newState) => {
-            setContentState(newState);
-            if (newState !== "draft") setScheduledAt(null);
-          }}
-        />
+            {/* State pill */}
+            <ContentStateToggle
+              documentId={doc.id}
+              state={contentState}
+              draftToken={draftToken}
+              scheduledAt={scheduledAt}
+              onPublicationChange={setPublication}
+            />
+          </>
+        )}
 
         {/* Focus mode */}
         <button
@@ -256,24 +259,19 @@ export function EditorShell({ document: doc, initialPages }: Props) {
           />
         </div>
 
-        {showPublishModal && (
+        {canPublish && showPublishModal && (
           <PublishModal
             documentId={doc.id}
             state={contentState}
-            draftToken={doc.draft_token ?? null}
+            draftToken={draftToken}
             scheduledAt={scheduledAt}
-            onStateChange={(newState) => {
-              setContentState(newState);
-              if (newState !== "draft") setScheduledAt(null);
-            }}
-            onScheduled={setScheduledAt}
-            onCancelled={() => setScheduledAt(null)}
+            onPublicationChange={setPublication}
             onClose={() => setShowPublishModal(false)}
           />
         )}
 
         {/* Polls sidebar — only visible when doc is draft or public */}
-        {(contentState === "draft" || contentState === "public") && (
+        {canPublish && (contentState === "draft" || contentState === "public") && (
           <aside
             style={{
               width:       220,

@@ -1,98 +1,85 @@
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import type { Session, User } from "@supabase/supabase-js";
-import { supabase } from "./supabase";
-import type { Database } from "@manifest/db/types";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { onAuthStateChanged, signOut as firebaseSignOut, type User } from "firebase/auth";
+import { doc, onSnapshot } from "firebase/firestore";
+import { readProfile } from "@manifest/db/profiles";
+import { ProfileSchema, type Profile } from "@manifest/types";
+import { mobileFirebase } from "./firebase";
+import { mobileMediaUrl } from "./storage";
 
-type Profile = Database["public"]["Tables"]["profiles"]["Row"];
-
-type AuthContextValue = {
-  session: Session | null;
-  user: User | null;
-  profile: Profile | null;
-  loading: boolean;
-  signOut: () => Promise<void>;
-  /** Call after any profile mutation (e.g. username claim) to refresh local state. */
-  refreshProfile: () => Promise<void>;
+type ProfileView = Omit<Profile, "displayName" | "avatarUrl"> & {
+  display_name: string;
+  avatar_url: string | null;
 };
 
-const AuthContext = createContext<AuthContextValue>({
-  session: null,
-  user: null,
-  profile: null,
-  loading: true,
-  signOut: async () => {},
-  refreshProfile: async () => {},
-});
+function profileView({ displayName, avatarUrl, ...profile }: Profile): ProfileView {
+  return { ...profile, display_name: displayName, avatar_url: avatarUrl ? mobileMediaUrl(avatarUrl) : null };
+}
+
+type AuthContextValue = {
+  user: { id: string; email: string | null } | null;
+  profile: ProfileView | null;
+  loading: boolean;
+  signOut: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+};
+const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<ProfileView | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchProfile = useCallback(async (userId: string) => {
-    const { data } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", userId)
-      .single();
-
-    setProfile(data ?? null);
-    setLoading(false);
+  useEffect(() => {
+    let stopProfile: (() => void) | undefined;
+    try {
+      const { auth, db } = mobileFirebase();
+      const stopAuth = onAuthStateChanged(auth, (account) => {
+        stopProfile?.();
+        setProfile(null);
+        setUser(account);
+        setLoading(false);
+        if (!account) return;
+        stopProfile = onSnapshot(doc(db, "users", account.uid), (snapshot) => {
+          const result = ProfileSchema.safeParse(snapshot.data());
+          setProfile(result.success ? profileView(result.data) : null);
+        }, (error) => console.error("Unable to subscribe to the Firebase profile", error));
+      }, (error) => {
+        console.error("Unable to restore Firebase authentication", error);
+        setLoading(false);
+      });
+      return () => {
+        stopAuth();
+        stopProfile?.();
+      };
+    } catch (error) {
+      console.error("Unable to start Firebase authentication", error);
+      setLoading(false);
+    }
   }, []);
 
-  useEffect(() => {
-    // Hydrate from persisted session on mount
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      if (session?.user) {
-        fetchProfile(session.user.id);
-      } else {
-        setLoading(false);
-      }
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      if (session?.user) {
-        fetchProfile(session.user.id);
-      } else {
-        setProfile(null);
-        setLoading(false);
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, [fetchProfile]);
-
   const refreshProfile = useCallback(async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user) await fetchProfile(user.id);
-  }, [fetchProfile]);
-
-  async function signOut() {
-    await supabase.auth.signOut();
-  }
+    const { auth, db } = mobileFirebase();
+    const account = auth.currentUser;
+    if (!account) return;
+    const fresh = await readProfile(db, account.uid);
+    if (auth.currentUser?.uid === account.uid) setProfile(profileView(fresh));
+  }, []);
 
   return (
-    <AuthContext.Provider
-      value={{
-        session,
-        user: session?.user ?? null,
-        profile,
-        loading,
-        signOut,
-        refreshProfile,
-      }}
-    >
+    <AuthContext.Provider value={{
+      user: user ? { id: user.uid, email: user.email } : null,
+      profile,
+      loading,
+      signOut: () => firebaseSignOut(mobileFirebase().auth),
+      refreshProfile,
+    }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
 export function useAuth() {
-  return useContext(AuthContext);
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth requires AuthProvider.");
+  return context;
 }

@@ -29,9 +29,16 @@ Readers read beautifully, mark passages that stay put, save documents and pick u
 
 ## Issues
 
+## Agreed interfaces
+
+- `functions/src/reader.ts` exposes `saveHighlight(db, uid, { documentId, pageId, blockId, quote, startOffset, endOffset, color })`, `listHighlights(db, uid, documentId)`, `setDocumentBookmark(db, uid, documentId, bookmarked)`, `saveReadingProgress(db, uid, documentId, pageNumber)`, and `readReadingProgress(db, uid, documentId)`. User IDs come from verified sessions or callable auth. In these interfaces, `null` represents a signed-out reader and mutations reject with `DbError` kind `forbidden`.
+- Highlights store exact quotes and UTF-16 offsets relative to a single text block. Save validates the selected range in the current block. Each listed highlight includes its original fields and an `anchor` containing the current offsets or null. `anchorQuote(text, quote, { startOffset, endOffset })` retains a matching original range or finds a unique moved quote. Ambiguous or missing quotes stay unanchored. Legacy highlights without a stored block or quote remain readable when possible.
+- Bookmark writes are idempotent and update the bookmark record and document `bookmarkCount` in the same transaction. The trusted setter returns `{ bookmarked, bookmarkCount }`. Progress uses one-based page numbers. `readReadingProgress` returns that number or null when no progress exists.
+- Web and mobile use the same `readerPaperTones` palette from `packages/config/theme.ts`. Each entry contains `bg` and `fg` six-digit hex colours. The browser and native reader use the existing presentation and Firebase data layer. Tests target local demo emulators. The live project stays on Spark.
+
 ## Paths
 - packages/core/src/anchor.ts (planned)
-- packages/config/theme.ts (planned)
+- packages/config/theme.ts
 - packages/db/src/highlights.ts (planned)
 - packages/db/src/bookmarks.ts (planned)
 - packages/db/src/progress.ts (planned)
@@ -41,6 +48,16 @@ Readers read beautifully, mark passages that stay put, save documents and pick u
 - apps/web/components/reader/ReaderShell.tsx
 - apps/web/components/reader/ReaderCanvas.tsx
 - apps/mobile/app/read/[id].tsx
+- functions/src/reader.ts (planned)
+- functions/src/index.ts
+- packages/types/src/highlight.ts
+- packages/types/src/document.ts
+- packages/core/src/index.ts
+- packages/db/package.json
+- firestore.rules
+- apps/web/app/(reader)/read/[id]/page.tsx
+- apps/web/components/reader/ReaderToolbar.tsx
+- apps/web/components/reader/HighlightPicker.tsx
 - tests/acceptance/feat-009-reader.test.ts (planned)
 
 ## Open questions

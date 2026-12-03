@@ -6,13 +6,6 @@ import { useEditorStore } from "@manifest/db/stores/editor";
 import { uploadImage } from "@/lib/actions/storage";
 import type { ImageZoneBlock as TImageZoneBlock } from "@manifest/types";
 
-const SUPABASE_URL = process.env["NEXT_PUBLIC_SUPABASE_URL"]!;
-const BUCKET = "document-images";
-
-function storageUrl(path: string) {
-  return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}`;
-}
-
 type Props = {
   block: TImageZoneBlock;
   pageId: string;
@@ -94,15 +87,19 @@ export function ImageZoneBlock({ block, pageId, documentId, canvasRef, isSelecte
     const fd = new FormData();
     fd.append("file", file);
     fd.append("documentId", documentId);
-    // Pass old path so the server can delete it after the new upload succeeds
-    if (block.storagePath) fd.append("replacePath", block.storagePath);
+    fd.append("pageId", pageId);
 
     startTransition(async () => {
       const result = await uploadImage(fd);
       if ("error" in result) {
         setUploadError(result.error);
       } else {
-        updateBlock(pageId, block.id, { storagePath: result.path });
+        updateBlock(pageId, block.id, {
+          storagePath: result.path,
+          imageUrl: result.imageUrl,
+          imageWidth: result.imageWidth,
+          imageHeight: result.imageHeight,
+        });
       }
     });
 
@@ -110,7 +107,7 @@ export function ImageZoneBlock({ block, pageId, documentId, canvasRef, isSelecte
     e.target.value = "";
   }
 
-  const imageUrl = block.storagePath ? storageUrl(block.storagePath) : null;
+  const imageUrl = block.imageUrl;
 
   return (
     <div

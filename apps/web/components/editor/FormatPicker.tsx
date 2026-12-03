@@ -1,9 +1,8 @@
 "use client";
 
+import type { CanvasFormat, Page } from "@manifest/types";
 import { useTransition } from "react";
-import type { Database } from "@manifest/db/types";
 
-type CanvasFormat = Database["public"]["Tables"]["documents"]["Insert"]["format"];
 
 type FormatOption = {
   id: CanvasFormat;

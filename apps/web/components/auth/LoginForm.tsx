@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { signIn, signInWithGoogle } from "@/lib/actions/auth";
+import { signIn, signInWithGoogle } from "@/lib/firebase-auth";
 
 export function LoginForm({ next }: { next?: string | undefined }) {
   const [email, setEmail] = useState("");
@@ -85,7 +85,11 @@ export function LoginForm({ next }: { next?: string | undefined }) {
 
       <button
         type="button"
-        onClick={() => startTransition(() => { void signInWithGoogle(next); })}
+        onClick={() => startTransition(async () => {
+          setError(null);
+          const result = await signInWithGoogle(next);
+          if (result.error) setError(result.error);
+        })}
         disabled={isPending}
         className="w-full py-2.5 border border-ink4 text-paper-dim rounded-lg font-medium hover:bg-ink3 hover:border-ink-line transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
       >

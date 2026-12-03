@@ -8,24 +8,18 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
-import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { supabase } from "@/lib/supabase";
+import { claimUsername, isClaimableUsername } from "@manifest/db/profiles";
+import { mobileFirebase } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
-
-const RESERVED = new Set([
-  "admin", "manifest", "support", "help", "api", "www",
-  "static", "explore", "create", "read", "editor",
-]);
 
 export default function OnboardingUsernameScreen() {
   const [username, setUsername] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const { user, refreshProfile } = useAuth();
-  const router = useRouter();
 
-  const isValid = /^[a-z0-9_]{3,30}$/.test(username);
+  const isValid = isClaimableUsername(username);
 
   function handleChange(text: string) {
     setUsername(text.toLowerCase().replace(/[^a-z0-9_]/g, ""));
@@ -34,37 +28,15 @@ export default function OnboardingUsernameScreen() {
   async function handleSubmit() {
     if (!user || !isValid) return;
     setError(null);
-
-    if (RESERVED.has(username)) {
-      setError("That username is reserved. Please choose another.");
-      return;
-    }
-
     setLoading(true);
-
-    // Attempt the update directly — rely on the unique constraint rather than
-    // a separate availability check to eliminate TOCTOU race conditions.
-    const { error: updateError } = await supabase
-      .from("profiles")
-      .update({ username })
-      .eq("id", user.id);
-
-    if (updateError) {
+    try {
+      await claimUsername(mobileFirebase().db, user.id, username);
+      await refreshProfile();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "The username could not be saved.");
+    } finally {
       setLoading(false);
-      if (updateError.code === "23505") {
-        setError("That username is already taken.");
-      } else {
-        setError(updateError.message);
-      }
-      return;
     }
-
-    // Refresh the profile in context so RootNavigator detects the new username
-    // and stops routing back to onboarding.
-    await refreshProfile();
-
-    setLoading(false);
-    router.replace("/onboarding/interests");
   }
 
   return (

@@ -3,6 +3,7 @@
   "compilerOptions": {
     "lib": ["ES2022"],
     "jsx": "react-jsx",
+    "tsBuildInfoFile": "./.expo/tsconfig.tsbuildinfo",
     "types": ["nativewind/types"],
     "paths": {
       "@/*": ["./*"]

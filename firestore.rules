@@ -32,7 +32,13 @@ service cloud.firestore {
           || ownsUsernameAfterWrite(request.resource.data.get('username', null), uid));
 
       match /bookmarks/{documentId} {
-        allow read, write: if isUser(uid);
+        allow read: if isUser(uid);
+        allow write: if isUser(uid) && !requiresTrustedBookmark();
+
+        function requiresTrustedBookmark() {
+          let ref = /databases/$(database)/documents/documents/$(documentId);
+          return exists(ref) && usesTrustedReader(get(ref).data);
+        }
       }
 
       match /progress/{documentId} {
@@ -69,12 +75,16 @@ service cloud.firestore {
     }
 
     function canReadDocument(document) {
-      return document.contentState == 'public' || isUser(document.ownerId)
-        || collaboratorRole(document) in ['viewer', 'commenter', 'editor'];
+      return isUser(document.ownerId) || (document.get('deleting', null) == null && (document.contentState == 'public'
+        || collaboratorRole(document) in ['viewer', 'commenter', 'editor']));
+    }
+
+    function usesTrustedReader(document) {
+      return document.get('publishingManaged', false) || document.get('readerManaged', false);
     }
 
     function canEditDocument(document) {
-      return isUser(document.ownerId) || collaboratorRole(document) == 'editor';
+      return document.get('deleting', null) == null && (isUser(document.ownerId) || collaboratorRole(document) == 'editor');
     }
 
     function editableDocumentFields() {
@@ -92,6 +102,9 @@ service cloud.firestore {
       allow read: if canReadDocument(resource.data);
       allow create: if isUser(request.resource.data.ownerId) && validDocumentCreate();
       allow update: if canEditDocument(resource.data)
+        // Managed public metadata is updated with its index by the trusted editor.
+        && (resource.data.contentState != 'public' || !resource.data.get('publishingManaged', false)
+          || !changedFields().hasAny(['title', 'excerpt']))
         && (changedFields().hasOnly(editableDocumentFields())
           || (isUser(resource.data.ownerId) && validOwnerUpdate()));
       // Document deletion needs a trusted recursive delete so no orphan pages can be exposed.
@@ -114,7 +127,15 @@ service cloud.firestore {
             'contentState', 'collaborators', 'scheduledPublishAt'
           ]))
           && request.resource.data.get('collaborators', {}) is map
+          && (!resource.data.get('publishingManaged', false)
+            || !changedFields().hasAny(['contentState', 'scheduledPublishAt']))
+          && ((!resource.data.get('sharingManaged', false) && !resource.data.get('publishingManaged', false))
+            || !changedFields().hasAny(['collaborators']))
           && validContentTransition(resource.data.contentState, request.resource.data.contentState);
+      }
+
+      match /private/{doc} {
+        allow read, write: if false;
       }
 
       match /pages/{pageId} {
@@ -128,9 +149,15 @@ service cloud.firestore {
       }
 
       match /highlights/{highlightId} {
-        allow read, delete: if isUser(resource.data.userId);
-        allow create: if isUser(request.resource.data.userId);
-        allow update: if isUser(resource.data.userId)
+        function parentDocument() {
+          return get(/databases/$(database)/documents/documents/$(documentId)).data;
+        }
+
+        allow read: if isUser(resource.data.userId);
+        allow delete: if isUser(resource.data.userId) && !usesTrustedReader(parentDocument());
+        allow create: if isUser(request.resource.data.userId)
+          && parentDocument().get('deleting', null) == null && !usesTrustedReader(parentDocument());
+        allow update: if isUser(resource.data.userId) && !usesTrustedReader(parentDocument())
           && request.resource.data.userId == resource.data.userId;
       }
     }

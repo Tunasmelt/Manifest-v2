@@ -9,7 +9,8 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { supabase } from "@/lib/supabase";
+import { mobileFirebase } from "@/lib/firebase";
+import { sendDocumentCommand } from "@manifest/db/documents";
 import { useAuth } from "@/lib/auth-context";
 
 type CanvasFormat = "portrait" | "landscape" | "square";
@@ -54,47 +55,22 @@ export default function CreateScreen() {
   const { user } = useAuth();
   const router = useRouter();
   const [creating, setCreating] = useState<CanvasFormat | null>(null);
+  const [preset, setPreset] = useState<"novel" | "journal" | "magazine">("novel");
 
   async function handleSelect(format: CanvasFormat) {
     if (!user || creating) return;
     setCreating(format);
 
-    // Create document
-    const { data: doc, error: docErr } = await supabase
-      .from("documents")
-      .insert({
-        owner_id: user.id,
-        title: "Untitled",
-        format,
-        typography_preset: "novel",
-        content_state: "private",
-      })
-      .select()
-      .single();
-
-    if (docErr || !doc) {
-      setCreating(null);
-      return;
-    }
-
-    // Create first blank page — check error so the editor never opens on a
-    // document with 0 pages (the editor auto-recovers but this is cleaner).
-    const { error: pageErr } = await supabase.from("pages").insert({
-      document_id: doc.id,
-      position: 0,
-      content: { blocks: [] },
-    });
-
-    if (pageErr) {
-      // Clean up the orphaned document so the user isn't left with a broken entry
-      await supabase.from("documents").delete().eq("id", doc.id);
-      setCreating(null);
+    try {
+      const { document } = await sendDocumentCommand(mobileFirebase().functions, {
+        kind: "create", format, typographyPreset: preset,
+      });
+      router.push(`/editor/${document.id}`);
+    } catch {
       Alert.alert("Error", "Couldn't create the document. Please try again.");
-      return;
+    } finally {
+      setCreating(null);
     }
-
-    setCreating(null);
-    router.push(`/editor/${doc.id}`);
   }
 
   return (
@@ -105,6 +81,21 @@ export default function CreateScreen() {
           Choose a format to begin.
         </Text>
 
+        <Text className="text-sm text-muted mb-2">Typography</Text>
+        <View className="flex-row gap-2 mb-6">
+          {(["novel", "journal", "magazine"] as const).map((value) => (
+            <Pressable
+              key={value}
+              disabled={creating !== null}
+              onPress={() => setPreset(value)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: value === preset }}
+              className={`border rounded-lg px-3 py-2 ${value === preset ? "border-accent" : "border-border"}`}
+            >
+              <Text className="text-ink capitalize">{value}</Text>
+            </Pressable>
+          ))}
+        </View>
         <View className="gap-4">
           {FORMATS.map((fmt) => {
             const isLoading = creating === fmt.id;

@@ -25,14 +25,33 @@ Authors see their writing rhythm and how readers respond, without counting by fe
 
 ## Issues
 
+## Agreed interfaces
+
+- The trusted page save records positive net word changes for the signed-in writer in `users/{uid}/sessions/{yyyy-MM-dd}` as `{ wordCount }`, in the same Firestore transaction as the page write. `savePageBlocks` accepts optional final `{ timeZone?: string, now?: Date }` after its existing callback. Web and mobile send the device IANA time zone, older clients default to UTC, and only trusted code can override the clock for tests. `listWritingSessions(db, uid)` returns chronological `{ date, wordCount }[]` from `functions/src/sessions.ts`.
+- Shared `computeStreaks(sessions, today)` in `packages/core/src/streaks.ts` returns `{ current, longest }`. Count distinct dates with positive words. Current ends today or yesterday, and longest uses the session history. Use calendar dates across DST. `localDateKey(now, timeZone)` returns the Gregorian local date as YYYY-MM-DD.
+- `readStudio(db, uid)` in `functions/src/studio.ts` returns `{ private, draft, scheduled, public }` arrays of the author's non-deleting documents in updated order. A draft with a schedule belongs only to scheduled. `readDashboard(db, uid)` returns `{ documents, totals }`, where totals are `{ highlights, bookmarks, comments }` and come from `highlightCount`, `bookmarkCount` and `commentCount` on the author's documents. Missing counters are zero. Keep highlight counts current through the trusted reader.
+- Web Studio, dashboard and mobile Home use the Firebase data layer when enabled and retain legacy paths during the migration. Mobile Home only gets the signed-in author's own writing sessions and summaries.
+
 ## Paths
-- packages/db/src/sessions.ts (planned)
-- packages/db/src/studio.ts (planned)
+- functions/src/sessions.ts (planned)
+- functions/src/studio.ts (planned)
+- functions/src/documents.ts
+- functions/src/uploads.ts
+- functions/src/reader.ts
+- functions/src/counters.ts
+- functions/src/index.ts
+- packages/db/src/documents.ts
 - packages/core/src/streaks.ts (planned)
+- packages/core/src/index.ts
+- packages/types/src/document.ts
+- apps/web/lib/actions/documents.ts
+- apps/web/hooks/use-autosave.ts
 - apps/web/app/(app)/studio/page.tsx
 - apps/web/app/(app)/dashboard/page.tsx
 - apps/web/components/studio/StudioBoard.tsx
+- apps/web/components/dashboard/StatsStrip.tsx
 - apps/web/components/dashboard/StreakCalendar.tsx
+- apps/mobile/app/editor/[id].tsx
 - apps/mobile/app/(tabs)/home/index.tsx
 - apps/mobile/components/home/StreakStrip.tsx
 - tests/acceptance/feat-013-sessions-studio.test.ts (planned)

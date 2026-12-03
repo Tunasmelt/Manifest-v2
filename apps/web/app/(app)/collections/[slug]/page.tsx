@@ -1,6 +1,10 @@
+import { cache } from "react";
+import { discoveryCard } from "@manifest/db/explore";
+import { firebaseDb } from "@/lib/server/firebase";
+import { getCollection } from "../../../../../../functions/src/discovery";
+import { DbError } from "../../../../../../packages/db/src/errors";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { createServerClient } from "@/lib/supabase/server";
 import { DocumentCard } from "@/components/explore/DocumentCard";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -26,17 +30,20 @@ type Piece = {
   } | null;
 };
 
+const firebaseCollection = cache(async (slug: string) => {
+  try {
+    return await getCollection(firebaseDb(), slug);
+  } catch (error) {
+    if (error instanceof DbError && error.kind === "not-found") return null;
+    throw error;
+  }
+});
+
 // ── Metadata ──────────────────────────────────────────────────────────────────
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const supabase  = await createServerClient();
-
-  const { data } = await supabase
-    .from("collections")
-    .select("title, tagline")
-    .eq("slug", slug)
-    .maybeSingle(); // maybeSingle() returns null instead of an error when not found
+  const data = await firebaseCollection(slug);
 
   if (!data) return { title: "Manifest" };
 
@@ -54,83 +61,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default async function CollectionPage({ params }: Props) {
-  const { slug }  = await params;
-  const supabase  = await createServerClient();
-
-  // ── Fetch collection ────────────────────────────────────────────────────────
-  const { data: collection } = await supabase
-    .from("collections")
-    .select("id, title, tagline")
-    .eq("slug", slug)
-    .maybeSingle();
-
+  const { slug } = await params;
+  const collection = await firebaseCollection(slug);
   if (!collection) notFound();
-
-  // ── Fetch pieces ────────────────────────────────────────────────────────────
-  // Only public documents: the viewer's session may have access to private/draft
-  // docs they own; we filter those out explicitly so the collection stays public.
-  // RLS on documents still applies, but we add content_state = 'public' here to
-  // be authoritative regardless of who is logged in.
-  const { data: rawPieces, error: piecesError } = await supabase
-    .from("collection_pieces")
-    .select(`
-      position,
-      editorial_note,
-      documents (
-        id, title, format, word_count, page_count, cover_image_url, created_at,
-        content_state,
-        profiles:owner_id ( username, display_name, avatar_url )
-      )
-    `)
-    .eq("collection_id", collection.id)
-    .order("position", { ascending: true });
-
-  // A genuine DB error is different from an empty collection — log it so it's
-  // visible in server logs without crashing the page for the reader.
-  if (piecesError) {
-    console.error("[CollectionPage] pieces query error:", piecesError.message);
-  }
-
-  // ── Normalise join shape ────────────────────────────────────────────────────
-  const pieces: Piece[] = (rawPieces ?? []).flatMap((row) => {
-    // Supabase returns a single object for many-to-one joins; guard against
-    // both null (RLS-filtered) and array (defensive).
-    const doc = Array.isArray(row.documents) ? (row.documents[0] ?? null) : row.documents;
-
-    // Skip: document not accessible (null), no id, or not yet public.
-    if (!doc || !doc.id || doc.content_state !== "public") return [];
-
-    // profiles is a single object (FK to profiles.id) or null if the user was deleted.
-    const profileRaw = Array.isArray(doc.profiles)
-      ? (doc.profiles[0] ?? null)
-      : doc.profiles;
-
-    const author = profileRaw
-      ? {
-          username:     profileRaw.username,
-          // display_name has a NOT NULL constraint, but guard for safety
-          display_name: profileRaw.display_name ?? profileRaw.username,
-          avatar_url:   profileRaw.avatar_url ?? null,
-        }
-      : null;
-
-    return [{
-      position:       row.position,
-      editorial_note: row.editorial_note ?? null,
-      document: {
-        id:              doc.id,
-        title:           doc.title ?? "Untitled",
-        // format is NOT NULL in the schema; fallback is purely defensive
-        format:          (doc.format ?? "portrait") as "portrait" | "landscape" | "square",
-        word_count:      doc.word_count  ?? 0,
-        page_count:      doc.page_count  ?? 1,
-        cover_image_url: doc.cover_image_url ?? null,
-        created_at:      doc.created_at  ?? "",
-      },
-      author,
-    }];
+  const pieces = collection.entries.map(({ document, position, note }) => {
+    const card = discoveryCard(document);
+    return { document: card, position, editorial_note: note ?? null, author: card.profiles };
   });
+  return renderCollection(collection, pieces);
+}
 
+function renderCollection(collection: { title: string; tagline?: string | null }, pieces: Piece[]) {
   const pieceCount = pieces.length;
 
   // ── Render ──────────────────────────────────────────────────────────────────

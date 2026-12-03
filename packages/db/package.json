@@ -6,17 +6,20 @@
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
-    "./types": "./src/types.ts",
-    "./queries/documents": "./src/queries/documents.ts",
-    "./queries/profiles": "./src/queries/profiles.ts",
-    "./queries/highlights": "./src/queries/highlights.ts",
-    "./queries/bookmarks": "./src/queries/bookmarks.ts",
     "./stores/editor": "./src/stores/editor-store.ts",
-    "./stores/reader": "./src/stores/reader-store.ts"
+    "./stores/reader": "./src/stores/reader-store.ts",
+    "./profiles": "./src/profiles.ts",
+    "./documents": "./src/documents.ts",
+    "./pages": "./src/pages.ts",
+    "./storage": "./src/storage.ts",
+    "./publish": "./src/publish.ts",
+    "./collaborators": "./src/collaborators.ts",
+    "./explore": "./src/explore.ts",
+    "./highlights": "./src/highlights.ts",
+    "./interactions": "./src/interactions.ts"
   },
   "dependencies": {
     "@manifest/types": "workspace:*",
-    "@supabase/supabase-js": "^2.47.0",
     "firebase": "13.4.0",
     "zustand": "^5.0.0"
   }

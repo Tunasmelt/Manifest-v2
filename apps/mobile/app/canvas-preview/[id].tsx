@@ -2,13 +2,11 @@ import { useState, useEffect } from "react";
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { supabase } from "@/lib/supabase";
+import { mobileFirebase } from "@/lib/firebase";
+import { readDocument } from "@manifest/db/documents";
+import { listDocumentPages } from "@manifest/db/pages";
 import { CanvasPreview } from "@/components/editor/canvas/CanvasPreview";
-import type { CanvasBlock, CanvasFormat } from "@manifest/types";
-import type { Database } from "@manifest/db/types";
-
-type Document = Database["public"]["Tables"]["documents"]["Row"];
-type Page     = Database["public"]["Tables"]["pages"]["Row"];
+import type { Document, Page } from "@manifest/types";
 
 /**
  * M8 Phase 1 read-only proof: renders a document's real pages through the
@@ -32,23 +30,20 @@ export default function CanvasPreviewScreen() {
     let cancelled = false;
 
     async function load() {
-      if (!id) return;
-      const [docRes, pagesRes] = await Promise.all([
-        supabase.from("documents").select("*").eq("id", id).single(),
-        supabase.from("pages").select("*").eq("document_id", id).order("position", { ascending: true }),
-      ]);
-
-      if (cancelled) return;
-
-      if (docRes.error || !docRes.data) {
-        setError(docRes.error?.message ?? "Document not found.");
-        setLoading(false);
-        return;
+      setLoading(true);
+      setError(null);
+      setPageIndex(0);
+      try {
+        const { db } = mobileFirebase();
+        const [document, documentPages] = await Promise.all([readDocument(db, id), listDocumentPages(db, id)]);
+        if (cancelled) return;
+        setDoc(document);
+        setPages(documentPages);
+      } catch {
+        if (!cancelled) setError("Couldn't load the canvas preview.");
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-
-      setDoc(docRes.data);
-      setPages(pagesRes.data ?? []);
-      setLoading(false);
     }
 
     void load();
@@ -75,7 +70,7 @@ export default function CanvasPreviewScreen() {
   }
 
   const activePage = pages[pageIndex];
-  const blocks: CanvasBlock[] = (activePage?.content as { blocks?: CanvasBlock[] } | null)?.blocks ?? [];
+  const blocks = activePage?.content.blocks ?? [];
 
   return (
     <SafeAreaView className="flex-1 bg-ink">
@@ -96,9 +91,9 @@ export default function CanvasPreviewScreen() {
           <Text className="text-muted text-sm">This document has no pages yet.</Text>
         ) : (
           <CanvasPreview
-            format={doc.format as CanvasFormat}
+            format={doc.format}
             blocks={blocks}
-            typographyPreset={doc.typography_preset}
+            typographyPreset={doc.typographyPreset}
           />
         )}
       </View>

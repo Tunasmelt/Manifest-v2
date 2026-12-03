@@ -11,7 +11,8 @@ import {
 } from "react-native";
 import { Link } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { supabase } from "@/lib/supabase";
+import { createUserWithEmailAndPassword } from "firebase/auth";
+import { authFailureMessage, mobileFirebase } from "@/lib/firebase";
 import { signInWithGoogle } from "@/lib/oauth";
 
 export default function SignUpScreen() {
@@ -30,10 +31,13 @@ export default function SignUpScreen() {
     }
 
     setLoading(true);
-    const { error } = await supabase.auth.signUp({ email, password });
-    setLoading(false);
-
-    if (error) setError(error.message);
+    try {
+      await createUserWithEmailAndPassword(mobileFirebase().auth, email.trim(), password);
+    } catch (error) {
+      setError(authFailureMessage(error, "Sign-up failed. Please try again."));
+    } finally {
+      setLoading(false);
+    }
     // Navigation handled by RootNavigator on session change → onboarding
   }
 

@@ -1,3 +1,93 @@
 # Handoff
 
 The Stop hook rewrites the auto block below. Read it at session start; never @-import it.
+
+## FEAT-004 review
+
+- Solo Harness verified source commit `2a70c82` on `feat/feat-004` against frozen baseline `FEAT-004-b1`. The full local suite passed 56 tests. Web and mobile typechecks and the Functions build passed.
+- Browser review exercised email signup and login, profile provisioning through the actual Auth trigger, username and interests onboarding, the HTTP-only cookie, protected redirects, password reset, and the Google popup against the Firebase emulators.
+- The Android JavaScript bundle exported successfully for debug. Device sign-in and restart persistence remain open under REQ-018.a. Native Google sign-in needs configured OAuth clients and a development build.
+- The Windows Android debug build reached native CMake, where Ninja failed to regenerate its build manifest. The build also reported an object path past CMake's Windows limit. The Android JavaScript bundle and native Java and Kotlin compilation had passed.
+- Automatic execution review blocked launching the local Metro server and preparing the alternate embedded Android test build. The device review still needs a development build and configured Google OAuth clients.
+
+## FEAT-005 review
+
+- Solo Harness verified source commit `dae8831` on `feat/feat-005` against `FEAT-005-b1`. All eight frozen cases and 20 unit tests passed. The full 66-test run also passed before the mobile navigation guard was added.
+- Browser review against the Firebase emulators covered document creation, autosave and reload, offline edits saving on reconnect, and a failed save showing an error and retaining the edit until the next successful save.
+- The Functions emulator accepted an authenticated document creation and rejected a signed-out request. Both app typechecks, the Functions build, and the Android JavaScript debug export passed. The Functions emulator used host Node 26; the build targets Node 22.
+- REQ-023.b still needs an on-device run of editing, Back with pending changes, and canvas preview. FEAT-005 remains verified. Its branch is based on `feat/feat-004`.
+- Follow-up emulator review ran the mobile Firebase initialization and shared data layer against local Auth, Firestore, and Functions under `demo-manifest`. Signup fired `onAuthUserCreated` and created the profile and username reservation without seeding. The callable created a private document, saved text and counts, updated metadata, appended and reordered pages, and persisted page and document deletion. Signed-out, other-user, direct counter, stale, and invalid writes were rejected.
+- The follow-up ran the mobile data layer in Node with the platform adapter stubbed. The Android screen and canvas preview review stays open. No live Firebase resources or billing settings changed.
+
+## FEAT-006 review
+
+- Solo Harness accepted source commit `ae5fd3a` on `feat/feat-006` against `FEAT-006-b1`. All four frozen cases and 21 unit tests passed. The full suite passed all 71 tests.
+- Browser review placed and resized an image zone, rejected text named as a PNG, rendered a validated image after reload, and confirmed removal of the Storage object. Web avatar upload persisted after reload.
+- The mobile avatar callable rejected signed-out and invalid requests, then persisted a valid image and profile URL. Both app typechecks, the Functions build, and Android JavaScript debug export passed. Android photo picker and canvas rendering still need a device run.
+- Verification used only the `demo-manifest` Firebase emulators. The live project remains on Spark. The branch is based on `feat/feat-005`.
+
+## FEAT-007 review
+
+- Solo Harness accepted source commit `7bc2622` on `feat/feat-007` against `FEAT-007-b1`. All seven frozen cases and 22 unit tests passed. The full suite passed all 79 tests.
+- Browser review covered the guarded state PATCH, the editor state toggle, the scheduling and cancellation controls, rollback to private, and the first published time. A direct invocation of the built scheduler handler published a due draft with the editor closed. Replaying it kept the first published time.
+- The mobile publication callable rejected signed-out requests, a different user, and a private-to-public transition. The owner could publish through draft. Both app typechecks, the Functions build, and Android JavaScript debug export passed. The native state menu still needs a device run.
+- The scheduler is configured for a one-minute interval. Local review invoked the handler explicitly, and live scheduler delivery remains untested. The Firebase project remains on Spark. The branch is based on `feat/feat-006`.
+
+## FEAT-008 review
+
+- Solo Harness accepted source commit `996b18c` on `feat/feat-008` against `FEAT-008-b1`. All seven frozen cases and 23 unit tests passed. The full suite passed all 87 tests.
+- Browser review rendered a valid draft link in a fresh signed-out session. A wrong token and the same link after rollback denied the draft. Inviting a viewer added the item to Shared with me. Revocation removed the item and ended reader access.
+- The mobile reader and shared library callables passed against local Firebase. Both app typechecks, the Functions build, and the Android debug JavaScript export passed. The mobile reader and library screens still need a device run.
+- Legacy inline draft tokens move to private storage when the author opens sharing controls, grants access, or changes publication through the trusted service. Existing collaborator entries without library pointers appear after the author saves their grant through the new sharing controls. No bulk migration or live deployment ran. The live Firebase project remains on Spark.
+
+## FEAT-009 review
+
+- Solo Harness verified source commit `2a704cf` on `feat/feat-009` against `FEAT-009-b1`. All eight frozen cases and 25 unit tests passed. The full suite passed all 97 tests.
+- REQ-040.a passed in Chrome against local Firebase. The public reader saved and restored a highlight, re-anchored it after a page edit, toggled a bookmark, changed paper tone and font size, turned to page three, and restored that position after reload. A signed-out reader could read the public pages.
+- The mobile callable loaded and saved highlights, bookmarks and progress against local Firebase. Both app typechecks, the Functions build, and the Android debug JavaScript export passed. REQ-040.b still needs an on-device check of the reader screen with highlights. The harness stays verified pending that review.
+- Verification used only demo Firebase emulators. The live project remains on Spark. The branch is based on `feat/feat-008`.
+
+## FEAT-010 review
+
+- Solo Harness verified source commit `5e2a935` on `feat/feat-010` against `FEAT-010-b1`. All nine frozen cases and 26 unit tests passed. The full suite passed all 107 tests.
+- Chrome review against the demo Firebase emulators covered signed-out Explore and search, the signed-in search palette, read-time filtering, ordered collection notes, follow and unfollow counts, and the public-only Following feed.
+- The actual Firestore profile trigger refreshed author summaries and search tokens. The mobile discovery callable passed Explore, search and authenticated Following, including signed-out denial for Following. Both app typechecks, the Functions build and the Android JavaScript export passed. The Functions emulator ran on host Node 26 and the build targets Node 22.
+- REQ-047.a still needs an on-device run of the mobile Explore screen. The harness stays verified pending that review.
+- Verification used only the `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-009`. Legacy Supabase paths remain during the migration, with cleanup planned in FEAT-014.
+
+## FEAT-011 review
+
+- Solo Harness verified source commit `98a64e1` on `feat/feat-011` against `FEAT-011-b1`. All six frozen cases and 27 unit tests passed. The full suite passed all 114 tests.
+- Chrome used the web editor to create a poll on a draft. After publication the reader changed its vote and restored the correct tally after reload. The comments panel posted and deleted a comment, and the document count followed both writes. Signed-out readers could list public comments and were denied writes.
+- The Firebase client SDK exercised public comments and polls, an authenticated vote, comment deletion, and signed-out write denial through the callable used by mobile. Both app typechecks, the Functions build and the Android JavaScript export passed. The Functions emulator ran on host Node 26 and the build targets Node 22.
+- REQ-052.a still needs an on-device review of the mobile comments sheet and polls. The harness stays verified pending that review.
+- Verification used only the `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-010`. Legacy Supabase paths remain during the migration, with cleanup planned in FEAT-014.
+
+## FEAT-012 review
+
+- Solo Harness accepted source commit `4605431` on `feat/feat-012` against `FEAT-012-b1`. All five frozen cases and 28 unit tests passed. The full suite passed all 120 tests.
+- Chrome exercised Studio creation, renaming, chapter ordering, chapter titles and notes, cover upload and cleanup, publication, rollback, and deletion. Signed-out readers saw only public chapters and followed chapter navigation. Both Firestore and the rendered anthology reflected document deletion.
+- Both app typechecks and the Functions build passed. The Functions emulator ran on Node 26 and the build targets Node 22. Verification used only the `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-011`.
+
+## FEAT-013 review
+
+- Solo Harness verified source commit `75f55a0` on `feat/feat-013` against `FEAT-013-b1`. All six frozen cases and 29 unit tests passed. The full suite passed all 127 tests.
+- Chrome checked two editor saves accumulating on the same local date, exclusive Studio lanes, the dashboard calendar and streak, and document engagement figures. Trusted highlight creation and removal updated the stored document counter.
+- The local Functions emulator accepted a mobile editor save with its time zone and returned the author's sessions, document counts, and archive from `authorHome`. The callable denied a signed-out request. Both app typechecks, the Functions build and the Android JavaScript export passed.
+- REQ-061.a still needs on-device review of mobile Home after an editor save. Existing documents without highlight or poll vote counters display zero until a trusted mutation initializes those counters. The Functions emulator ran on Node 26 and the build targets Node 22.
+- Verification used only the `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-012`.
+
+## FEAT-014 review
+
+- Solo Harness verified source commit `7c72dff` on `feat/feat-014` against `FEAT-014-b1`. All six frozen cases and 29 unit tests passed. The full regression suite passed all 133 tests.
+- The cleanup removed the shipped Supabase clients, generated types, migrations, dependencies and lockfile entries, and the AI assist route, panel and triggers. An offline frozen install passed.
+- `pnpm check:architecture` passed on the workspace. Intentional bad fixtures also confirmed that upward imports, direct and transitive client access to Firebase Admin, and fabricated catch results are rejected.
+- The production web build, both app typechecks, Functions build, and Android JavaScript export passed. Chrome against the production web build exercised the demo Firebase flows for discovery, following, comments, polls, anthologies, writing sessions, Studio and dashboard. Mobile Firebase callables passed local checks. The Functions emulator used Node 26 and the build targets Node 22.
+- All verification used local `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-013`.
+
+## FEAT-015 review
+
+- Solo Harness accepted source commit `684a252` on `feat/feat-015` against `FEAT-015-b1`. All four frozen cases and 30 unit tests passed. The full regression suite passed all 138 tests.
+- Chrome checked that a same-tab reload recovered unsent text, synced it through the Firebase revision check, and kept a stale draft visible while Firestore retained the newer text.
+- Recovery covers existing page content in the web editor. The roadmap leaves offline navigation and mobile editing for later slices.
+- Both app typechecks, the Functions build, and architecture checks passed. Verification used the `demo-manifest` Firebase emulators. The live project remains on Spark. The branch is based on `feat/feat-014`.

@@ -6,9 +6,10 @@ import {
   Pressable,
   FlatList,
   ActivityIndicator,
+  ScrollView,
   Dimensions,
   StatusBar,
-  Platform,
+  Alert,
 } from "react-native";
 import Animated, {
   useSharedValue,
@@ -18,26 +19,25 @@ import Animated, {
 } from "react-native-reanimated";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { supabase } from "@/lib/supabase";
+import { openReaderDocument } from "@manifest/db/collaborators";
+import { sendReaderInteraction, type Poll } from "@manifest/db/interactions";
+import { CommentsSheet } from "@/components/reader/CommentsSheet";
+import { readerHighlightRow, sendReaderActivity, type ReaderHighlightRow } from "@manifest/db/highlights";
+import { readerPaperTones } from "@manifest/config/theme";
+import { readerBlockText } from "@manifest/types";
+import { mobileFirebase } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
-import type { Database } from "@manifest/db/types";
 
-type Document  = Database["public"]["Tables"]["documents"]["Row"];
-type Page      = Database["public"]["Tables"]["pages"]["Row"];
-type HighlightRow = Database["public"]["Tables"]["highlights"]["Row"];
+
+type Document = { title: string; isPublic: boolean };
+type Page = { id: string; content: unknown };
+type HighlightRow = ReaderHighlightRow;
 type HighlightColor = HighlightRow["color"];
 
 // ── Paper tones ──────────────────────────────────────────────────────────────
 
-type ToneKey = "cream" | "sepia" | "paper" | "night" | "truedark";
-
-const TONES: Record<ToneKey, { bg: string; fg: string; label: string; swatch: string }> = {
-  cream:    { bg: "#F8F1E0", fg: "#1A1410", label: "Cream",     swatch: "#F8F1E0" },
-  sepia:    { bg: "#EDE2CD", fg: "#3D2E1F", label: "Sepia",     swatch: "#EDE2CD" },
-  paper:    { bg: "#E8E0D0", fg: "#14110F", label: "Paper",     swatch: "#E8E0D0" },
-  night:    { bg: "#262320", fg: "#D9D2C2", label: "Night",     swatch: "#262320" },
-  truedark: { bg: "#0D0B09", fg: "#D9D2C2", label: "True Dark", swatch: "#0D0B09" },
-};
+const TONES = readerPaperTones;
+type ToneKey = keyof typeof TONES;
 
 const TONE_KEYS = Object.keys(TONES) as ToneKey[];
 
@@ -104,7 +104,7 @@ function buildSegments(text: string, highlights: HighlightRow[]): Segment[] {
   for (const h of sorted) {
     const start = Math.max(0, Math.min(h.start_offset, text.length));
     const end   = Math.max(0, Math.min(h.end_offset,   text.length));
-    if (start <= cursor) continue; // skip if overlapping previous
+    if (start < cursor || end <= start) continue; // skip if overlapping previous
 
     if (cursor < start) {
       segments.push({ text: text.slice(cursor, start), highlight: null });
@@ -126,7 +126,7 @@ function buildSegments(text: string, highlights: HighlightRow[]): Segment[] {
 
 export default function MobileReaderScreen() {
   const { id, token } = useLocalSearchParams<{ id: string; token?: string }>();
-  const { user }       = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router         = useRouter();
   const insets         = useSafeAreaInsets();
   const { width: SCREEN_W } = Dimensions.get("window");
@@ -135,7 +135,15 @@ export default function MobileReaderScreen() {
   const [pages, setPages]       = useState<Page[]>([]);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
+  const [initialIndex, setInitialIndex] = useState(0);
+  const [bookmarked, setBookmarked] = useState(false);
+  const [bookmarkPending, setBookmarkPending] = useState(false);
+  const pendingProgress = useRef(Promise.resolve());
   const [highlights, setHighlights] = useState<HighlightRow[]>([]);
+  const [polls, setPolls] = useState<Poll[]>([]);
+  const [pollError, setPollError] = useState(false);
+  const [pendingPoll, setPendingPoll] = useState<string | null>(null);
+  const [commentTarget, setCommentTarget] = useState<{ pageId: string; blockId: string } | null>(null);
 
   const [currentPage, setCurrentPage] = useState(0);
   const [tone, setTone]               = useState<ToneKey>("sepia");
@@ -143,12 +151,12 @@ export default function MobileReaderScreen() {
   const [showChrome, setShowChrome]   = useState(true);
 
   const chromeTimer  = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flatListRef  = useRef<FlatList>(null);
+  const canSave = !!user && token === undefined;
 
   const toneConfig = TONES[tone];
   const totalPages = pages.length;
   const etr        = estimateMinutes(pages);
-  const progress   = totalPages > 1 ? currentPage / (totalPages - 1) : 1;
+  const progress   = totalPages > 1 ? currentPage / (totalPages - 1) : Number(totalPages === 1);
 
   // ── Chrome auto-hide ───────────────────────────────────────────────────────
   const showChromeTemporarily = useCallback(() => {
@@ -166,99 +174,122 @@ export default function MobileReaderScreen() {
 
   const animatedChromeStyle = useAnimatedStyle(() => ({ opacity: chromeOpacity.value }));
 
-  // ── Fetch document + pages ─────────────────────────────────────────────────
   useEffect(() => {
-    if (!id) return;
+    if (!id || authLoading) return;
+    let active = true;
+    const readerId = id;
+    const userId = user?.id;
 
     async function fetchData() {
       setLoading(true);
       setError(null);
+      setDoc(null);
+      setPages([]);
+      setHighlights([]);
+      setPolls([]);
+      setPollError(false);
+      setCommentTarget(null);
+      setCurrentPage(0);
+      setInitialIndex(0);
+      setBookmarked(false);
 
       try {
-        if (token) {
-          await supabase.rpc("set_draft_token", { token_value: token }).maybeSingle();
-        }
-
-        const { data: docData, error: docError } = await supabase
-          .from("documents").select("*").eq("id", id).single();
-
-        if (docError || !docData) { setError("Document not found."); return; }
-
-        const isOwner  = !!user && user.id === docData.owner_id;
-        const tokenOk  = !!token && docData.draft_token === token;
-        const isDraft  = docData.content_state === "draft";
-        const isPrivate = docData.content_state === "private";
-
-        if (isPrivate && !isOwner) { setError("This document is private."); return; }
-        if (isDraft && !isOwner && !tokenOk) { setError("This draft is not available."); return; }
-
-        setDoc(docData);
-
-        const { data: pagesData, error: pagesError } = await supabase
-          .from("pages").select("*").eq("document_id", id).order("position", { ascending: true });
-
-        if (pagesError) { setError("Failed to load pages."); return; }
-        setPages(pagesData ?? []);
-
-        // Load highlights for authenticated users
-        if (user) {
-          const { data: hlData } = await supabase
-            .from("highlights")
-            .select("*")
-            .eq("document_id", id)
-            .eq("user_id", user.id);
-          setHighlights((hlData ?? []) as HighlightRow[]);
+        const { functions } = mobileFirebase();
+        const { document, pages: firebasePages } = await openReaderDocument(functions, readerId, token);
+        if (active) {
+          setDoc({ title: document.title, isPublic: document.contentState === "public" });
+          setPages(firebasePages);
+          if (userId && token === undefined) {
+            const state = await sendReaderActivity(functions, { kind: "state", documentId: readerId });
+            if (active) {
+              const index = Math.max(0, (state.pageNumber ?? 1) - 1);
+              setInitialIndex(index);
+              setCurrentPage(index);
+              setBookmarked(state.bookmarked);
+              setHighlights(state.highlights.map(readerHighlightRow));
+            }
+          }
         }
       } catch {
-        setError("An unexpected error occurred.");
+        if (active) setError("This document is unavailable.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
-    fetchData();
-  }, [id, token, user]);
+    void fetchData();
+    return () => { active = false; };
+  }, [id, token, user?.id, authLoading]);
 
-  // ── Page navigation ────────────────────────────────────────────────────────
-  const goToPage = useCallback((idx: number) => {
-    const clamped = Math.min(Math.max(0, idx), totalPages - 1);
-    setCurrentPage(clamped);
-    flatListRef.current?.scrollToIndex({ index: clamped, animated: true });
-  }, [totalPages]);
-  void goToPage; // used by future navigation controls
+  useEffect(() => {
+    if (!id || !doc?.isPublic || token !== undefined) return;
+    let active = true;
+    sendReaderInteraction(mobileFirebase().functions, { kind: "listPolls", documentId: id })
+      .then(result => { if (active) setPolls(result); })
+      .catch(() => { if (active) setPollError(true); });
+    return () => { active = false; };
+  }, [id, doc, token, user?.id]);
 
-  // ── Save highlight ────────────────────────────────────────────────────────
-  async function saveHighlight(
-    pageId: string,
-    start: number,
-    end: number,
-    selectedText: string,
-    color: HighlightColor
-  ) {
-    if (!user || !id) return;
-    const { data, error: err } = await supabase
-      .from("highlights")
-      .insert({
-        user_id:       user.id,
-        document_id:   id,
-        page_id:       pageId,
-        start_offset:  start,
-        end_offset:    end,
-        selected_text: selectedText,
-        color,
-      })
-      .select()
-      .single();
-
-    if (!err && data) {
-      setHighlights((prev) => [...prev, data as HighlightRow]);
+  async function vote(poll: Poll, optionId: string) {
+    if (!canSave || !id || pendingPoll) return;
+    setPendingPoll(poll.id);
+    try {
+      const updated = await sendReaderInteraction(mobileFirebase().functions, {
+        kind: "setPollVote", documentId: id, pollId: poll.id, optionId: optionId === poll.myVotedOption ? null : optionId,
+      });
+      setPolls(current => current.map(item => item.id === updated.id ? updated : item));
+    } catch {
+      Alert.alert("Could not save your vote.");
+    } finally {
+      setPendingPoll(null);
     }
   }
 
-  // ── Delete highlight ──────────────────────────────────────────────────────
+  function pageChanged(index: number) {
+    const pageNumber = Math.min(Math.max(1, index + 1), pages.length);
+    if (!pageNumber || pageNumber === currentPage + 1) return;
+    setCurrentPage(pageNumber - 1);
+    if (!canSave || !id) return;
+    pendingProgress.current = pendingProgress.current
+      .then(async () => { await sendReaderActivity(mobileFirebase().functions, { kind: "progress", documentId: id, pageNumber }); })
+      .catch(() => undefined);
+  }
+
+  async function toggleBookmark() {
+    if (!canSave || !id || bookmarkPending) return;
+    setBookmarkPending(true);
+    try {
+      const result = await sendReaderActivity(mobileFirebase().functions, { kind: "bookmark", documentId: id, bookmarked: !bookmarked });
+      setBookmarked(result.bookmarked);
+    } catch {
+      Alert.alert("Could not update the bookmark.");
+    } finally {
+      setBookmarkPending(false);
+    }
+  }
+
+  async function saveHighlight(
+    pageId: string, blockId: string | undefined, start: number, end: number, selectedText: string, color: HighlightColor,
+  ) {
+    if (!canSave || !id || blockId === undefined) return;
+    try {
+      const highlight = await sendReaderActivity(mobileFirebase().functions, {
+        kind: "highlight", documentId: id, pageId, blockId, startOffset: start, endOffset: end, quote: selectedText, color,
+      });
+      setHighlights(previous => [...previous, readerHighlightRow(highlight)]);
+    } catch {
+      Alert.alert("Could not save the highlight.");
+    }
+  }
+
   async function deleteHighlight(highlightId: string) {
-    await supabase.from("highlights").delete().eq("id", highlightId).eq("user_id", user?.id ?? "");
-    setHighlights((prev) => prev.filter((h) => h.id !== highlightId));
+    if (!canSave || !id) return;
+    try {
+      await sendReaderActivity(mobileFirebase().functions, { kind: "remove", documentId: id, highlightId });
+      setHighlights((previous) => previous.filter((highlight) => highlight.id !== highlightId));
+    } catch {
+      Alert.alert("Could not remove the highlight.");
+    }
   }
 
   // ── Render states ──────────────────────────────────────────────────────────
@@ -304,13 +335,19 @@ export default function MobileReaderScreen() {
           {doc.title}
         </Text>
         <Text style={{ color: "#5C5648", fontSize: 12, minWidth: 40, textAlign: "right" }}>
-          {currentPage + 1}/{totalPages}
+          {totalPages ? currentPage + 1 : 0}/{totalPages}
         </Text>
+        {canSave && (
+          <Pressable accessibilityRole="button" accessibilityLabel={bookmarked ? "Remove bookmark" : "Bookmark"}
+            disabled={bookmarkPending} onPress={() => void toggleBookmark()} style={{ marginLeft: 12 }}>
+            <Text style={{ color: "#D4A24C", fontSize: 18 }}>{bookmarked ? "★" : "☆"}</Text>
+          </Pressable>
+        )}
       </Animated.View>
 
       {/* ══ Pages ═════════════════════════════════════════════════════════ */}
       <FlatList
-        ref={flatListRef}
+        initialScrollIndex={initialIndex}
         data={pages}
         keyExtractor={(item) => item.id}
         horizontal
@@ -319,7 +356,7 @@ export default function MobileReaderScreen() {
         scrollEventThrottle={16}
         onMomentumScrollEnd={(e) => {
           const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_W);
-          setCurrentPage(idx);
+          pageChanged(idx);
         }}
         onScrollBeginDrag={showChromeTemporarily}
         renderItem={({ item: page, index }) => (
@@ -329,19 +366,28 @@ export default function MobileReaderScreen() {
             fontSize={fontSize}
             screenWidth={SCREEN_W}
             insets={insets}
-            isFirstPage={index === 0}
             onTap={showChromeTemporarily}
             highlights={highlights.filter((h) => h.page_id === page.id)}
-            onHighlight={(start, end, text, color) =>
-              void saveHighlight(page.id, start, end, text, color)
-            }
+            onHighlight={(blockId, start, end, text, color) => void saveHighlight(page.id, blockId, start, end, text, color)}
             onDeleteHighlight={deleteHighlight}
-            isAuthenticated={!!user}
+            onComment={doc.isPublic && token === undefined ? blockId => setCommentTarget({ pageId: page.id, blockId }) : undefined}
+            polls={polls.filter(poll => poll.afterPageIndex === index)}
+            pollError={pollError && index === currentPage}
+            onVote={canSave && !pendingPoll ? vote : undefined}
+            isAuthenticated={canSave}
           />
         )}
         getItemLayout={(_, index) => ({ length: SCREEN_W, offset: SCREEN_W * index, index })}
         contentContainerStyle={{ backgroundColor: "#14110F" }}
       />
+
+      {commentTarget && id && (
+        <CommentsSheet
+          key={commentTarget.pageId + ":" + commentTarget.blockId}
+          visible documentId={id} pageId={commentTarget.pageId} blockId={commentTarget.blockId}
+          onClose={() => setCommentTarget(null)}
+        />
+      )}
 
       {/* ══ Bottom chrome ═════════════════════════════════════════════════ */}
       <Animated.View
@@ -362,10 +408,12 @@ export default function MobileReaderScreen() {
             {TONE_KEYS.map((key) => (
               <Pressable
                 key={key}
+                accessibilityRole="button"
+                accessibilityLabel={TONES[key].label}
                 onPress={() => setTone(key)}
                 style={{
                   width: 18, height: 18, borderRadius: 99,
-                  backgroundColor: TONES[key].swatch,
+                  backgroundColor: TONES[key].bg,
                   borderWidth: key === tone ? 2 : 1,
                   borderColor: key === tone ? "#D4A24C" : "rgba(255,255,255,0.15)",
                 }}
@@ -400,11 +448,14 @@ function PageView({
   fontSize,
   screenWidth,
   insets,
-  isFirstPage,
   onTap,
   highlights,
   onHighlight,
   onDeleteHighlight,
+  onComment,
+  polls,
+  pollError,
+  onVote,
   isAuthenticated,
 }: {
   page:              Page;
@@ -412,21 +463,34 @@ function PageView({
   fontSize:          number;
   screenWidth:       number;
   insets:            { top: number; bottom: number };
-  isFirstPage:       boolean;
   onTap:             () => void;
   highlights:        HighlightRow[];
-  onHighlight:       (start: number, end: number, text: string, color: HighlightColor) => void;
+  onHighlight:       (blockId: string | undefined, start: number, end: number, text: string, color: HighlightColor) => void;
   onDeleteHighlight: (id: string) => void;
+  onComment: ((blockId: string) => void) | undefined;
+  polls: Poll[];
+  pollError: boolean;
+  onVote: ((poll: Poll, optionId: string) => void) | undefined;
   isAuthenticated:   boolean;
 }) {
   const content    = page.content as { blocks?: { type: string; content?: string; id: string }[] } | null;
   const textBlocks = content?.blocks?.filter((b) => b.type === "text") ?? [];
 
-  const fullText = textBlocks
-    .map((b) => { try { return extractPlainText(b.content ?? "{}"); } catch { return b.content ?? ""; } })
-    .join("\n\n");
-
-  const segments = buildSegments(fullText, highlights);
+  let fullText = "";
+  const ranges = textBlocks.map((block, index) => {
+    if (index > 0) fullText += "\n\n";
+    const start = fullText.length;
+    fullText += readerBlockText(block.content ?? "");
+    return { blockId: block.id, start, end: fullText.length };
+  });
+  const visibleHighlights = highlights.flatMap((highlight) => {
+    const range = ranges.find(({ blockId }) => highlight.block_id === blockId);
+    if (!range || highlight.unanchored || range.start + highlight.end_offset > range.end) return [];
+    return [{
+      ...highlight, start_offset: range.start + highlight.start_offset, end_offset: range.start + highlight.end_offset,
+    }];
+  });
+  const segments = buildSegments(fullText, visibleHighlights);
 
   // Track selection state
   const [selection, setSelection] = useState<{ start: number; end: number } | null>(null);
@@ -449,7 +513,10 @@ function PageView({
     if (!selection) return;
     const selectedText = fullText.slice(selection.start, selection.end);
     if (selectedText.trim()) {
-      onHighlight(selection.start, selection.end, selectedText, color);
+      const range = ranges.find(({ start, end }) => selection.start >= start && selection.end <= end);
+      if (range) {
+        onHighlight(range.blockId, selection.start - range.start, selection.end - range.start, selectedText, color);
+      }
     }
     setShowPicker(false);
     setSelection(null);
@@ -541,7 +608,6 @@ function PageView({
               multiline
               scrollEnabled
               onSelectionChange={handleSelectionChange}
-              selection={Platform.OS === "ios" ? undefined : undefined}
               style={{
                 color:             toneConfig.fg,
                 fontSize,
@@ -565,49 +631,25 @@ function PageView({
                 pointerEvents="none"
               >
                 <Text style={{ color: toneConfig.fg, fontSize, lineHeight: fontSize * 1.7 }}>
-                  {isFirstPage && segments[0]!.text.length > 0 && !segments[0]!.highlight ? (
-                    <>
-                      <Text style={{ backgroundColor: "transparent" }}>
-                        <Text style={{ fontSize: fontSize * 3.2, lineHeight: fontSize * 2.8, fontWeight: "700" }}>
-                          {segments[0]!.text[0]}
-                        </Text>
-                        {segments.map((seg, i) => {
-                          if (i === 0) {
-                            return (
-                              <Text key={i} style={seg.highlight ? { backgroundColor: HIGHLIGHT_COLORS.find((c) => c.id === seg.highlight)?.bg } : undefined}>
-                                {seg.text.slice(1)}
-                              </Text>
-                            );
-                          }
-                          return (
-                            <Text key={i} style={seg.highlight ? { backgroundColor: HIGHLIGHT_COLORS.find((c) => c.id === seg.highlight)?.bg } : undefined}>
-                              {seg.text}
-                            </Text>
-                          );
-                        })}
-                      </Text>
-                    </>
-                  ) : (
-                    segments.map((seg, i) => (
-                      <Text
-                        key={i}
-                        style={seg.highlight
-                          ? { backgroundColor: HIGHLIGHT_COLORS.find((c) => c.id === seg.highlight)?.bg }
+                  {segments.map((seg, i) => (
+                    <Text
+                      key={i}
+                      style={seg.highlight
+                        ? { backgroundColor: HIGHLIGHT_COLORS.find((c) => c.id === seg.highlight)?.bg }
+                        : undefined
+                      }
+                      onPress={
+                        seg.highlight
+                          ? () => {
+                              const hl = visibleHighlights.find((h) => h.color === seg.highlight && fullText.slice(h.start_offset, h.end_offset) === seg.text);
+                              if (hl) { setTappedHighlight(hl); setShowPicker(true); }
+                            }
                           : undefined
-                        }
-                        onPress={
-                          seg.highlight
-                            ? () => {
-                                const hl = highlights.find((h) => h.color === seg.highlight && fullText.slice(h.start_offset, h.end_offset) === seg.text);
-                                if (hl) { setTappedHighlight(hl); setShowPicker(true); }
-                              }
-                            : undefined
-                        }
-                      >
-                        {seg.text}
-                      </Text>
-                    ))
-                  )}
+                      }
+                    >
+                      {seg.text}
+                    </Text>
+                  ))}
                 </Text>
               </View>
 
@@ -643,6 +685,41 @@ function PageView({
           </Text>
         )}
       </Pressable>
+
+      {(polls.length > 0 || pollError || (onComment && textBlocks.length > 0)) && (
+        <View style={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 76, gap: 8 }}>
+          {pollError && <Text accessibilityRole="alert" style={{ color: toneConfig.fg }}>Could not load polls.</Text>}
+          {polls.length > 0 && (
+            <ScrollView style={{ maxHeight: 170 }} contentContainerStyle={{ gap: 12 }}>
+              {polls.map(poll => (
+                <View key={poll.id} style={{ borderTopWidth: 1, borderColor: toneConfig.fg + "44", paddingTop: 8, gap: 4 }}>
+                  <Text style={{ color: toneConfig.fg, fontWeight: "600" }}>{poll.question}</Text>
+                  {poll.options.map(option => {
+                    const selected = option.id === poll.myVotedOption;
+                    return (
+                      <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected, disabled: !onVote }}
+                        disabled={!onVote} onPress={() => onVote?.(poll, option.id)}
+                        style={{ padding: 8, borderWidth: 1, borderRadius: 6, borderColor: selected ? toneConfig.fg : toneConfig.fg + "44" }}>
+                        <Text style={{ color: toneConfig.fg }}>{option.label} · {option.votes}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
+            </ScrollView>
+          )}
+          {onComment && textBlocks.length > 0 && (
+            <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>
+              {textBlocks.map((block, index) => (
+                <Pressable key={block.id} accessibilityRole="button" onPress={() => onComment(block.id)}
+                  style={{ borderWidth: 1, borderColor: toneConfig.fg + "44", borderRadius: 6, padding: 8 }}>
+                  <Text style={{ color: toneConfig.fg }}>{textBlocks.length === 1 ? "Comments" : "Comments · Block " + (index + 1)}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      )}
     </View>
   );
 }

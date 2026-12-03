@@ -1,9 +1,9 @@
 "use client";
 
+import type { DocumentView } from "@/lib/view-types";
 import { useState } from "react";
-import type { Database } from "@manifest/db/types";
 
-type Document = Database["public"]["Tables"]["documents"]["Row"];
+type Document = Pick<DocumentView, "id" | "title" | "content_state">;
 
 type Props = {
   doc:          Document;
@@ -91,7 +91,7 @@ export function ReaderTopBar({
         </TopBarIconButton>
 
         {/* Draft share / external share */}
-        {isOwner && draftToken && doc.content_state !== "public" ? (
+        {isOwner && draftToken && doc.content_state === "draft" ? (
           <TopBarIconButton
             title={copied ? "Copied!" : "Share draft link"}
             onClick={copyDraftLink}

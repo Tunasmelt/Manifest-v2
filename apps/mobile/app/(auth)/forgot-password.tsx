@@ -2,7 +2,8 @@ import { useState } from "react";
 import { View, Text, TextInput, Pressable, ActivityIndicator } from "react-native";
 import { Link } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { supabase } from "@/lib/supabase";
+import { sendPasswordResetEmail } from "firebase/auth";
+import { authFailureMessage, mobileFirebase } from "@/lib/firebase";
 
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState("");
@@ -14,11 +15,15 @@ export default function ForgotPasswordScreen() {
     setError(null);
     setLoading(true);
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email);
-    setLoading(false);
-
-    if (error) setError(error.message);
-    else setSent(true);
+    try {
+      await sendPasswordResetEmail(mobileFirebase().auth, email.trim());
+      setSent(true);
+    } catch (error) {
+      if ((error as { code?: string } | null)?.code === "auth/user-not-found") setSent(true);
+      else setError(authFailureMessage(error, "The password reset could not be requested."));
+    } finally {
+      setLoading(false);
+    }
   }
 
   if (sent) {

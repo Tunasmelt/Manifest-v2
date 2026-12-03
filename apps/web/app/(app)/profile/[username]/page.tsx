@@ -1,21 +1,37 @@
+import { cache } from "react";
+import { discoveryCard } from "@manifest/db/explore";
+import { DocumentSchema, ProfileSchema } from "@manifest/types";
+import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { publicDocument } from "../../../../../../functions/src/discovery";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { createServerClient, getUser } from "@/lib/supabase/server";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
 import { DocumentGrid } from "@/components/profile/DocumentGrid";
 import { OwnerDocumentList } from "@/components/profile/OwnerDocumentList";
 
 type Props = { params: Promise<{ username: string }> };
 
+const firebaseProfile = cache(async (username: string) => {
+  if (!ProfileSchema.shape.username.safeParse(username).success) return null;
+  const db = firebaseDb();
+  const reservation = await db.collection("usernames").doc(username).get();
+  const uid = reservation.get("uid");
+  const profile = typeof uid === "string"
+    ? await db.collection("users").doc(uid).get()
+    : (await db.collection("users").where("username", "==", username).limit(1).get()).docs[0];
+  const parsed = ProfileSchema.safeParse(profile && { ...profile.data(), id: profile.id });
+  if (!parsed.success || parsed.data.username !== username) return null;
+  const data = parsed.data;
+  return {
+    id: data.id, username: data.username, display_name: data.displayName,
+    avatar_url: data.avatarUrl ?? null, bio: data.bio ?? null,
+    followerCount: data.followerCount ?? 0, followingCount: data.followingCount ?? 0,
+  };
+});
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { username } = await params;
-  const supabase = await createServerClient();
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("display_name, avatar_url, bio")
-    .eq("username", username)
-    .single();
+  const profile = await firebaseProfile(username);
 
   const displayName  = profile?.display_name ?? username;
   const title        = `${displayName} (@${username})`;
@@ -44,59 +60,37 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProfilePage({ params }: Props) {
   const { username } = await params;
-
-  const supabase = await createServerClient();
-  const currentUser = await getUser();
-
-  const { data: profile, error } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("username", username)
-    .single();
-
-  if (error || !profile) notFound();
-
-  const isOwner = currentUser?.id === profile.id;
-
-  // Follower / following counts + current viewer's follow state — run in parallel
-  const [
-    { count: followerCount },
-    { count: followingCount },
-    { data: followRow },
-  ] = await Promise.all([
-    supabase
-      .from("follows")
-      .select("*", { count: "exact", head: true })
-      .eq("following_id", profile.id),
-    supabase
-      .from("follows")
-      .select("*", { count: "exact", head: true })
-      .eq("follower_id", profile.id),
-    currentUser && !isOwner
-      ? supabase
-          .from("follows")
-          .select("follower_id")
-          .eq("follower_id", currentUser.id)
-          .eq("following_id", profile.id)
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
+  const [profile, account] = await Promise.all([firebaseProfile(username), currentAccount()]);
+  if (!profile) notFound();
+  const db = firebaseDb();
+  const isOwner = account?.uid === profile.id;
+  const owned = db.collection("documents").where("ownerId", "==", profile.id);
+  const [rows, follow] = await Promise.all([
+    isOwner ? owned.orderBy("updatedAt", "desc").get()
+      : owned.where("contentState", "==", "public").orderBy("publishedAt", "desc").get(),
+    account && !isOwner ? db.collection("users").doc(account.uid).collection("following").doc(profile.id).get() : null,
   ]);
+  const documents = rows.docs.flatMap((row) => {
+    if (!isOwner) {
+      const document = publicDocument(row);
+      return document ? [discoveryCard(document)] : [];
+    }
+    if (row.get("deleting")) return [];
+    const parsed = DocumentSchema.safeParse({ ...row.data(), id: row.id });
+    return parsed.success ? [discoveryCard(parsed.data)] : [];
+  });
+  return renderProfile(profile, documents, isOwner, !!account, profile.followerCount, profile.followingCount, !!follow?.exists);
+}
 
-  const initialIsFollowing = !!followRow;
-
-  // Owner sees all states; visitors see only public
-  let query = supabase
-    .from("documents")
-    .select("id, title, format, word_count, page_count, cover_image_url, created_at, updated_at, content_state")
-    .eq("owner_id", profile.id)
-    .order("updated_at", { ascending: false });
-
-  if (!isOwner) {
-    query = query.eq("content_state", "public");
-  }
-
-  const { data: documents } = await query;
-
+function renderProfile(
+  profile: React.ComponentProps<typeof ProfileHeader>["profile"],
+  documents: React.ComponentProps<typeof DocumentGrid>["documents"],
+  isOwner: boolean,
+  isAuthenticated: boolean,
+  followerCount: number,
+  followingCount: number,
+  initialIsFollowing: boolean,
+) {
   const publicDocs = documents?.filter((d) => d.content_state === "public") ?? [];
   const draftDocs  = documents?.filter((d) => d.content_state === "draft")   ?? [];
   const privateDocs = documents?.filter((d) => d.content_state === "private") ?? [];
@@ -106,7 +100,7 @@ export default async function ProfilePage({ params }: Props) {
       <ProfileHeader
         profile={profile}
         isOwner={isOwner}
-        isAuthenticated={!!currentUser}
+        isAuthenticated={isAuthenticated}
         documentCount={publicDocs.length}
         followerCount={followerCount ?? 0}
         followingCount={followingCount ?? 0}
