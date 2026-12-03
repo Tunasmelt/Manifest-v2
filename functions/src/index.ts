@@ -7,6 +7,8 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { DocumentSchema, type ContentState } from "../../packages/types/src/document";
 import type { DocumentCommand } from "../../packages/db/src/documents";
 import type { ReaderActivity } from "../../packages/db/src/highlights";
+import type { ReaderInteraction } from "../../packages/db/src/interactions";
+import { addComment, deleteComment, listComments, listPolls, setPollVote } from "./counters";
 import { DbError, type DbErrorKind } from "../../packages/db/src/errors";
 import {
   appendPage, createDocument, deleteDocument, deletePage, reorderPages, updateDocumentMetadata,
@@ -136,6 +138,25 @@ export const readerActivity = onCall<ReaderActivity>(async ({ auth, data }) => {
       case "bookmark": return await setDocumentBookmark(db, auth.uid, data.documentId, data.bookmarked);
       case "progress": await saveReadingProgress(db, auth.uid, data.documentId, data.pageNumber); return null;
       default: throw new DbError("Invalid reader activity.", "invalid");
+    }
+  } catch (error) {
+    if (error instanceof DbError) throw new HttpsError(errorCodes[error.kind], error.message);
+    throw error;
+  }
+});
+
+export const readerInteractions = onCall<ReaderInteraction>(async ({ auth, data }) => {
+  if (!data || typeof data !== "object") throw new HttpsError("invalid-argument", "Invalid reader interaction.");
+  const db = getFirestore(getApps().find(({ name }) => name === "[DEFAULT]") ?? initializeApp());
+  try {
+    if (data.kind === "listComments") return await listComments(db, data.documentId, data.pageId);
+    if (data.kind === "listPolls") return await listPolls(db, data.documentId, auth?.uid);
+    if (!auth) throw new HttpsError("unauthenticated", "Sign in to comment or vote.");
+    switch (data.kind) {
+      case "addComment": return await addComment(db, auth.uid, data);
+      case "deleteComment": await deleteComment(db, auth.uid, data.documentId, data.commentId); return null;
+      case "setPollVote": return await setPollVote(db, auth.uid, data);
+      default: throw new DbError("Invalid reader interaction.", "invalid");
     }
   } catch (error) {
     if (error instanceof DbError) throw new HttpsError(errorCodes[error.kind], error.message);

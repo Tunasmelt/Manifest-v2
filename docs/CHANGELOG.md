@@ -68,3 +68,8 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Connected web and mobile Explore to Firebase with published-time cursors and filters for mood and read time.
 - Updated public search tokens on publication, title edits, and author profile changes.
 - Added atomic follow counts and a public-only Following feed. Web profiles and collections show public documents, with collections preserving editor order and notes.
+
+## 2026-12-03 — FEAT-011 Comments and polls
+
+- Connected the web comments panel and mobile comments sheet to public Firestore documents. Comment authors can delete their own comments, and the document count updates with each write.
+- Connected the web poll creator and both readers to polls attached to pages. Each signed-in reader has one vote per poll, and changing or retracting it updates the tallies in the same transaction.

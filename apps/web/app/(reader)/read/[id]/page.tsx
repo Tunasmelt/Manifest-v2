@@ -1,5 +1,7 @@
 import { cache } from "react";
 import { readerHighlightRow } from "@manifest/db/highlights";
+import { pollRow } from "@manifest/db/interactions";
+import { listPolls } from "../../../../../../functions/src/counters";
 import { readReaderState } from "../../../../../../functions/src/reader";
 import { currentAccount, firebaseDb } from "@/lib/server/firebase";
 import { DbError } from "../../../../../../packages/db/src/errors";
@@ -112,10 +114,14 @@ export default async function ReaderPage({ params, searchParams }: Props) {
   const firebase = await loadFirebaseReader(id, token);
   if (firebase) {
     if (!firebase.content) notFound();
-    const activity = firebase.readerUid
-      ? await readReaderState(firebaseDb(), firebase.readerUid, id)
-      : null;
     const { document, pages } = firebase.content;
+    const [activity, polls] = await Promise.all([
+      firebase.readerUid ? readReaderState(firebaseDb(), firebase.readerUid, id) : null,
+      document.contentState === "public" ? listPolls(firebaseDb(), id, firebase.readerUid).catch(error => {
+        if (error instanceof DbError && (error.kind === "forbidden" || error.kind === "not-found")) return [];
+        throw error;
+      }) : [],
+    ]);
     return (
       <ReaderShell
         document={{ id: document.id, title: document.title, content_state: document.contentState,
@@ -128,6 +134,7 @@ export default async function ReaderPage({ params, searchParams }: Props) {
         initialHighlights={activity?.highlights.map(readerHighlightRow) ?? []}
         isBookmarked={activity?.bookmarked ?? false}
         initialPage={activity?.pageNumber ?? 1}
+        initialPolls={polls.map(pollRow)}
       />
     );
   }

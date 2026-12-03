@@ -6,6 +6,7 @@ import {
   Pressable,
   FlatList,
   ActivityIndicator,
+  ScrollView,
   Dimensions,
   StatusBar,
   Alert,
@@ -19,6 +20,8 @@ import Animated, {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { openReaderDocument } from "@manifest/db/collaborators";
+import { sendReaderInteraction, type Poll } from "@manifest/db/interactions";
+import { CommentsSheet } from "@/components/reader/CommentsSheet";
 import { readerHighlightRow, sendReaderActivity, type ReaderHighlightRow } from "@manifest/db/highlights";
 import { readerPaperTones } from "@manifest/config/theme";
 import { readerBlockText } from "@manifest/types";
@@ -27,7 +30,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 
 
-type Document = { title: string };
+type Document = { title: string; isPublic: boolean };
 type Page = { id: string; content: unknown };
 type HighlightRow = ReaderHighlightRow;
 type HighlightColor = HighlightRow["color"];
@@ -139,6 +142,10 @@ export default function MobileReaderScreen() {
   const [bookmarkPending, setBookmarkPending] = useState(false);
   const pendingProgress = useRef(Promise.resolve());
   const [highlights, setHighlights] = useState<HighlightRow[]>([]);
+  const [polls, setPolls] = useState<Poll[]>([]);
+  const [pollError, setPollError] = useState(false);
+  const [pendingPoll, setPendingPoll] = useState<string | null>(null);
+  const [commentTarget, setCommentTarget] = useState<{ pageId: string; blockId: string } | null>(null);
 
   const [currentPage, setCurrentPage] = useState(0);
   const [tone, setTone]               = useState<ToneKey>("sepia");
@@ -182,6 +189,9 @@ export default function MobileReaderScreen() {
       setDoc(null);
       setPages([]);
       setHighlights([]);
+      setPolls([]);
+      setPollError(false);
+      setCommentTarget(null);
       setCurrentPage(0);
       setInitialIndex(0);
       setBookmarked(false);
@@ -191,7 +201,7 @@ export default function MobileReaderScreen() {
           const { functions } = mobileFirebase();
           const { document, pages: firebasePages } = await openReaderDocument(functions, readerId, token);
           if (active) {
-            setDoc({ title: document.title });
+            setDoc({ title: document.title, isPublic: document.contentState === "public" });
             setPages(firebasePages);
             if (userId && token === undefined) {
               const state = await sendReaderActivity(functions, { kind: "state", documentId: readerId });
@@ -224,7 +234,7 @@ export default function MobileReaderScreen() {
           .from("pages").select("id, content").eq("document_id", readerId).order("position", { ascending: true });
         if (pageError) throw new Error("Could not load pages.");
         if (!active) return;
-        setDoc({ title: document.title });
+        setDoc({ title: document.title, isPublic: document.content_state === "public" });
         setPages(legacyPages ?? []);
         setLegacy(true);
 
@@ -243,6 +253,30 @@ export default function MobileReaderScreen() {
     void fetchData();
     return () => { active = false; };
   }, [id, token, user?.id, authLoading]);
+
+  useEffect(() => {
+    if (!id || isLegacy || !doc?.isPublic || token !== undefined) return;
+    let active = true;
+    sendReaderInteraction(mobileFirebase().functions, { kind: "listPolls", documentId: id })
+      .then(result => { if (active) setPolls(result); })
+      .catch(() => { if (active) setPollError(true); });
+    return () => { active = false; };
+  }, [id, doc, isLegacy, token, user?.id]);
+
+  async function vote(poll: Poll, optionId: string) {
+    if (!canSave || !id || pendingPoll) return;
+    setPendingPoll(poll.id);
+    try {
+      const updated = await sendReaderInteraction(mobileFirebase().functions, {
+        kind: "setPollVote", documentId: id, pollId: poll.id, optionId: optionId === poll.myVotedOption ? null : optionId,
+      });
+      setPolls(current => current.map(item => item.id === updated.id ? updated : item));
+    } catch {
+      Alert.alert("Could not save your vote.");
+    } finally {
+      setPendingPoll(null);
+    }
+  }
 
   function pageChanged(index: number) {
     const pageNumber = Math.min(Math.max(1, index + 1), pages.length);
@@ -386,6 +420,10 @@ export default function MobileReaderScreen() {
             highlights={highlights.filter((h) => h.page_id === page.id)}
             onHighlight={(blockId, start, end, text, color) => void saveHighlight(page.id, blockId, start, end, text, color)}
             onDeleteHighlight={deleteHighlight}
+            onComment={doc.isPublic && token === undefined ? blockId => setCommentTarget({ pageId: page.id, blockId }) : undefined}
+            polls={polls.filter(poll => poll.afterPageIndex === index)}
+            pollError={pollError && index === currentPage}
+            onVote={canSave && !pendingPoll ? vote : undefined}
             isLegacy={isLegacy}
             isAuthenticated={(isLegacy && !!user) || canSave}
           />
@@ -393,6 +431,14 @@ export default function MobileReaderScreen() {
         getItemLayout={(_, index) => ({ length: SCREEN_W, offset: SCREEN_W * index, index })}
         contentContainerStyle={{ backgroundColor: "#14110F" }}
       />
+
+      {commentTarget && id && (
+        <CommentsSheet
+          key={commentTarget.pageId + ":" + commentTarget.blockId}
+          visible documentId={id} pageId={commentTarget.pageId} blockId={commentTarget.blockId}
+          isLegacy={isLegacy} onClose={() => setCommentTarget(null)}
+        />
+      )}
 
       {/* ══ Bottom chrome ═════════════════════════════════════════════════ */}
       <Animated.View
@@ -458,6 +504,10 @@ function PageView({
   highlights,
   onHighlight,
   onDeleteHighlight,
+  onComment,
+  polls,
+  pollError,
+  onVote,
   isLegacy,
   isAuthenticated,
 }: {
@@ -471,6 +521,10 @@ function PageView({
   highlights:        HighlightRow[];
   onHighlight:       (blockId: string | undefined, start: number, end: number, text: string, color: HighlightColor) => void;
   onDeleteHighlight: (id: string) => void;
+  onComment: ((blockId: string) => void) | undefined;
+  polls: Poll[];
+  pollError: boolean;
+  onVote: ((poll: Poll, optionId: string) => void) | undefined;
   isLegacy:          boolean;
   isAuthenticated:   boolean;
 }) {
@@ -712,6 +766,41 @@ function PageView({
           </Text>
         )}
       </Pressable>
+
+      {(polls.length > 0 || pollError || (onComment && textBlocks.length > 0)) && (
+        <View style={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 76, gap: 8 }}>
+          {pollError && <Text accessibilityRole="alert" style={{ color: toneConfig.fg }}>Could not load polls.</Text>}
+          {polls.length > 0 && (
+            <ScrollView style={{ maxHeight: 170 }} contentContainerStyle={{ gap: 12 }}>
+              {polls.map(poll => (
+                <View key={poll.id} style={{ borderTopWidth: 1, borderColor: toneConfig.fg + "44", paddingTop: 8, gap: 4 }}>
+                  <Text style={{ color: toneConfig.fg, fontWeight: "600" }}>{poll.question}</Text>
+                  {poll.options.map(option => {
+                    const selected = option.id === poll.myVotedOption;
+                    return (
+                      <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected, disabled: !onVote }}
+                        disabled={!onVote} onPress={() => onVote?.(poll, option.id)}
+                        style={{ padding: 8, borderWidth: 1, borderRadius: 6, borderColor: selected ? toneConfig.fg : toneConfig.fg + "44" }}>
+                        <Text style={{ color: toneConfig.fg }}>{option.label} · {option.votes}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
+            </ScrollView>
+          )}
+          {onComment && textBlocks.length > 0 && (
+            <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>
+              {textBlocks.map((block, index) => (
+                <Pressable key={block.id} accessibilityRole="button" onPress={() => onComment(block.id)}
+                  style={{ borderWidth: 1, borderColor: toneConfig.fg + "44", borderRadius: 6, padding: 8 }}>
+                  <Text style={{ color: toneConfig.fg }}>{textBlocks.length === 1 ? "Comments" : "Comments · Block " + (index + 1)}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      )}
     </View>
   );
 }

@@ -21,6 +21,8 @@ type PaperTone = { bg: string; fg: string; rule: string };
 type Props = {
   poll:   PollData;
   tone:   PaperTone;
+  documentId?: string;
+  onPollUpdate?: (poll: PollData) => void;
   userId: string | null;
   /** Optimistically update after voting */
   onVoteChange?: (pollId: string, optionId: string | null) => void;
@@ -28,8 +30,9 @@ type Props = {
 
 // ── ChapterPoll ────────────────────────────────────────────────────────────────
 
-export function ChapterPoll({ poll, tone, userId, onVoteChange }: Props) {
+export function ChapterPoll({ poll, tone, userId, documentId, onPollUpdate, onVoteChange }: Props) {
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState(false);
 
   const totalVotes = poll.options.reduce((sum, o) => sum + o.votes, 0);
   const hasVoted   = poll.myVotedOption !== null;
@@ -38,28 +41,27 @@ export function ChapterPoll({ poll, tone, userId, onVoteChange }: Props) {
     if (!userId || pending) return;
     setPending(true);
 
+    setError(false);
     const same = poll.myVotedOption === optionId;
-    // Optimistic update first
-    onVoteChange?.(poll.id, same ? null : optionId);
-
-    const method = same ? "DELETE" : "POST";
+    const suffix = documentId ? "?documentId=" + encodeURIComponent(documentId) : "";
 
     try {
-      const res = await fetch(`/api/polls/${poll.id}/vote`, {
-        method,
-        ...(method === "POST" && {
+      const res = await fetch(`/api/polls/${poll.id}/vote${suffix}`, {
+        method: same ? "DELETE" : "POST",
+        ...(!same && {
           headers: { "Content-Type": "application/json" },
-          body:    JSON.stringify({ optionId }),
+          body: JSON.stringify({ documentId, optionId }),
         }),
       });
-
-      if (!res.ok) {
-        // Rollback optimistic update on failure
-        onVoteChange?.(poll.id, poll.myVotedOption);
+      if (!res.ok) throw new Error("Could not save vote.");
+      if (documentId) {
+        const { poll: updated } = await res.json() as { poll: PollData };
+        onPollUpdate?.(updated);
+      } else {
+        onVoteChange?.(poll.id, same ? null : optionId);
       }
     } catch {
-      // Network error — rollback
-      onVoteChange?.(poll.id, poll.myVotedOption);
+      setError(true);
     } finally {
       setPending(false);
     }
@@ -113,6 +115,8 @@ export function ChapterPoll({ poll, tone, userId, onVoteChange }: Props) {
         {poll.question}
       </p>
 
+      {error && <p role="alert" style={{ color: tone.fg }}>Could not save your vote. Try again.</p>}
+
       {/* Options */}
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {poll.options.map((opt) => {
@@ -124,6 +128,7 @@ export function ChapterPoll({ poll, tone, userId, onVoteChange }: Props) {
               key={opt.id}
               onClick={() => void vote(opt.id)}
               disabled={!userId || pending}
+              aria-pressed={isMyVote}
               style={{
                 position:     "relative",
                 overflow:     "hidden",

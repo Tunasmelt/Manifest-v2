@@ -20,7 +20,8 @@
     "./publish": "./src/publish.ts",
     "./collaborators": "./src/collaborators.ts",
     "./explore": "./src/explore.ts",
-    "./highlights": "./src/highlights.ts"
+    "./highlights": "./src/highlights.ts",
+    "./interactions": "./src/interactions.ts"
   },
   "dependencies": {
     "@manifest/types": "workspace:*",

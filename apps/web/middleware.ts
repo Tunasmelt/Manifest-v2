@@ -39,7 +39,9 @@ export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (pathname === "/api/auth/session") return NextResponse.next();
   const isOnboarding = includesPath(pathname, "/onboarding");
-  const isPublic = pathname === "/" || publicPaths.some((prefix) => includesPath(pathname, prefix));
+  const publicInteraction = request.method === "GET" && ["/api/comments", "/api/polls"].includes(pathname)
+    && Boolean(process.env.FIREBASE_PROJECT_ID ?? process.env.GCLOUD_PROJECT ?? process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
+  const isPublic = pathname === "/" || publicInteraction || publicPaths.some((prefix) => includesPath(pathname, prefix));
   const session = request.cookies.get(sessionCookieName)?.value;
   const account = await accountForSession(session);
 

@@ -322,6 +322,10 @@ export function ReaderShell({
   // ── Polls ─────────────────────────────────────────────────────────────────────
   const [polls, setPolls] = useState<PollData[]>(initialPolls);
 
+  const handlePollUpdate = useCallback((updated: PollData) => {
+    setPolls(prev => prev.map(poll => poll.id === updated.id ? updated : poll));
+  }, []);
+
   const handleVoteChange = useCallback((pollId: string, optionId: string | null) => {
     setPolls((prev) =>
       prev.map((p) => {
@@ -426,7 +430,7 @@ export function ReaderShell({
               commentCounts={commentCounts}
               onTextSelect={handleTextSelect}
               onHighlightClick={handleHighlightClick}
-              onCommentClick={firebaseReader ? undefined : handleCommentClick}
+              onCommentClick={!firebaseReader || doc.content_state === "public" ? handleCommentClick : undefined}
             />
           ) : (
             <div className="w-full h-full" />
@@ -459,7 +463,7 @@ export function ReaderShell({
               commentCounts={commentCounts}
               onTextSelect={handleTextSelect}
               onHighlightClick={handleHighlightClick}
-              onCommentClick={firebaseReader ? undefined : handleCommentClick}
+              onCommentClick={!firebaseReader || doc.content_state === "public" ? handleCommentClick : undefined}
             />
             <PageFooter index={rightPageIndex} title={doc.title} tone={toneConfig} right />
           </div>
@@ -503,6 +507,8 @@ export function ReaderShell({
                 <ChapterPoll
                   key={p.id}
                   poll={p}
+                  {...(firebaseReader && { documentId: doc.id })}
+                  onPollUpdate={handlePollUpdate}
                   tone={toneConfig}
                   userId={userId}
                   onVoteChange={handleVoteChange}
@@ -715,6 +721,7 @@ export function ReaderShell({
             onClick={() => setCommentTarget(null)}
           />
           <CommentsPanel
+            key={commentTarget.pageId + ":" + commentTarget.blockId}
             documentId={doc.id}
             pageId={commentTarget.pageId}
             blockId={commentTarget.blockId}
