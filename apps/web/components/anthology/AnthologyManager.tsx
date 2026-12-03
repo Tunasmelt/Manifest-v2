@@ -28,6 +28,7 @@ type Entry = {
 type Props = {
   anthologies: (Anthology & { entries: Entry[] })[];
   ownedDocs:   Doc[];
+  firebase?:    boolean;
 };
 
 const STATE_LABELS: Record<string, string> = {
@@ -49,7 +50,7 @@ function formatEtr(w: number) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function AnthologyManager({ anthologies: initial, ownedDocs }: Props) {
+export function AnthologyManager({ anthologies: initial, ownedDocs, firebase = false }: Props) {
   const [anthologies, setAnthologies] = useState(initial);
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState("");
@@ -58,169 +59,99 @@ export function AnthologyManager({ anthologies: initial, ownedDocs }: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  // ── Create ────────────────────────────────────────────────────────────────
-
-  function handleCreate() {
-    if (!newTitle.trim()) return;
+  function save<T extends object>(action: () => Promise<T | { error: string }>, apply: (result: T) => void) {
     setError(null);
     startTransition(async () => {
-      const result = await createAnthology({ title: newTitle, ...(newTagline ? { tagline: newTagline } : {}) });
-      if ("error" in result) { setError(result.error); return; }
-      setAnthologies((prev) => [{
-        id: result.id, owner_id: "", title: newTitle, tagline: newTagline || null,
-        cover_image_url: null, content_state: "private",
-        created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-        entries: [],
-      }, ...prev]);
-      setNewTitle(""); setNewTagline(""); setCreating(false);
-      setExpandedId(result.id);
-    });
-  }
-
-  // ── Delete ────────────────────────────────────────────────────────────────
-
-  function handleDelete(id: string) {
-    if (!confirm("Delete this anthology? This cannot be undone.")) return;
-    startTransition(async () => {
-      const result = await deleteAnthology(id);
-      if ("error" in result) { setError(result.error); return; }
-      setAnthologies((prev) => prev.filter((a) => a.id !== id));
-    });
-  }
-
-  // ── State cycle ───────────────────────────────────────────────────────────
-
-  function handleCycleState(anth: Anthology & { entries: Entry[] }) {
-    const next = STATE_NEXT[anth.content_state] ?? "private";
-    setAnthologies((prev) =>
-      prev.map((a) => a.id === anth.id ? { ...a, content_state: next } : a)
-    );
-    startTransition(async () => {
-      const result = await setAnthologyState(anth.id, next);
-      if ("error" in result) {
-        // Rollback
-        setAnthologies((prev) =>
-          prev.map((a) => a.id === anth.id ? { ...a, content_state: anth.content_state } : a)
-        );
+      try {
+        const result = await action();
+        if ("error" in result) setError(result.error);
+        else apply(result);
+      } catch {
+        setError("Could not save this anthology. Try again.");
       }
     });
   }
 
-  // ── Title/tagline edit ────────────────────────────────────────────────────
-
-  function handleTitleBlur(anth: Anthology & { entries: Entry[] }, newVal: string) {
-    if (newVal === anth.title) return;
-    setAnthologies((prev) => prev.map((a) => a.id === anth.id ? { ...a, title: newVal } : a));
-    startTransition(async () => {
-      await updateAnthology(anth.id, { title: newVal });
+  function handleCreate() {
+    const title = newTitle.trim();
+    const tagline = newTagline.trim();
+    if (!title || pending) return;
+    save(() => createAnthology({ title, ...(tagline && { tagline }) }), result => {
+      const created = new Date().toISOString();
+      setAnthologies(prev => [{
+        id: result.id, owner_id: "", title, tagline: tagline || null,
+        cover_image_url: null, content_state: "private",
+        created_at: created, updated_at: created, entries: [],
+      }, ...prev]);
+      setNewTitle("");
+      setNewTagline("");
+      setCreating(false);
+      setExpandedId(result.id);
     });
   }
 
-  function handleTaglineBlur(anth: Anthology & { entries: Entry[] }, newVal: string) {
-    if (newVal === (anth.tagline ?? "")) return;
-    setAnthologies((prev) => prev.map((a) => a.id === anth.id ? { ...a, tagline: newVal || null } : a));
-    startTransition(async () => {
-      await updateAnthology(anth.id, { tagline: newVal || null });
-    });
+  function patchAnthology(id: string, patch: Partial<AnthologyWithEntries>) {
+    setAnthologies(prev => prev.map(anthology => anthology.id === id ? { ...anthology, ...patch } : anthology));
   }
 
-  // ── Add entry ─────────────────────────────────────────────────────────────
+  function handleDelete(id: string) {
+    if (!confirm("Delete this anthology? This cannot be undone.")) return;
+    save(() => deleteAnthology(id), () => setAnthologies(prev => prev.filter(anth => anth.id !== id)));
+  }
 
-  function handleAddEntry(anthId: string, docId: string) {
-    const anth = anthologies.find((a) => a.id === anthId);
-    if (!anth) return;
-    const doc  = ownedDocs.find((d) => d.id === docId);
-    if (!doc)  return;
-    const pos  = anth.entries.length;
-    const tempEntry: Entry = {
-      id: `temp-${Date.now()}`, anthology_id: anthId, document_id: docId,
-      position: pos, chapter_title: null, chapter_note: null, document: doc,
+  function handleState(anth: AnthologyWithEntries, state: "private" | "draft" | "public") {
+    save(() => setAnthologyState(anth.id, state), () => patchAnthology(anth.id, { content_state: state }));
+  }
+
+  function handleTitleBlur(anth: AnthologyWithEntries, title: string) {
+    if (title === anth.title) return;
+    save(() => updateAnthology(anth.id, { title }), () => patchAnthology(anth.id, { title }));
+  }
+
+  function handleTaglineBlur(anth: AnthologyWithEntries, value: string) {
+    const tagline = value.trim() || null;
+    if (tagline === anth.tagline) return;
+    save(() => updateAnthology(anth.id, { tagline }), () => patchAnthology(anth.id, { tagline }));
+  }
+
+  function handleAddEntry(anth: AnthologyWithEntries, docId: string) {
+    const doc = ownedDocs.find(item => item.id === docId);
+    if (!doc) return;
+    const position = anth.entries.length;
+    const entry: Entry = {
+      id: docId, anthology_id: anth.id, document_id: docId, position,
+      chapter_title: null, chapter_note: null, document: doc,
     };
-    setAnthologies((prev) =>
-      prev.map((a) => a.id === anthId ? { ...a, entries: [...a.entries, tempEntry] } : a)
-    );
-    startTransition(async () => {
-      await addAnthologyEntry(anthId, docId, pos);
-    });
+    save(() => addAnthologyEntry(anth.id, docId, position), () => patchAnthology(anth.id, { entries: [...anth.entries, entry] }));
   }
 
-  // ── Remove entry ──────────────────────────────────────────────────────────
-
-  function handleRemoveEntry(anthId: string, docId: string) {
-    setAnthologies((prev) =>
-      prev.map((a) =>
-        a.id === anthId
-          ? { ...a, entries: a.entries.filter((e) => e.document_id !== docId) }
-          : a
-      )
-    );
-    startTransition(async () => {
-      await removeAnthologyEntry(anthId, docId);
-    });
+  function handleRemoveEntry(anth: AnthologyWithEntries, docId: string) {
+    const entries = anth.entries.filter(entry => entry.document_id !== docId).map((entry, position) => ({ ...entry, position }));
+    save(() => removeAnthologyEntry(anth.id, docId), () => patchAnthology(anth.id, { entries }));
   }
-
-  // ── Entry note edit ───────────────────────────────────────────────────────
 
   function handleUpdateEntryNote(
-    anthId:       string,
-    docId:        string,
-    chapterTitle: string | null,
-    chapterNote:  string | null,
+    anth: AnthologyWithEntries, docId: string, chapterTitle: string | null, chapterNote: string | null, close: () => void,
   ) {
-    setAnthologies((prev) =>
-      prev.map((a) =>
-        a.id !== anthId ? a :
-        {
-          ...a,
-          entries: a.entries.map((e) =>
-            e.document_id !== docId ? e :
-            { ...e, chapter_title: chapterTitle, chapter_note: chapterNote }
-          ),
-        }
-      )
-    );
-    startTransition(async () => {
-      await updateEntryNote(anthId, docId, chapterTitle, chapterNote);
+    const entries = anth.entries.map(entry => entry.document_id === docId
+      ? { ...entry, chapter_title: chapterTitle, chapter_note: chapterNote }
+      : entry);
+    save(() => updateEntryNote(anth.id, docId, chapterTitle, chapterNote), () => {
+      patchAnthology(anth.id, { entries });
+      close();
     });
   }
 
-  // ── Cover image upload ────────────────────────────────────────────────────
-
-  function handleCoverUpload(anthId: string, url: string) {
-    setAnthologies((prev) =>
-      prev.map((a) => a.id === anthId ? { ...a, cover_image_url: url } : a)
-    );
-  }
-
-  // ── Move entry ────────────────────────────────────────────────────────────
-
-  function handleMove(anthId: string, docId: string, dir: "up" | "down") {
-    setAnthologies((prev) =>
-      prev.map((a) => {
-        if (a.id !== anthId) return a;
-        const entries = [...a.entries].sort((x, y) => x.position - y.position);
-        const idx = entries.findIndex((e) => e.document_id === docId);
-        if (idx === -1) return a;
-        const swapIdx = dir === "up" ? idx - 1 : idx + 1;
-        if (swapIdx < 0 || swapIdx >= entries.length) return a;
-        [entries[idx], entries[swapIdx]] = [entries[swapIdx]!, entries[idx]!];
-        const reordered = entries.map((e, i) => ({ ...e, position: i }));
-        return { ...a, entries: reordered };
-      })
-    );
-    const anth = anthologies.find((a) => a.id === anthId);
-    if (!anth) return;
-    const sorted = [...anth.entries].sort((x, y) => x.position - y.position);
-    const idx = sorted.findIndex((e) => e.document_id === docId);
-    const swapIdx = dir === "up" ? idx - 1 : idx + 1;
-    if (swapIdx < 0 || swapIdx >= sorted.length) return;
-    [sorted[idx], sorted[swapIdx]] = [sorted[swapIdx]!, sorted[idx]!];
-    startTransition(async () => {
-      await reorderAnthologyEntries(anthId, sorted.map((e) => e.document_id));
+  function handleMove(anth: AnthologyWithEntries, docId: string, dir: "up" | "down") {
+    const entries = [...anth.entries].sort((a, b) => a.position - b.position);
+    const index = entries.findIndex(entry => entry.document_id === docId);
+    const other = index + (dir === "up" ? -1 : 1);
+    if (index < 0 || other < 0 || other >= entries.length) return;
+    [entries[index], entries[other]] = [entries[other]!, entries[index]!];
+    save(() => reorderAnthologyEntries(anth.id, entries.map(entry => entry.document_id)), () => {
+      patchAnthology(anth.id, { entries: entries.map((entry, position) => ({ ...entry, position })) });
     });
   }
-
-  // ── Render ────────────────────────────────────────────────────────────────
 
   return (
     <div>
@@ -247,6 +178,8 @@ export function AnthologyManager({ anthologies: initial, ownedDocs }: Props) {
         </button>
       </div>
 
+      {error && <p role="alert" style={{ color: "#C75A3A" }}>{error}</p>}
+
       {/* Create form */}
       {creating && (
         <div style={{ marginBottom: 24, padding: "16px 20px", background: "#1C1815", border: "1px solid #332C25", borderRadius: 10 }}>
@@ -270,7 +203,7 @@ export function AnthologyManager({ anthologies: initial, ownedDocs }: Props) {
             maxLength={300}
             style={{ ...inputSt, marginBottom: 12 }}
           />
-          {error && <p style={{ fontSize: 11, color: "#C75A3A", marginBottom: 8, fontFamily: "var(--font-sans)" }}>{error}</p>}
+
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={handleCreate} disabled={!newTitle.trim() || pending} style={{ ...btnSt, background: "#D4A24C", color: "#14110F" }}>
               Create
@@ -296,15 +229,19 @@ export function AnthologyManager({ anthologies: initial, ownedDocs }: Props) {
               expanded={expandedId === anth.id}
               ownedDocs={ownedDocs}
               onToggleExpand={() => setExpandedId(expandedId === anth.id ? null : anth.id)}
-              onCycleState={() => handleCycleState(anth)}
+              pending={pending}
+              canMakePrivate={firebase && anth.content_state === "draft"}
+              onMakePrivate={() => handleState(anth, "private")}
+              onCycleState={() => handleState(anth, firebase && anth.content_state === "public"
+                ? "draft" : STATE_NEXT[anth.content_state] ?? "private")}
               onTitleBlur={(v) => handleTitleBlur(anth, v)}
               onTaglineBlur={(v) => handleTaglineBlur(anth, v)}
               onDelete={() => handleDelete(anth.id)}
-              onAddEntry={(docId) => handleAddEntry(anth.id, docId)}
-              onRemoveEntry={(docId) => handleRemoveEntry(anth.id, docId)}
-              onMove={(docId, dir) => handleMove(anth.id, docId, dir)}
-              onUpdateNote={(docId, t, n) => handleUpdateEntryNote(anth.id, docId, t, n)}
-              onCoverUploaded={(url) => handleCoverUpload(anth.id, url)}
+              onAddEntry={(docId) => handleAddEntry(anth, docId)}
+              onRemoveEntry={(docId) => handleRemoveEntry(anth, docId)}
+              onMove={(docId, dir) => handleMove(anth, docId, dir)}
+              onUpdateNote={(docId, t, n, close) => handleUpdateEntryNote(anth, docId, t, n, close)}
+              onCoverUploaded={(url) => patchAnthology(anth.id, { cover_image_url: url })}
             />
           ))}
         </div>
@@ -320,12 +257,15 @@ export function AnthologyManager({ anthologies: initial, ownedDocs }: Props) {
 type AnthologyWithEntries = Anthology & { entries: Entry[] };
 
 function AnthologyRow({
-  anth, expanded, ownedDocs,
+  anth, expanded, ownedDocs, pending, canMakePrivate, onMakePrivate,
   onToggleExpand, onCycleState, onTitleBlur, onTaglineBlur,
   onDelete, onAddEntry, onRemoveEntry, onMove, onUpdateNote, onCoverUploaded,
 }: {
   anth:             AnthologyWithEntries;
   expanded:         boolean;
+  pending:          boolean;
+  canMakePrivate:   boolean;
+  onMakePrivate:    () => void;
   ownedDocs:        Doc[];
   onToggleExpand:   () => void;
   onCycleState:     () => void;
@@ -335,7 +275,7 @@ function AnthologyRow({
   onAddEntry:       (docId: string) => void;
   onRemoveEntry:    (docId: string) => void;
   onMove:           (docId: string, dir: "up" | "down") => void;
-  onUpdateNote:     (docId: string, title: string | null, note: string | null) => void;
+  onUpdateNote:     (docId: string, title: string | null, note: string | null, close: () => void) => void;
   onCoverUploaded:  (url: string) => void;
 }) {
   // Controlled inputs — seeded from props; local edits stay local until blur
@@ -385,8 +325,7 @@ function AnthologyRow({
   function saveNote(docId: string) {
     const ed = noteEditing[docId];
     if (!ed) return;
-    onUpdateNote(docId, ed.titleVal.trim() || null, ed.noteVal.trim() || null);
-    closeNoteEditor(docId);
+    onUpdateNote(docId, ed.titleVal.trim() || null, ed.noteVal.trim() || null, () => closeNoteEditor(docId));
   }
 
   // ── Cover upload ───────────────────────────────────────────────────────────
@@ -414,22 +353,23 @@ function AnthologyRow({
   const addableDocIds = new Set(anth.entries.map((e) => e.document_id));
 
   return (
-    <div style={{ background: "#1C1815", border: "1px solid #332C25", borderRadius: 10, overflow: "hidden" }}>
+    <fieldset disabled={pending} style={{ margin: 0, padding: 0, minWidth: 0, background: "#1C1815", border: "1px solid #332C25", borderRadius: 10, overflow: "hidden" }}>
       {/* Header row */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px" }}>
-        {/* State badge */}
-        <span
+        <button
+          type="button"
           onClick={onCycleState}
           title="Click to advance state"
           style={{
             fontFamily: "var(--font-mono)", fontSize: 9, letterSpacing: "0.08em",
-            textTransform: "uppercase", padding: "2px 7px", borderRadius: 4,
+            textTransform: "uppercase", padding: "2px 7px", borderRadius: 4, border: 0,
             background: colors.bg, color: colors.fg,
             cursor: "pointer", flexShrink: 0, userSelect: "none",
           }}
         >
           {STATE_LABELS[anth.content_state]}
-        </span>
+        </button>
+        {canMakePrivate && <button type="button" onClick={onMakePrivate} style={btnSt}>Make private</button>}
 
         {/* Title (controlled inline edit) */}
         <input
@@ -570,11 +510,13 @@ function AnthologyRow({
                       <div style={{ display: "flex", flexDirection: "column", gap: 1, flexShrink: 0 }}>
                         <button
                           onClick={() => onMove(entry.document_id, "up")}
+                          title="Move up"
                           disabled={idx === 0}
                           style={{ ...arrowBtn, opacity: idx === 0 ? 0.2 : 1 }}
                         >▲</button>
                         <button
                           onClick={() => onMove(entry.document_id, "down")}
+                          title="Move down"
                           disabled={idx === sortedEntries.length - 1}
                           style={{ ...arrowBtn, opacity: idx === sortedEntries.length - 1 ? 0.2 : 1 }}
                         >▼</button>
@@ -686,7 +628,7 @@ function AnthologyRow({
           />
         </div>
       )}
-    </div>
+    </fieldset>
   );
 }
 

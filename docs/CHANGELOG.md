@@ -73,3 +73,9 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 
 - Connected the web comments panel and mobile comments sheet to public Firestore documents. Comment authors can delete their own comments, and the document count updates with each write.
 - Connected the web poll creator and both readers to polls attached to pages. Each signed-in reader has one vote per poll, and changing or retracting it updates the tallies in the same transaction.
+
+## 2026-12-03 — FEAT-012 Anthologies
+
+- Connected Studio anthology management and public reading to Firebase. Authors can order their own documents and add chapter titles and notes.
+- Applied the document publication transitions to anthologies and filtered nonpublic chapters from the public volume.
+- The trusted document deletion flow removes the document from its anthologies before deleting it.

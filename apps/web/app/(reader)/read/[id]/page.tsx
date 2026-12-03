@@ -2,6 +2,7 @@ import { cache } from "react";
 import { readerHighlightRow } from "@manifest/db/highlights";
 import { pollRow } from "@manifest/db/interactions";
 import { listPolls } from "../../../../../../functions/src/counters";
+import { readAnthology } from "../../../../../../functions/src/anthologies";
 import { readReaderState } from "../../../../../../functions/src/reader";
 import { currentAccount, firebaseDb } from "@/lib/server/firebase";
 import { DbError } from "../../../../../../packages/db/src/errors";
@@ -115,27 +116,45 @@ export default async function ReaderPage({ params, searchParams }: Props) {
   if (firebase) {
     if (!firebase.content) notFound();
     const { document, pages } = firebase.content;
-    const [activity, polls] = await Promise.all([
+    const [activity, polls, anthology] = await Promise.all([
       firebase.readerUid ? readReaderState(firebaseDb(), firebase.readerUid, id) : null,
       document.contentState === "public" ? listPolls(firebaseDb(), id, firebase.readerUid).catch(error => {
         if (error instanceof DbError && (error.kind === "forbidden" || error.kind === "not-found")) return [];
         throw error;
       }) : [],
+      token === undefined && anthId && DocumentSchema.shape.id.safeParse(anthId).success
+        ? readAnthology(firebaseDb(), anthId, firebase.readerUid).catch(error => {
+          if (error instanceof DbError && error.kind === "not-found") return null;
+          throw error;
+        }) : null,
     ]);
     return (
-      <ReaderShell
-        document={{ id: document.id, title: document.title, content_state: document.contentState,
-          typography_preset: document.typographyPreset, format: document.format }}
-        pages={pages}
-        isOwner={firebase.isOwner ?? false}
-        draftToken={null}
-        firebaseReader
-        userId={firebase.readerUid ?? null}
-        initialHighlights={activity?.highlights.map(readerHighlightRow) ?? []}
-        isBookmarked={activity?.bookmarked ?? false}
-        initialPage={activity?.pageNumber ?? 1}
-        initialPolls={polls.map(pollRow)}
-      />
+      <>
+        <ReaderShell
+          document={{ id: document.id, title: document.title, content_state: document.contentState,
+            typography_preset: document.typographyPreset, format: document.format }}
+          pages={pages}
+          isOwner={firebase.isOwner ?? false}
+          draftToken={null}
+          firebaseReader
+          userId={firebase.readerUid ?? null}
+          initialHighlights={activity?.highlights.map(readerHighlightRow) ?? []}
+          isBookmarked={activity?.bookmarked ?? false}
+          initialPage={activity?.pageNumber ?? 1}
+          initialPolls={polls.map(pollRow)}
+        />
+        {anthology?.entries.some(entry => entry.documentId === id) && (
+          <AnthologyChapterNav
+            anthologyId={anthology.id}
+            anthologyTitle={anthology.title}
+            currentDocId={id}
+            chapters={anthology.entries.map(entry => ({
+              documentId: entry.documentId, chapterTitle: entry.chapterTitle ?? null,
+              docTitle: entry.document.title, position: entry.position,
+            }))}
+          />
+        )}
+      </>
     );
   }
   const supabase  = await createServerClient();

@@ -8,6 +8,7 @@ import {
 } from "../../packages/types/src/document";
 
 import { authorSummary, searchTokens } from "./search";
+import { removeDocumentFromAnthologies } from "./anthologies";
 import { ProfileSchema } from "../../packages/types/src/profile";
 
 type Schema<T> = { safeParse(value: unknown): { success: true; data: T } | { success: false } };
@@ -256,6 +257,7 @@ export async function deleteDocument(db: Firestore, uid: string, documentId: str
     transaction.update(ref, { deleting: marker });
     return marker;
   });
+  await removeDocumentFromAnthologies(db, uid, documentId);
   await Promise.all((await ref.listCollections()).map((collection) => db.recursiveDelete(collection)));
   await db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(ref);

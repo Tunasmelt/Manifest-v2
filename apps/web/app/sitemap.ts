@@ -27,9 +27,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   if (hasFirebaseDiscovery()) {
     const db = firebaseDb();
-    const [docs, collections] = await Promise.all([
+    const [docs, collections, anthologies] = await Promise.all([
       publicDocuments(db).limit(5000).get(),
       db.collection("collections").limit(500).get(),
+      db.collection("anthologies").where("contentState", "==", "public").limit(2000).get(),
     ]);
     const profiles = new Map<string, Date>();
     const docRoutes: MetadataRoute.Sitemap = [];
@@ -47,7 +48,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const profileRoutes: MetadataRoute.Sitemap = [...profiles].map(([username, lastModified]) => ({
       url: BASE_URL + "/profile/" + encodeURIComponent(username), lastModified, changeFrequency: "weekly", priority: 0.6,
     }));
-    return [...staticRoutes, ...collectionRoutes, ...docRoutes, ...profileRoutes];
+    const anthologyRoutes: MetadataRoute.Sitemap = anthologies.docs.map(row => ({
+      url: BASE_URL + "/anthologies/" + encodeURIComponent(row.id),
+      lastModified: row.get("updatedAt"),
+      changeFrequency: "weekly",
+      priority: 0.75,
+    }));
+    return [...staticRoutes, ...collectionRoutes, ...docRoutes, ...profileRoutes, ...anthologyRoutes];
   }
 
   const supabase = await createServerClient();
