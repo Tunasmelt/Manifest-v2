@@ -1,12 +1,12 @@
 "use client";
 
+import type { CanvasFormat, Page } from "@manifest/types";
 import { useRef, useState } from "react";
 import { useEditorStore } from "@manifest/db/stores/editor";
 import { appendDocumentPage, deletePage, reorderPagePositions } from "@/lib/actions/documents";
-import type { Database } from "@manifest/db/types";
 import type { CanvasContent } from "@manifest/types";
 
-type Format = Database["public"]["Tables"]["documents"]["Row"]["format"];
+type Format = CanvasFormat;
 
 const ASPECT: Record<Format, string> = {
   portrait:  "aspect-[794/1123]",

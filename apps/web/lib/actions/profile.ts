@@ -1,14 +1,11 @@
 "use server";
 
-import { hasFirebaseDiscovery } from "@manifest/db/explore";
 import { setFollow } from "../../../../functions/src/follows";
 import { isClaimableUsername } from "@manifest/db/profiles";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { onboardingPath, sanitiseNext } from "@/lib/auth-navigation";
 import { currentAccount, firebaseBucket, firebaseDb } from "@/lib/server/firebase";
-import { createServerClient } from "@/lib/supabase/server";
-import { validateImageFile } from "@/lib/validate-image";
 import { FieldValue } from "firebase-admin/firestore";
 import { uploadAvatar as storeAvatar } from "../../../../functions/src/avatars";
 import { MAX_AVATAR_BYTES } from "../../../../functions/src/uploads";
@@ -104,61 +101,21 @@ export async function uploadAvatar(
   formData: FormData
 ): Promise<{ url: string } | { error: string }> {
   const account = await currentAccount();
-  if (account) {
-    const file = formData.get("file");
-    if (!(file instanceof File)) return { error: "No file provided." };
-    if (file.size > MAX_AVATAR_BYTES) return { error: "Avatar must be 5 MB or smaller." };
-    try {
-      const bucket = firebaseBucket();
-      if (!bucket) return { error: "Image storage is unavailable." };
-      const result = await storeAvatar(firebaseDb(), bucket, account.uid, new Uint8Array(await file.arrayBuffer()));
-      revalidatePath("/settings/profile");
-      revalidatePath("/profile");
-      return result;
-    } catch (error) {
-      const failure = DbError.from(error);
-      return { error: failure.kind === "unknown" ? "Couldn't upload the avatar." : failure.message };
-    }
+  if (!account) return { error: "Unauthenticated" };
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { error: "No file provided." };
+  if (file.size > MAX_AVATAR_BYTES) return { error: "Avatar must be 5 MB or smaller." };
+  try {
+    const bucket = firebaseBucket();
+    if (!bucket) return { error: "Image storage is unavailable." };
+    const result = await storeAvatar(firebaseDb(), bucket, account.uid, new Uint8Array(await file.arrayBuffer()));
+    revalidatePath("/settings/profile");
+    revalidatePath("/profile");
+    return result;
+  } catch (error) {
+    const failure = DbError.from(error);
+    return { error: failure.kind === "unknown" ? "Couldn't upload the avatar." : failure.message };
   }
-  const supabase = await createServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "Unauthenticated" };
-
-  const file = formData.get("file") as File | null;
-  if (!file) return { error: "No file provided." };
-
-  const validated = await validateImageFile(file, 5 * 1024 * 1024);
-  if (!validated.ok) return { error: validated.error };
-
-  const path = `${user.id}/avatar.${validated.ext}`;
-
-  // Upsert so re-uploads cleanly overwrite (same path → same CDN key).
-  // Uses the dedicated "avatars" bucket (public-read, separately scoped).
-  const { error: uploadErr } = await supabase.storage
-    .from("avatars")
-    .upload(path, file, { contentType: validated.mime, upsert: true });
-
-  if (uploadErr) return { error: uploadErr.message };
-
-  const { data: urlData } = supabase.storage
-    .from("avatars")
-    .getPublicUrl(path);
-
-  // Bust the CDN cache by appending an updated-at timestamp query param
-  const publicUrl = `${urlData.publicUrl}?t=${Date.now()}`;
-
-  const { error: updateErr } = await supabase
-    .from("profiles")
-    .update({ avatar_url: publicUrl })
-    .eq("id", user.id);
-
-  if (updateErr) return { error: updateErr.message };
-
-  revalidatePath("/settings/profile");
-  revalidatePath(`/profile`);
-  return { url: publicUrl };
 }
 
 // ── Follow / Unfollow ──────────────────────────────────────────────────────────
@@ -168,48 +125,14 @@ export async function toggleFollow(
   targetUsername: string,
   following: boolean,
 ): Promise<{ following: boolean; followerCount?: number } | { error: string }> {
-  if (hasFirebaseDiscovery()) {
-    const account = await currentAccount();
-    if (!account) return { error: "Not authenticated." };
-    try {
-      const result = await setFollow(firebaseDb(), account.uid, targetProfileId, following);
-      revalidatePath("/profile/" + encodeURIComponent(targetUsername));
-      return result;
-    } catch (error) {
-      return { error: error instanceof DbError ? error.message : "Unable to update the follow." };
-    }
-  }
-  const supabase = await createServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { error: "Not authenticated." };
-  if (user.id === targetProfileId) return { error: "Cannot follow yourself." };
-
-  // Check current follow state
-  const { data: existing } = await supabase
-    .from("follows")
-    .select("follower_id")
-    .eq("follower_id", user.id)
-    .eq("following_id", targetProfileId)
-    .maybeSingle();
-
-  if (existing) {
-    // Unfollow
-    const { error } = await supabase
-      .from("follows")
-      .delete()
-      .eq("follower_id", user.id)
-      .eq("following_id", targetProfileId);
-    if (error) return { error: error.message };
-    revalidatePath(`/profile/${targetUsername}`);
-    return { following: false };
-  } else {
-    // Follow
-    const { error } = await supabase
-      .from("follows")
-      .insert({ follower_id: user.id, following_id: targetProfileId });
-    if (error) return { error: error.message };
-    revalidatePath(`/profile/${targetUsername}`);
-    return { following: true };
+  const account = await currentAccount();
+  if (!account) return { error: "Not authenticated." };
+  try {
+    const result = await setFollow(firebaseDb(), account.uid, targetProfileId, following);
+    revalidatePath("/profile/" + encodeURIComponent(targetUsername));
+    return result;
+  } catch (error) {
+    return { error: error instanceof DbError ? error.message : "Unable to update the follow." };
   }
 }
 
@@ -218,32 +141,18 @@ export async function toggleFollow(
 async function updateProfileFields(displayName: string, bio: string) {
   if (!displayName) return { error: "Display name cannot be empty." };
   if (displayName.length > 60) return { error: "Display name must be 60 characters or fewer." };
-  if (bio.length > 300) return { error: "Bio must be 300 characters or fewer." };
 
   const account = await currentAccount();
-  if (account) {
-    if (bio.length > 280) return { error: "Bio must be 280 characters or fewer." };
-    try {
-      await firebaseDb().collection("users").doc(account.uid).update({
-        displayName,
-        bio: bio || FieldValue.delete(),
-      });
-      revalidatePath("/settings/profile");
-      return { success: true };
-    } catch {
-      return { error: "Couldn't save your profile." };
-    }
+  if (!account) redirect("/login");
+  if (bio.length > 280) return { error: "Bio must be 280 characters or fewer." };
+  try {
+    await firebaseDb().collection("users").doc(account.uid).update({
+      displayName,
+      bio: bio || FieldValue.delete(),
+    });
+    revalidatePath("/settings/profile");
+    return { success: true };
+  } catch {
+    return { error: "Couldn't save your profile." };
   }
-
-  const supabase = await createServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const { error } = await supabase
-    .from("profiles")
-    .update({ display_name: displayName, bio: bio || null })
-    .eq("id", user.id);
-
-  if (error) return { error: error.message };
-  return { success: true };
 }

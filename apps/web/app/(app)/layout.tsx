@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { onboardingPath } from "@/lib/auth-navigation";
 import { currentAccount, getAccountProfile } from "@/lib/server/firebase";
-import { createServerClient, getUser } from "@/lib/supabase/server";
 import { AppNav } from "@/components/nav/AppNav";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -17,14 +16,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       display_name: profile.displayName,
       avatar_url: profile.avatarUrl ?? null,
     };
-  } else if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    const user = await getUser();
-    if (user) {
-      const supabase = await createServerClient();
-      const { data } = await supabase.from("profiles").select("username, display_name, avatar_url")
-        .eq("id", user.id).maybeSingle();
-      navProfile = data;
-    }
   }
 
   return (

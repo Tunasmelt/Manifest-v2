@@ -16,7 +16,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Link, useFocusEffect } from "expo-router";
-import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { DocCard, type DocCardItem } from "@/components/DocCard";
 import { ArchiveCard, type ArchiveDoc } from "@/components/home/ArchiveCard";
@@ -25,7 +24,6 @@ import { StreakStrip, type BarDay } from "@/components/home/StreakStrip";
 const FEATURED_COUNT = 8;
 const DAILY_GOAL     = 500; // words — could be a profile setting in future
 const STREAK_DAYS    = 21;
-const useFirebaseHome = Boolean(process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID && process.env.EXPO_PUBLIC_FIREBASE_API_KEY);
 
 interface FirebaseHome {
   archive: ArchiveDoc[];
@@ -217,129 +215,26 @@ export default function HomeScreen() {
         setTodayWords(sessions.find(session => session.session_date === today)?.words_added ?? 0);
       }
 
-      if (useFirebaseHome) {
-        const { db, functions } = mobileFirebase();
-        const explore = httpsCallable<{ kind: "explore"; options: { pageSize: number } }, ExplorePage>(functions, "discoverDocuments");
-        const home = httpsCallable<Record<string, never>, FirebaseHome>(functions, "authorHome");
-        const [feed, activity] = await Promise.all([
-          explore({ kind: "explore", options: { pageSize: FEATURED_COUNT } }),
-          uid ? home({}) : null,
-        ]);
-        if (sequence !== loadSequence.current) return;
-        setFeatured(feed.data.items.map(discoveryCard));
-        setOwnCounts(activity?.data.counts ?? { total: 0, public: 0 });
-        applySessions((activity?.data.sessions ?? []).map(session => ({ session_date: session.date, words_added: session.wordCount })));
-        const candidate = selectResurfaceDoc(activity?.data.archive ?? []);
-        setResurfaceCandidate(candidate);
-        setResurfaceFirstLine("");
-        setActivityOwner(uid);
-        if (candidate) {
-          const firstPage = await getDocs(query(
-            collection(db, "documents", candidate.doc.id, "pages"), where("position", "==", 0), limit(1),
-          ));
-          if (sequence === loadSequence.current) setResurfaceFirstLine(getFirstLine(firstPage.docs[0]?.get("content")));
-        }
-        return;
-      }
-
-      // ── Batch 1: five parallel queries ──────────────────────────────────
-
-      // Use absolute UTC timestamp for the timestamptz filter on created_at
-      const sevenDaysAgoTs = new Date(
-        now.getFullYear(), now.getMonth(), now.getDate() - 7
-      ).toISOString();
-
-      // Use LOCAL date string for session_date (a Postgres `date` column)
-      // so the date matches what the editor stored in the user's timezone.
-      const streakStart    = new Date(now.getFullYear(), now.getMonth(), now.getDate() - STREAK_DAYS);
-      const streakStartStr = localDateStr(streakStart);
-
-      const featuredQuery = supabase
-        .from("documents")
-        .select(
-          `id, title, format, word_count, page_count, cover_image_url,
-           profiles!documents_owner_id_fkey(username, display_name, avatar_url)`
-        )
-        .eq("content_state", "public")
-        .order("updated_at", { ascending: false })
-        .limit(FEATURED_COUNT);
-
-      const totalQuery = uid
-        ? supabase.from("documents")
-            .select("*", { count: "exact", head: true })
-            .eq("owner_id", uid)
-        : null;
-
-      const publicQuery = uid
-        ? supabase.from("documents")
-            .select("*", { count: "exact", head: true })
-            .eq("owner_id", uid)
-            .eq("content_state", "public")
-        : null;
-
-      // Archive candidates: owned docs created more than 7 days ago (seasonal
-      // window needs 7 days; daily resurface needs 14 days — fetching 7-day
-      // minimum captures both).
-      const archiveQuery = uid
-        ? supabase.from("documents")
-            .select("id, title, word_count, content_state, created_at, format")
-            .eq("owner_id", uid)
-            .lt("created_at", sevenDaysAgoTs)
-            .order("created_at", { ascending: false })
-            .limit(60)
-        : null;
-
-      // Writing sessions for the last 21 days
-      const sessionsQuery = uid
-        ? supabase.from("writing_sessions")
-            .select("session_date, words_added")
-            .eq("user_id", uid)
-            .gte("session_date", streakStartStr)
-            .order("session_date", { ascending: true })
-        : null;
-
-      const [featuredRes, totalRes, publicRes, archiveRes, sessionsRes] =
-        await Promise.all([
-          featuredQuery,
-          totalQuery   ?? Promise.resolve(null),
-          publicQuery  ?? Promise.resolve(null),
-          archiveQuery ?? Promise.resolve(null),
-          sessionsQuery ?? Promise.resolve(null),
-        ]);
-
+      const { db, functions } = mobileFirebase();
+      const explore = httpsCallable<{ kind: "explore"; options: { pageSize: number } }, ExplorePage>(functions, "discoverDocuments");
+      const home = httpsCallable<Record<string, never>, FirebaseHome>(functions, "authorHome");
+      const [feed, activity] = await Promise.all([
+        explore({ kind: "explore", options: { pageSize: FEATURED_COUNT } }),
+        uid ? home({}) : null,
+      ]);
       if (sequence !== loadSequence.current) return;
-      // ── Apply featured ───────────────────────────────────────────────────
-      setFeatured((featuredRes.data ?? []) as DocCardItem[]);
-
-      // ── Apply own-doc counts (reset to 0 when signed out) ───────────────
-      if (totalRes && publicRes) {
-        setOwnCounts({
-          total:  (totalRes  as { count: number | null }).count  ?? 0,
-          public: (publicRes as { count: number | null }).count  ?? 0,
-        });
-      } else if (!uid) {
-        setOwnCounts({ total: 0, public: 0 });
-      }
-
-      // ── Apply streak strip ───────────────────────────────────────────────
-      applySessions((sessionsRes?.data ?? []) as SessionRow[]);
-
-      // ── Apply archive resurface ──────────────────────────────────────────
-      const archiveDocs = (archiveRes?.data ?? []) as ArchiveDoc[];
-      const candidate   = selectResurfaceDoc(archiveDocs);
+      setFeatured(feed.data.items.map(discoveryCard));
+      setOwnCounts(activity?.data.counts ?? { total: 0, public: 0 });
+      applySessions((activity?.data.sessions ?? []).map(session => ({ session_date: session.date, words_added: session.wordCount })));
+      const candidate = selectResurfaceDoc(activity?.data.archive ?? []);
       setResurfaceCandidate(candidate);
       setResurfaceFirstLine("");
       setActivityOwner(uid);
-
-      // ── Batch 2: fetch first page for the selected resurface doc ─────────
       if (candidate) {
-        const { data: pageData } = await supabase
-          .from("pages")
-          .select("content")
-          .eq("document_id", candidate.doc.id)
-          .eq("position", 0)
-          .maybeSingle();
-        if (sequence === loadSequence.current) setResurfaceFirstLine(pageData ? getFirstLine(pageData.content) : "");
+        const firstPage = await getDocs(query(
+          collection(db, "documents", candidate.doc.id, "pages"), where("position", "==", 0), limit(1),
+        ));
+        if (sequence === loadSequence.current) setResurfaceFirstLine(getFirstLine(firstPage.docs[0]?.get("content")));
       }
     } catch {
       // Network or unexpected error — UI is already showing whatever was last

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useTransition, useRef } from "react";
+import type { AnthologyView } from "@/lib/view-types";
+import React, { useState, useRef } from "react";
 import {
   createAnthology,
   deleteAnthology,
@@ -12,9 +13,8 @@ import {
   updateEntryNote,
   uploadAnthologyCover,
 } from "@/lib/actions/anthology";
-import type { Database } from "@manifest/db/types";
 
-type Anthology = Database["public"]["Tables"]["anthologies"]["Row"];
+type Anthology = AnthologyView;
 type Doc = {
   id: string; title: string; format: string;
   word_count: number; content_state: string;
@@ -28,14 +28,13 @@ type Entry = {
 type Props = {
   anthologies: (Anthology & { entries: Entry[] })[];
   ownedDocs:   Doc[];
-  firebase?:    boolean;
 };
 
 const STATE_LABELS: Record<string, string> = {
   private: "Private", draft: "Draft", public: "Published",
 };
 const STATE_NEXT: Record<string, "private" | "draft" | "public"> = {
-  private: "draft", draft: "public", public: "private",
+  private: "draft", draft: "public", public: "draft",
 };
 const STATE_COLORS: Record<string, { fg: string; bg: string }> = {
   private: { fg: "#5C5648", bg: "#1C1815" },
@@ -50,26 +49,31 @@ function formatEtr(w: number) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function AnthologyManager({ anthologies: initial, ownedDocs, firebase = false }: Props) {
+export function AnthologyManager({ anthologies: initial, ownedDocs }: Props) {
   const [anthologies, setAnthologies] = useState(initial);
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newTagline, setNewTagline] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
+  const saving = useRef(false);
 
-  function save<T extends object>(action: () => Promise<T | { error: string }>, apply: (result: T) => void) {
+  async function save<T extends object>(action: () => Promise<T | { error: string }>, apply: (result: T) => void) {
+    if (saving.current) return;
+    saving.current = true;
+    setPending(true);
     setError(null);
-    startTransition(async () => {
-      try {
-        const result = await action();
-        if ("error" in result) setError(result.error);
-        else apply(result);
-      } catch {
-        setError("Could not save this anthology. Try again.");
-      }
-    });
+    try {
+      const result = await action();
+      if ("error" in result) setError(result.error);
+      else apply(result);
+    } catch {
+      setError("Could not save this anthology. Try again.");
+    } finally {
+      saving.current = false;
+      setPending(false);
+    }
   }
 
   function handleCreate() {
@@ -230,10 +234,9 @@ export function AnthologyManager({ anthologies: initial, ownedDocs, firebase = f
               ownedDocs={ownedDocs}
               onToggleExpand={() => setExpandedId(expandedId === anth.id ? null : anth.id)}
               pending={pending}
-              canMakePrivate={firebase && anth.content_state === "draft"}
+              canMakePrivate={anth.content_state === "draft"}
               onMakePrivate={() => handleState(anth, "private")}
-              onCycleState={() => handleState(anth, firebase && anth.content_state === "public"
-                ? "draft" : STATE_NEXT[anth.content_state] ?? "private")}
+              onCycleState={() => handleState(anth, STATE_NEXT[anth.content_state] ?? "private")}
               onTitleBlur={(v) => handleTitleBlur(anth, v)}
               onTaglineBlur={(v) => handleTaglineBlur(anth, v)}
               onDelete={() => handleDelete(anth.id)}

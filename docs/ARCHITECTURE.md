@@ -2,14 +2,14 @@
 
 Stack: see SPEC.md Tech stack.
 
-Import direction is one-way: apps → db → types → core. Web and mobile never import each other. `firebase-admin` is allowed only in COMP-04 and in web server-only files (`apps/web/lib/server/**`, route handlers, server actions).
+Import direction is one-way from apps to db, types, and core. Web and mobile never import each other. Firebase Admin is limited to Cloud Functions and web server code, including route handlers, server actions, and Node middleware. Web server code can call trusted Functions services. Client code can call Next.js server actions through their declared server boundary.
 
 | ID | Component | Allowed imports |
 | --- | --- | --- |
 | COMP-01 | `packages/core` — pure logic: word count, read time, typography preset data, mood vocabulary, content-state transitions, image dimensions, search tokens, highlight anchoring, streaks | zod only; no React, DOM, React Native, Firebase or network |
 | COMP-02 | `packages/types` — Zod schemas and TypeScript types for every Firestore collection | zod, COMP-01 |
 | COMP-03 | `packages/db` — Firebase client factories, data-access functions per collection, `DbError`, Zustand stores | firebase (client SDK), zustand, COMP-01, COMP-02 |
-| COMP-04 | `functions/` — Cloud Functions: profile on sign-up, scheduled publish, document triggers, counters, `openDraft` callable | firebase-admin, firebase-functions, COMP-01, COMP-02 |
+| COMP-04 | `functions/` — Cloud Functions: profile on sign-up, scheduled publish, document triggers, counters, `openDraft` callable | firebase-admin, firebase-functions, COMP-01, COMP-02, shared request types and errors from COMP-03 |
 | COMP-05 | `firestore.rules`, `storage.rules`, `firestore.indexes.json` — Security Rules and indexes | none |
 | COMP-06 | `apps/web` — Next.js app: routes, server actions, route handlers, components | COMP-01, COMP-02, COMP-03, COMP-07, COMP-08; firebase-admin in server-only files |
 | COMP-07 | `packages/ui` — shared primitives (`.web.tsx` / `.native.tsx`) | react, react-native, COMP-08 |
@@ -32,3 +32,5 @@ Import direction is one-way: apps → db → types → core. Web and mobile neve
 
 ## Errors
 Data-access functions throw `DbError` with `kind`: `not-found | forbidden | conflict | network | invalid | unknown`, mapped from Firebase error codes. Only `network` is retried. No catch-and-return-fallback-data anywhere (`scripts/check-no-mocks.mjs`).
+
+Run `pnpm check:architecture` from the repository root to check import boundaries and fallback data in application code.

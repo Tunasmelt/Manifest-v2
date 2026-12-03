@@ -37,7 +37,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Promi
             </Link>
           ))}
         </div>
-        {failed === "1" && <p role="alert" className="mb-4 text-center text-sm text-accent">Couldn't create the document. Try again.</p>}
+        {failed === "1" && <p role="alert" className="mb-4 text-center text-sm text-accent">Could not create the document. Try again.</p>}
         <FormatPicker createDocument={create} />
       </div>
     </div>

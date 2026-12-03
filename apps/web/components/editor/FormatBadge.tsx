@@ -1,6 +1,5 @@
-import type { Database } from "@manifest/db/types";
 
-type Format = Database["public"]["Tables"]["documents"]["Row"]["format"];
+type Format = CanvasFormat;
 
 const CONFIG: Record<Format, { label: string; icon: React.ReactNode }> = {
   portrait:  { label: "Portrait",  icon: <PortraitIcon /> },
@@ -51,4 +50,4 @@ function SquareIcon() {
       <rect x="1" y="1" width="9" height="9" rx="1" stroke="currentColor" strokeWidth="1.2" />
     </svg>
   );
-}
+}import type { CanvasFormat } from "@manifest/types";

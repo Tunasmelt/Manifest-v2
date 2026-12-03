@@ -1,12 +1,12 @@
 "use client";
 
+import type { CanvasFormat, TypographyPreset as ManifestTypographyPreset } from "@manifest/types";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Canvas } from "@/components/editor/canvas/Canvas";
 import { useEditorStore } from "@manifest/db/stores/editor";
-import type { Database } from "@manifest/db/types";
 
-type TypographyPreset = NonNullable<Database["public"]["Tables"]["documents"]["Row"]["typography_preset"]>;
-type Format = Database["public"]["Tables"]["documents"]["Row"]["format"];
+type TypographyPreset = ManifestTypographyPreset;
+type Format = CanvasFormat;
 
 const WORD_GOAL = 500;
 

@@ -21,16 +21,14 @@ type PaperTone = { bg: string; fg: string; rule: string };
 type Props = {
   poll:   PollData;
   tone:   PaperTone;
-  documentId?: string;
-  onPollUpdate?: (poll: PollData) => void;
+  documentId: string;
+  onPollUpdate: (poll: PollData) => void;
   userId: string | null;
-  /** Optimistically update after voting */
-  onVoteChange?: (pollId: string, optionId: string | null) => void;
 };
 
 // ── ChapterPoll ────────────────────────────────────────────────────────────────
 
-export function ChapterPoll({ poll, tone, userId, documentId, onPollUpdate, onVoteChange }: Props) {
+export function ChapterPoll({ poll, tone, userId, documentId, onPollUpdate }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
 
@@ -43,7 +41,7 @@ export function ChapterPoll({ poll, tone, userId, documentId, onPollUpdate, onVo
 
     setError(false);
     const same = poll.myVotedOption === optionId;
-    const suffix = documentId ? "?documentId=" + encodeURIComponent(documentId) : "";
+    const suffix = "?documentId=" + encodeURIComponent(documentId);
 
     try {
       const res = await fetch(`/api/polls/${poll.id}/vote${suffix}`, {
@@ -54,12 +52,8 @@ export function ChapterPoll({ poll, tone, userId, documentId, onPollUpdate, onVo
         }),
       });
       if (!res.ok) throw new Error("Could not save vote.");
-      if (documentId) {
-        const { poll: updated } = await res.json() as { poll: PollData };
-        onPollUpdate?.(updated);
-      } else {
-        onVoteChange?.(poll.id, same ? null : optionId);
-      }
+      const { poll: updated } = await res.json() as { poll: PollData };
+      onPollUpdate(updated);
     } catch {
       setError(true);
     } finally {

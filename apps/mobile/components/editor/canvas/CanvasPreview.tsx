@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { Canvas, Fill, RoundedRect, Image as SkiaImage, useImage } from "@shopify/react-native-skia";
 import { canvasFormats, colors } from "@manifest/config/theme";
 import type { CanvasBlock, CanvasFormat } from "@manifest/types";
-import { documentImageUrl, mobileMediaUrl } from "@/lib/storage";
+import { mobileMediaUrl } from "@/lib/storage";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // M8 Phase 1 — static, read-only Skia canvas.
@@ -89,8 +89,7 @@ function ImageZoneLayer({
   canvasHeight: number;
 }) {
   const url = block.imageUrl
-    ? mobileMediaUrl(block.imageUrl)
-    : block.storagePath ? documentImageUrl(block.storagePath) : null;
+    ? mobileMediaUrl(block.imageUrl) : null;
   const image = useImage(url);
 
   const x = (block.x / 100) * canvasWidth;

@@ -1,10 +1,10 @@
 "use client";
 
+import type { ProfileView } from "@/lib/view-types";
 import { useState, useTransition } from "react";
-import type { Database } from "@manifest/db/types";
 import { toggleFollow } from "@/lib/actions/profile";
 
-type Profile = Pick<Database["public"]["Tables"]["profiles"]["Row"], "id" | "username" | "display_name" | "avatar_url" | "bio">;
+type Profile = Pick<ProfileView, "id" | "username" | "display_name" | "avatar_url" | "bio">;
 
 type Props = {
   profile:        Profile;

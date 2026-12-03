@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient, getUser } from "@/lib/supabase/server";
 
-import { hasFirebaseDiscovery } from "@manifest/db/explore";
 import { currentAccount, firebaseDb } from "@/lib/server/firebase";
 import { pollRow } from "@manifest/db/interactions";
 import { setPollVote } from "../../../../../../../functions/src/counters";
@@ -44,35 +42,7 @@ export async function POST(
 
   const { optionId, documentId } = body ?? {};
   if (typeof optionId !== "string" || !optionId) return NextResponse.json({ error: "optionId required" }, { status: 400 });
-  if (hasFirebaseDiscovery()) return firebaseVote(documentId, pollId, optionId);
-
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const supabase = await createServerClient();
-
-  // Verify the option belongs to this poll
-  const { data: option } = await supabase
-    .from("poll_options")
-    .select("id")
-    .eq("id", optionId)
-    .eq("poll_id", pollId)
-    .single();
-  if (!option) return NextResponse.json({ error: "Option not found in this poll" }, { status: 400 });
-
-  // Delete previous vote (if any) then insert new one
-  await supabase
-    .from("poll_votes")
-    .delete()
-    .eq("poll_id", pollId)
-    .eq("user_id", user.id);
-
-  const { error } = await supabase
-    .from("poll_votes")
-    .insert({ poll_id: pollId, option_id: optionId, user_id: user.id });
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  return NextResponse.json({ ok: true });
+  return firebaseVote(documentId, pollId, optionId);
 }
 
 // ── DELETE /api/polls/[pollId]/vote — retract vote ───────────────────────────
@@ -82,17 +52,5 @@ export async function DELETE(
   { params }: { params: Promise<{ pollId: string }> }
 ) {
   const { pollId } = await params;
-  if (hasFirebaseDiscovery()) return firebaseVote(request.nextUrl.searchParams.get("documentId"), pollId, null);
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const supabase   = await createServerClient();
-
-  const { error } = await supabase
-    .from("poll_votes")
-    .delete()
-    .eq("poll_id", pollId)
-    .eq("user_id", user.id);
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ ok: true });
+  return firebaseVote(request.nextUrl.searchParams.get("documentId"), pollId, null);
 }

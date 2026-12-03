@@ -1,9 +1,8 @@
 "use client";
 
-import type { Database } from "@manifest/db/types";
 
 type TypographyPreset = NonNullable<
-  Database["public"]["Tables"]["documents"]["Row"]["typography_preset"]
+  ManifestTypographyPreset
 >;
 
 type Preset = {
@@ -49,4 +48,4 @@ export function TypographyToggle({ value, onChange }: Props) {
       ))}
     </div>
   );
-}
+}import type { TypographyPreset as ManifestTypographyPreset } from "@manifest/types";

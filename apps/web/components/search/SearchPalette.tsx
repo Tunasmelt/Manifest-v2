@@ -32,14 +32,15 @@ function etr(words: number): string {
   return `${Math.max(1, Math.round(words / 200))} min`;
 }
 
-function loadRecent(): string[] {
+function loadRecent(): string[] | null {
   try {
-    return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]") as string[];
-  } catch { return []; }
+    const recent: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "null");
+    return Array.isArray(recent) && recent.every(item => typeof item === "string") ? recent : null;
+  } catch { return null; }
 }
 
 function saveRecent(q: string) {
-  const prev = loadRecent().filter((s) => s !== q);
+  const prev = (loadRecent() ?? []).filter((s) => s !== q);
   localStorage.setItem(RECENT_KEY, JSON.stringify([q, ...prev].slice(0, MAX_RECENT)));
 }
 
@@ -61,7 +62,7 @@ export function SearchPalette({ open, onClose }: Props) {
   // Load recent on open
   useEffect(() => {
     if (open) {
-      setRecent(loadRecent());
+      setRecent(loadRecent() ?? []);
       setQuery("");
       setResults([]);
       setCursor(0);

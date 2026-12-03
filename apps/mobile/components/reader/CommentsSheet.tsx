@@ -11,7 +11,6 @@ import {
   Modal,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { commentRow, sendReaderInteraction } from "@manifest/db/interactions";
 import { mobileFirebase } from "@/lib/firebase";
@@ -32,7 +31,6 @@ type Props = {
   documentId: string;
   pageId:     string;
   blockId:    string;
-  isLegacy?: boolean;
   onClose:    () => void;
 };
 
@@ -43,7 +41,6 @@ export function CommentsSheet({
   documentId,
   pageId,
   blockId,
-  isLegacy = true,
   onClose,
 }: Props) {
   const { user } = useAuth();
@@ -63,20 +60,8 @@ export function CommentsSheet({
 
     async function load() {
       try {
-        if (!isLegacy) {
-          const result = await sendReaderInteraction(mobileFirebase().functions, { kind: "listComments", documentId, pageId });
-          if (active) setComments(result.filter(comment => comment.blockId === blockId).map(commentRow));
-          return;
-        }
-        const { data, error } = await supabase
-          .from("paragraph_comments")
-          .select(`id, block_id, body, created_at, user_id, profiles(username, display_name, avatar_url)`)
-          .eq("document_id", documentId)
-          .eq("page_id", pageId)
-          .eq("block_id", blockId)
-          .order("created_at", { ascending: true });
-        if (error) throw error;
-        if (active) setComments((data ?? []) as unknown as CommentRow[]);
+        const result = await sendReaderInteraction(mobileFirebase().functions, { kind: "listComments", documentId, pageId });
+        if (active) setComments(result.filter(comment => comment.blockId === blockId).map(commentRow));
       } catch {
         if (active) setError("Could not load comments.");
       } finally {
@@ -86,7 +71,7 @@ export function CommentsSheet({
 
     void load();
     return () => { active = false; };
-  }, [visible, documentId, pageId, blockId, isLegacy]);
+  }, [visible, documentId, pageId, blockId]);
 
   async function submit() {
     if (!body.trim() || loading || posting || !user) return;
@@ -94,20 +79,10 @@ export function CommentsSheet({
     setError(null);
 
     try {
-      if (isLegacy) {
-        const { data, error } = await supabase
-          .from("paragraph_comments")
-          .insert({ document_id: documentId, page_id: pageId, block_id: blockId, user_id: user.id, body: body.trim() })
-          .select(`id, block_id, body, created_at, user_id, profiles(username, display_name, avatar_url)`)
-          .single();
-        if (error) throw error;
-        setComments(prev => [...prev, data as unknown as CommentRow]);
-      } else {
-        const result = await sendReaderInteraction(mobileFirebase().functions, {
-          kind: "addComment", documentId, pageId, blockId, body: body.trim(),
-        });
-        setComments(prev => [...prev, commentRow(result)]);
-      }
+      const result = await sendReaderInteraction(mobileFirebase().functions, {
+        kind: "addComment", documentId, pageId, blockId, body: body.trim(),
+      });
+      setComments(prev => [...prev, commentRow(result)]);
       setBody("");
     } catch {
       setError("Could not post comment.");
@@ -121,12 +96,7 @@ export function CommentsSheet({
     setPosting(true);
     setError(null);
     try {
-      if (isLegacy) {
-        const { error } = await supabase.from("paragraph_comments").delete().eq("id", id).eq("user_id", user.id);
-        if (error) throw error;
-      } else {
-        await sendReaderInteraction(mobileFirebase().functions, { kind: "deleteComment", documentId, commentId: id });
-      }
+      await sendReaderInteraction(mobileFirebase().functions, { kind: "deleteComment", documentId, commentId: id });
       setComments(prev => prev.filter(comment => comment.id !== id));
     } catch {
       setError("Could not delete comment.");

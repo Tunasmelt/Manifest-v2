@@ -21,7 +21,7 @@ export default function PrivacyPage() {
         </p>
         <p style={{ fontFamily: "var(--font-serif)", fontSize: 17, lineHeight: 1.7, color: "#8A8275" }}>
           Manifest is currently in private beta. A full privacy policy will be published before the public launch.
-          In the meantime, your data is stored securely via Supabase and is never sold to third parties.
+          In the meantime, your data is stored securely via Firebase and is never sold to third parties.
         </p>
         <div style={{ marginTop: 48 }}>
           <Link href="/" style={{ fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.1em", color: "#5C5648", textDecoration: "none" }}>

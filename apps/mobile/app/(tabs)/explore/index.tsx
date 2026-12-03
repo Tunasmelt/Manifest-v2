@@ -14,14 +14,12 @@ import {
   ScrollView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { DocCard, type DocCardItem } from "@/components/DocCard";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 type Format  = "all" | "portrait" | "landscape" | "square";
-type LegacyMood = "melancholy" | "hopeful" | "funny" | "sharp" | "quiet" | "strange" | "tender";
 type ReadTime = NonNullable<ExploreOptions["readTime"]>;
 type Time    = "all" | "week" | "today";
 type Feed    = "discover" | "following";
@@ -35,16 +33,6 @@ const FORMAT_TABS: { id: Format; label: string }[] = [
   { id: "square",    label: "Square"    },
 ];
 
-const MOOD_TABS: { id: LegacyMood; emoji: string }[] = [
-  { id: "melancholy", emoji: "🌧" },
-  { id: "hopeful",    emoji: "🌱" },
-  { id: "funny",      emoji: "😄" },
-  { id: "sharp",      emoji: "⚡" },
-  { id: "quiet",      emoji: "🌿" },
-  { id: "strange",    emoji: "🌀" },
-  { id: "tender",     emoji: "🕯" },
-];
-
 const TIME_TABS: { id: Time; label: string }[] = [
   { id: "all",   label: "All time"  },
   { id: "week",  label: "This week" },
@@ -56,7 +44,6 @@ const READ_TIMES: { label: string; id: ReadTime }[] = [
   { id: "medium", label: "6–15 min" },
   { id: "long", label: "Over 15 min" },
 ];
-const useFirebase = Boolean(process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID && process.env.EXPO_PUBLIC_FIREBASE_API_KEY);
 
 function discovery(kind: "explore" | "search" | "following", options: ExploreOptions, query?: string) {
   const invoke = httpsCallable<{ kind: typeof kind; options: ExploreOptions; query?: string }, ExplorePage>(
@@ -88,71 +75,28 @@ async function queryDiscover(
   mood:       string | null,
   time:       Time,
   readTime:   ReadTime | null,
-  rangeStart: number,
   cursor:     ExploreCursor | null,
 ): Promise<{ rows: DocCardItem[]; error: boolean; nextCursor: ExploreCursor | null }> {
   const threshold = timeThreshold(time);
-  if (useFirebase) {
-    const term = q.trim().slice(0, 200);
-    try {
-      const { data } = await discovery(term ? "search" : "explore", {
-        pageSize: PAGE_SIZE,
-        cursor,
-        ...(format !== "all" && { format }),
-        ...(mood && { mood }),
-        ...(readTime && { readTime }),
-        ...(threshold && { publishedAfter: threshold }),
-      }, term);
-      return { rows: data.items.map(discoveryCard), error: false, nextCursor: data.nextCursor };
-    } catch {
-      return { rows: [], error: true, nextCursor: null };
-    }
+  const term = q.trim().slice(0, 200);
+  try {
+    const { data } = await discovery(term ? "search" : "explore", {
+      pageSize: PAGE_SIZE,
+      cursor,
+      ...(format !== "all" && { format }),
+      ...(mood && { mood }),
+      ...(readTime && { readTime }),
+      ...(threshold && { publishedAfter: threshold }),
+    }, term);
+    return { rows: data.items.map(discoveryCard), error: false, nextCursor: data.nextCursor };
+  } catch {
+    return { rows: [], error: true, nextCursor: null };
   }
-  let query = supabase
-    .from("documents")
-    .select(
-      `id, title, format, word_count, page_count, cover_image_url,
-       profiles!documents_owner_id_fkey(username, display_name, avatar_url)`
-    )
-    .eq("content_state", "public")
-    .order("updated_at", { ascending: false })
-    .range(rangeStart, rangeStart + PAGE_SIZE - 1);
-
-  if (q.trim()) query = query.ilike("title", `%${q.trim().slice(0, 200)}%`);
-  if (format !== "all") query = query.eq("format", format);
-  if (mood)             query = query.eq("mood", mood as LegacyMood);
-
-  if (threshold) query = query.gte("updated_at", threshold);
-
-  const { data, error } = await query;
-  return { rows: (data ?? []) as DocCardItem[], error: !!error, nextCursor: null };
 }
 
-async function queryFollowing(userId: string): Promise<DocCardItem[]> {
-  if (useFirebase) {
-    const { data } = await discovery("following", { pageSize: PAGE_SIZE });
-    return data.items.map(discoveryCard);
-  }
-  const { data: followData } = await supabase
-    .from("follows")
-    .select("following_id")
-    .eq("follower_id", userId);
-
-  const ids = (followData ?? []).map((f) => f.following_id);
-  if (ids.length === 0) return [];
-
-  const { data } = await supabase
-    .from("documents")
-    .select(
-      `id, title, format, word_count, page_count, cover_image_url,
-       profiles!documents_owner_id_fkey(username, display_name, avatar_url)`
-    )
-    .eq("content_state", "public")
-    .in("owner_id", ids)
-    .order("updated_at", { ascending: false })
-    .limit(PAGE_SIZE);
-
-  return (data ?? []) as DocCardItem[];
+async function queryFollowing(): Promise<DocCardItem[]> {
+  const { data } = await discovery("following", { pageSize: PAGE_SIZE });
+  return data.items.map(discoveryCard);
 }
 
 // ── Screen ────────────────────────────────────────────────────────────────────
@@ -173,7 +117,6 @@ export default function ExploreScreen() {
   const [loading,     setLoading]     = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore,     setHasMore]     = useState(true);
-  const [page,        setPage]        = useState(0);
   const [cursor, setCursor] = useState<ExploreCursor | null>(null);
   const [fetchError,  setFetchError]  = useState(false);
   const [retry, setRetry] = useState(0);
@@ -202,18 +145,17 @@ export default function ExploreScreen() {
 
     const seq = ++seqRef.current;
     setLoading(true);
-    setPage(0);
     setCursor(null);
     setHasMore(true);
     setFetchError(false);
 
     debounceRef.current = setTimeout(() => {
-      queryDiscover(query, format, mood, time, readTime, 0, null).then(({ rows, error, nextCursor }) => {
+      queryDiscover(query, format, mood, time, readTime, null).then(({ rows, error, nextCursor }) => {
         if (seq !== seqRef.current) return;
         if (error) { setFetchError(true); setLoading(false); return; }
         setItems(rows);
         setCursor(nextCursor);
-        setHasMore(useFirebase ? nextCursor !== null : rows.length === PAGE_SIZE);
+        setHasMore(nextCursor !== null);
         setLoading(false);
       });
     }, delay);
@@ -230,7 +172,7 @@ export default function ExploreScreen() {
     if (feed !== "following" || followLoaded || !user) return;
     setFollowLoading(true);
 
-    queryFollowing(user.id)
+    queryFollowing()
       .then((rows) => {
         setFollowItems(rows);
         setHasFollows(rows.length > 0);
@@ -250,20 +192,18 @@ export default function ExploreScreen() {
     isLoadingMoreRef.current = true;
     setLoadingMore(true);
 
-    const nextPage = page + 1;
     const seq = seqRef.current;
-    const { rows, error, nextCursor } = await queryDiscover(query, format, mood, time, readTime, nextPage * PAGE_SIZE, cursor);
+    const { rows, error, nextCursor } = await queryDiscover(query, format, mood, time, readTime, cursor);
 
     if (!error && seq === seqRef.current) {
       setItems((prev) => [...prev, ...rows]);
       setCursor(nextCursor);
-      setHasMore(useFirebase ? nextCursor !== null : rows.length === PAGE_SIZE);
-      setPage(nextPage);
+      setHasMore(nextCursor !== null);
     }
 
     setLoadingMore(false);
     isLoadingMoreRef.current = false;
-  }, [hasMore, loading, page, query, format, mood, time, readTime, cursor, feed]);
+  }, [hasMore, loading, query, format, mood, time, readTime, cursor, feed]);
 
   // ── Derived ───────────────────────────────────────────────────────────────
   const showClearBtn   = query.length > 0;
@@ -356,12 +296,12 @@ export default function ExploreScreen() {
               style={{ marginBottom: 8 }}
               contentContainerStyle={{ gap: 6, paddingRight: 4 }}
             >
-              {(useFirebase ? MOODS.map((id) => ({ id, emoji: "" })) : MOOD_TABS).map((m) => {
-                const active = mood === m.id;
+              {MOODS.map((id) => {
+                const active = mood === id;
                 return (
                   <Pressable
-                    key={m.id}
-                    onPress={() => setMood(active ? null : m.id)}
+                    key={id}
+                    onPress={() => setMood(active ? null : id)}
                     style={{
                       flexDirection:   "row",
                       alignItems:      "center",
@@ -374,7 +314,6 @@ export default function ExploreScreen() {
                       backgroundColor: active ? "rgba(212,162,76,0.10)" : "#F5F5F3",
                     }}
                   >
-                    <Text style={{ fontSize: 12 }}>{m.emoji}</Text>
                     <Text
                       style={{
                         fontSize:      11,
@@ -383,29 +322,27 @@ export default function ExploreScreen() {
                         fontWeight:    active ? "600" : "400",
                       }}
                     >
-                      {m.id}
+                      {id}
                     </Text>
                   </Pressable>
                 );
               })}
             </ScrollView>
 
-            {useFirebase && (
-              <View className="mb-2 flex-row items-center gap-2" accessibilityLabel="Read time">
-                <Text className="text-xs text-muted">Read time</Text>
-                {READ_TIMES.map(({ id, label }) => (
-                  <Pressable
-                    key={id}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: id === readTime }}
-                    onPress={() => setReadTime(id === readTime ? null : id)}
-                    className={id === readTime ? "rounded-full bg-ink px-2 py-1" : "rounded-full border border-border px-2 py-1"}
-                  >
-                    <Text className={id === readTime ? "text-xs text-paper" : "text-xs text-muted"}>{label}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            )}
+            <View className="mb-2 flex-row items-center gap-2" accessibilityLabel="Read time">
+              <Text className="text-xs text-muted">Read time</Text>
+              {READ_TIMES.map(({ id, label }) => (
+                <Pressable
+                  key={id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: id === readTime }}
+                  onPress={() => setReadTime(id === readTime ? null : id)}
+                  className={id === readTime ? "rounded-full bg-ink px-2 py-1" : "rounded-full border border-border px-2 py-1"}
+                >
+                  <Text className={id === readTime ? "text-xs text-paper" : "text-xs text-muted"}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
 
             {/* Time chips + Format pills on one row */}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>

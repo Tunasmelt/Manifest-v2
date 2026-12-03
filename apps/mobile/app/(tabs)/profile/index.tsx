@@ -10,13 +10,14 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Link } from "expo-router";
 import { useAuth } from "@/lib/auth-context";
-import { supabase } from "@/lib/supabase";
-import type { Database } from "@manifest/db/types";
+import { collection, getDocs, orderBy, query, where } from "firebase/firestore";
+import { httpsCallable } from "firebase/functions";
+import { computeStreaks, localDateKey } from "@manifest/core";
+import { discoveryCard } from "@manifest/db/explore";
+import { DocumentSchema } from "@manifest/types";
+import { mobileFirebase } from "@/lib/firebase";
 
-type Document = Pick<
-  Database["public"]["Tables"]["documents"]["Row"],
-  "id" | "title" | "format" | "word_count" | "page_count" | "cover_image_url" | "content_state" | "created_at"
->;
+type Document = ReturnType<typeof discoveryCard>;
 
 type WritingStats = {
   currentStreak: number;
@@ -28,32 +29,6 @@ function formatEtr(wordCount: number | null) {
   return `${Math.max(1, Math.round((wordCount ?? 0) / 200))} min`;
 }
 
-// Returns YYYY-MM-DD in the device's local timezone
-function localDateStr(d: Date): string {
-  const y  = d.getFullYear();
-  const m  = String(d.getMonth() + 1).padStart(2, "0");
-  const dy = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${dy}`;
-}
-
-function computeCurrentStreak(sortedDates: string[]): number {
-  if (sortedDates.length === 0) return 0;
-  const dateSet = new Set(sortedDates);
-  const today   = new Date();
-  today.setHours(0, 0, 0, 0);
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-
-  let streak = 0;
-  const startFrom = dateSet.has(localDateStr(today)) ? today : yesterday;
-  const cursor    = new Date(startFrom);
-  while (dateSet.has(localDateStr(cursor))) {
-    streak++;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return streak;
-}
-
 export default function ProfileScreen() {
   const { profile, signOut } = useAuth();
   const [documents, setDocuments]     = useState<Document[]>([]);
@@ -61,42 +36,34 @@ export default function ProfileScreen() {
   const [loading, setLoading]         = useState(true);
   const [fetchError, setFetchError]   = useState(false);
 
+  const uid = profile?.id;
   useEffect(() => {
-    if (!profile) return;
-
-    const yearAgo = new Date();
-    yearAgo.setFullYear(yearAgo.getFullYear() - 1);
-    const yearAgoStr = localDateStr(yearAgo);
-
-    Promise.all([
-      supabase
-        .from("documents")
-        .select("id, title, format, word_count, page_count, cover_image_url, content_state, created_at")
-        .eq("owner_id", profile.id)
-        .order("updated_at", { ascending: false }),
-      supabase
-        .from("writing_sessions")
-        .select("session_date, words_added")
-        .eq("user_id", profile.id)
-        .gte("session_date", yearAgoStr)
-        .order("session_date", { ascending: true }),
-    ]).then(([docsRes, sessionsRes]) => {
-      const docs     = docsRes.data ?? [];
-      const sessions = sessionsRes.data ?? [];
-
+    if (!uid) return;
+    let active = true;
+    setLoading(true);
+    setFetchError(false);
+    const { db, functions } = mobileFirebase();
+    const home = httpsCallable<Record<string, never>, { sessions: { date: string; wordCount: number }[] }>(functions, "authorHome");
+    const owned = query(collection(db, "documents"), where("ownerId", "==", uid), orderBy("updatedAt", "desc"));
+    Promise.all([getDocs(owned), home({})]).then(([snapshots, activity]) => {
+      if (!active) return;
+      const docs = snapshots.docs.flatMap(snapshot => {
+        if (snapshot.get("deleting")) return [];
+        const parsed = DocumentSchema.safeParse({ ...snapshot.data(), id: snapshot.id });
+        return parsed.success ? [discoveryCard(parsed.data)] : [];
+      });
+      const { sessions } = activity.data;
+      const today = localDateKey(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
       setDocuments(docs);
-
-      const totalWords     = sessions.reduce((acc, s) => acc + s.words_added, 0);
-      const publishedCount = docs.filter((d) => d.content_state === "public").length;
-      const currentStreak  = computeCurrentStreak(sessions.map((s) => s.session_date));
-
-      setStats({ currentStreak, totalWords, publishedCount });
-    }).catch(() => {
-      setFetchError(true);
-    }).finally(() => {
-      setLoading(false);
-    });
-  }, [profile]);
+      setStats({
+        totalWords: sessions.reduce((total, session) => total + session.wordCount, 0),
+        publishedCount: docs.filter(document => document.content_state === "public").length,
+        currentStreak: computeStreaks(sessions, today).current,
+      });
+    }).catch(() => { if (active) setFetchError(true); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [uid]);
 
   if (!profile) return null;
 

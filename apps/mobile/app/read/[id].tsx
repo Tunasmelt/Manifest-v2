@@ -26,7 +26,6 @@ import { readerHighlightRow, sendReaderActivity, type ReaderHighlightRow } from 
 import { readerPaperTones } from "@manifest/config/theme";
 import { readerBlockText } from "@manifest/types";
 import { mobileFirebase } from "@/lib/firebase";
-import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 
 
@@ -136,7 +135,6 @@ export default function MobileReaderScreen() {
   const [pages, setPages]       = useState<Page[]>([]);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
-  const [isLegacy, setLegacy] = useState(false);
   const [initialIndex, setInitialIndex] = useState(0);
   const [bookmarked, setBookmarked] = useState(false);
   const [bookmarkPending, setBookmarkPending] = useState(false);
@@ -153,7 +151,7 @@ export default function MobileReaderScreen() {
   const [showChrome, setShowChrome]   = useState(true);
 
   const chromeTimer  = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const canSave = !!user && token === undefined && !isLegacy;
+  const canSave = !!user && token === undefined;
 
   const toneConfig = TONES[tone];
   const totalPages = pages.length;
@@ -185,7 +183,6 @@ export default function MobileReaderScreen() {
     async function fetchData() {
       setLoading(true);
       setError(null);
-      setLegacy(false);
       setDoc(null);
       setPages([]);
       setHighlights([]);
@@ -197,51 +194,21 @@ export default function MobileReaderScreen() {
       setBookmarked(false);
 
       try {
-        try {
-          const { functions } = mobileFirebase();
-          const { document, pages: firebasePages } = await openReaderDocument(functions, readerId, token);
-          if (active) {
-            setDoc({ title: document.title, isPublic: document.contentState === "public" });
-            setPages(firebasePages);
-            if (userId && token === undefined) {
-              const state = await sendReaderActivity(functions, { kind: "state", documentId: readerId });
-              if (active) {
-                const index = Math.max(0, (state.pageNumber ?? 1) - 1);
-                setInitialIndex(index);
-                setCurrentPage(index);
-                setBookmarked(state.bookmarked);
-                setHighlights(state.highlights.map(readerHighlightRow));
-              }
+        const { functions } = mobileFirebase();
+        const { document, pages: firebasePages } = await openReaderDocument(functions, readerId, token);
+        if (active) {
+          setDoc({ title: document.title, isPublic: document.contentState === "public" });
+          setPages(firebasePages);
+          if (userId && token === undefined) {
+            const state = await sendReaderActivity(functions, { kind: "state", documentId: readerId });
+            if (active) {
+              const index = Math.max(0, (state.pageNumber ?? 1) - 1);
+              setInitialIndex(index);
+              setCurrentPage(index);
+              setBookmarked(state.bookmarked);
+              setHighlights(state.highlights.map(readerHighlightRow));
             }
           }
-          return;
-        } catch (error) {
-          if ((error as { kind?: string })?.kind !== "not-found") throw error;
-        }
-
-        if (token) await supabase.rpc("set_draft_token", { token_value: token }).maybeSingle();
-
-        const { data: document, error: docError } = await supabase
-          .from("documents").select("title, owner_id, content_state, draft_token").eq("id", readerId).single();
-        if (docError || !document) throw new Error("Document not found.");
-        const isOwner = userId === document.owner_id;
-        if ((token !== undefined && (document.content_state !== "draft" || token !== document.draft_token))
-          || (document.content_state !== "public" && !isOwner && !token)) {
-          throw new Error("Document unavailable.");
-        }
-
-        const { data: legacyPages, error: pageError } = await supabase
-          .from("pages").select("id, content").eq("document_id", readerId).order("position", { ascending: true });
-        if (pageError) throw new Error("Could not load pages.");
-        if (!active) return;
-        setDoc({ title: document.title, isPublic: document.content_state === "public" });
-        setPages(legacyPages ?? []);
-        setLegacy(true);
-
-        if (userId) {
-          const { data } = await supabase.from("highlights").select("*")
-            .eq("document_id", readerId).eq("user_id", userId);
-          if (active) setHighlights(data ?? []);
         }
       } catch {
         if (active) setError("This document is unavailable.");
@@ -255,13 +222,13 @@ export default function MobileReaderScreen() {
   }, [id, token, user?.id, authLoading]);
 
   useEffect(() => {
-    if (!id || isLegacy || !doc?.isPublic || token !== undefined) return;
+    if (!id || !doc?.isPublic || token !== undefined) return;
     let active = true;
     sendReaderInteraction(mobileFirebase().functions, { kind: "listPolls", documentId: id })
       .then(result => { if (active) setPolls(result); })
       .catch(() => { if (active) setPollError(true); });
     return () => { active = false; };
-  }, [id, doc, isLegacy, token, user?.id]);
+  }, [id, doc, token, user?.id]);
 
   async function vote(poll: Poll, optionId: string) {
     if (!canSave || !id || pendingPoll) return;
@@ -304,37 +271,21 @@ export default function MobileReaderScreen() {
   async function saveHighlight(
     pageId: string, blockId: string | undefined, start: number, end: number, selectedText: string, color: HighlightColor,
   ) {
-    if (!user || !id) return;
+    if (!canSave || !id || blockId === undefined) return;
     try {
-      if (isLegacy) {
-        const { data, error: saveError } = await supabase.from("highlights").insert({
-          user_id: user.id, document_id: id, page_id: pageId, start_offset: start,
-          end_offset: end, selected_text: selectedText, color,
-        }).select().single();
-        if (saveError) throw saveError;
-        if (data) setHighlights((previous) => [...previous, data]);
-      } else if (canSave && blockId !== undefined) {
-        const highlight = await sendReaderActivity(mobileFirebase().functions, {
-          kind: "highlight", documentId: id, pageId, blockId, startOffset: start, endOffset: end, quote: selectedText, color,
-        });
-        setHighlights((previous) => [...previous, readerHighlightRow(highlight)]);
-      }
+      const highlight = await sendReaderActivity(mobileFirebase().functions, {
+        kind: "highlight", documentId: id, pageId, blockId, startOffset: start, endOffset: end, quote: selectedText, color,
+      });
+      setHighlights(previous => [...previous, readerHighlightRow(highlight)]);
     } catch {
       Alert.alert("Could not save the highlight.");
     }
   }
 
   async function deleteHighlight(highlightId: string) {
-    if (!user || !id) return;
+    if (!canSave || !id) return;
     try {
-      if (isLegacy) {
-        const { error: deleteError } = await supabase.from("highlights").delete().eq("id", highlightId).eq("user_id", user.id);
-        if (deleteError) throw deleteError;
-      } else if (canSave) {
-        await sendReaderActivity(mobileFirebase().functions, { kind: "remove", documentId: id, highlightId });
-      } else {
-        return;
-      }
+      await sendReaderActivity(mobileFirebase().functions, { kind: "remove", documentId: id, highlightId });
       setHighlights((previous) => previous.filter((highlight) => highlight.id !== highlightId));
     } catch {
       Alert.alert("Could not remove the highlight.");
@@ -415,7 +366,6 @@ export default function MobileReaderScreen() {
             fontSize={fontSize}
             screenWidth={SCREEN_W}
             insets={insets}
-            isFirstPage={index === 0}
             onTap={showChromeTemporarily}
             highlights={highlights.filter((h) => h.page_id === page.id)}
             onHighlight={(blockId, start, end, text, color) => void saveHighlight(page.id, blockId, start, end, text, color)}
@@ -424,8 +374,7 @@ export default function MobileReaderScreen() {
             polls={polls.filter(poll => poll.afterPageIndex === index)}
             pollError={pollError && index === currentPage}
             onVote={canSave && !pendingPoll ? vote : undefined}
-            isLegacy={isLegacy}
-            isAuthenticated={(isLegacy && !!user) || canSave}
+            isAuthenticated={canSave}
           />
         )}
         getItemLayout={(_, index) => ({ length: SCREEN_W, offset: SCREEN_W * index, index })}
@@ -436,7 +385,7 @@ export default function MobileReaderScreen() {
         <CommentsSheet
           key={commentTarget.pageId + ":" + commentTarget.blockId}
           visible documentId={id} pageId={commentTarget.pageId} blockId={commentTarget.blockId}
-          isLegacy={isLegacy} onClose={() => setCommentTarget(null)}
+          onClose={() => setCommentTarget(null)}
         />
       )}
 
@@ -499,7 +448,6 @@ function PageView({
   fontSize,
   screenWidth,
   insets,
-  isFirstPage,
   onTap,
   highlights,
   onHighlight,
@@ -508,7 +456,6 @@ function PageView({
   polls,
   pollError,
   onVote,
-  isLegacy,
   isAuthenticated,
 }: {
   page:              Page;
@@ -516,7 +463,6 @@ function PageView({
   fontSize:          number;
   screenWidth:       number;
   insets:            { top: number; bottom: number };
-  isFirstPage:       boolean;
   onTap:             () => void;
   highlights:        HighlightRow[];
   onHighlight:       (blockId: string | undefined, start: number, end: number, text: string, color: HighlightColor) => void;
@@ -525,7 +471,6 @@ function PageView({
   polls: Poll[];
   pollError: boolean;
   onVote: ((poll: Poll, optionId: string) => void) | undefined;
-  isLegacy:          boolean;
   isAuthenticated:   boolean;
 }) {
   const content    = page.content as { blocks?: { type: string; content?: string; id: string }[] } | null;
@@ -535,10 +480,10 @@ function PageView({
   const ranges = textBlocks.map((block, index) => {
     if (index > 0) fullText += "\n\n";
     const start = fullText.length;
-    fullText += isLegacy ? extractPlainText(block.content ?? "") : readerBlockText(block.content ?? "");
+    fullText += readerBlockText(block.content ?? "");
     return { blockId: block.id, start, end: fullText.length };
   });
-  const visibleHighlights = isLegacy ? highlights : highlights.flatMap((highlight) => {
+  const visibleHighlights = highlights.flatMap((highlight) => {
     const range = ranges.find(({ blockId }) => highlight.block_id === blockId);
     if (!range || highlight.unanchored || range.start + highlight.end_offset > range.end) return [];
     return [{
@@ -569,9 +514,7 @@ function PageView({
     const selectedText = fullText.slice(selection.start, selection.end);
     if (selectedText.trim()) {
       const range = ranges.find(({ start, end }) => selection.start >= start && selection.end <= end);
-      if (isLegacy) {
-        onHighlight(undefined, selection.start, selection.end, selectedText, color);
-      } else if (range) {
+      if (range) {
         onHighlight(range.blockId, selection.start - range.start, selection.end - range.start, selectedText, color);
       }
     }
@@ -688,49 +631,25 @@ function PageView({
                 pointerEvents="none"
               >
                 <Text style={{ color: toneConfig.fg, fontSize, lineHeight: fontSize * 1.7 }}>
-                  {isLegacy && isFirstPage && segments[0]!.text.length > 0 && !segments[0]!.highlight ? (
-                    <>
-                      <Text style={{ backgroundColor: "transparent" }}>
-                        <Text style={{ fontSize: fontSize * 3.2, lineHeight: fontSize * 2.8, fontWeight: "700" }}>
-                          {segments[0]!.text[0]}
-                        </Text>
-                        {segments.map((seg, i) => {
-                          if (i === 0) {
-                            return (
-                              <Text key={i} style={seg.highlight ? { backgroundColor: HIGHLIGHT_COLORS.find((c) => c.id === seg.highlight)?.bg } : undefined}>
-                                {seg.text.slice(1)}
-                              </Text>
-                            );
-                          }
-                          return (
-                            <Text key={i} style={seg.highlight ? { backgroundColor: HIGHLIGHT_COLORS.find((c) => c.id === seg.highlight)?.bg } : undefined}>
-                              {seg.text}
-                            </Text>
-                          );
-                        })}
-                      </Text>
-                    </>
-                  ) : (
-                    segments.map((seg, i) => (
-                      <Text
-                        key={i}
-                        style={seg.highlight
-                          ? { backgroundColor: HIGHLIGHT_COLORS.find((c) => c.id === seg.highlight)?.bg }
+                  {segments.map((seg, i) => (
+                    <Text
+                      key={i}
+                      style={seg.highlight
+                        ? { backgroundColor: HIGHLIGHT_COLORS.find((c) => c.id === seg.highlight)?.bg }
+                        : undefined
+                      }
+                      onPress={
+                        seg.highlight
+                          ? () => {
+                              const hl = visibleHighlights.find((h) => h.color === seg.highlight && fullText.slice(h.start_offset, h.end_offset) === seg.text);
+                              if (hl) { setTappedHighlight(hl); setShowPicker(true); }
+                            }
                           : undefined
-                        }
-                        onPress={
-                          seg.highlight
-                            ? () => {
-                                const hl = visibleHighlights.find((h) => h.color === seg.highlight && fullText.slice(h.start_offset, h.end_offset) === seg.text);
-                                if (hl) { setTappedHighlight(hl); setShowPicker(true); }
-                              }
-                            : undefined
-                        }
-                      >
-                        {seg.text}
-                      </Text>
-                    ))
-                  )}
+                      }
+                    >
+                      {seg.text}
+                    </Text>
+                  ))}
                 </Text>
               </View>
 

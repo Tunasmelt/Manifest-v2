@@ -33,7 +33,6 @@ Authors fill image zones and set avatars with images stored safely in Cloud Stor
 - packages/db/src/storage.ts (planned)
 - functions/src/avatars.ts (planned)
 - apps/web/lib/actions/storage.ts
-- apps/web/lib/validate-image.ts
 - apps/web/components/editor/canvas/ImageZoneBlock.tsx
 - apps/mobile/app/(tabs)/profile/edit.tsx
 - packages/db/package.json

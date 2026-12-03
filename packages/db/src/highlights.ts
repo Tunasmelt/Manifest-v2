@@ -1,12 +1,20 @@
 import { httpsCallable, type Functions } from "firebase/functions";
 import type { HighlightColor, HighlightInput, ReaderHighlight } from "@manifest/types";
-import type { Database } from "./types";
 import { DbError } from "./errors";
 
-export type ReaderHighlightRow = Database["public"]["Tables"]["highlights"]["Row"] & {
+export interface ReaderHighlightRow {
+  id: string;
+  user_id: string;
+  document_id: string;
+  page_id: string;
+  start_offset: number;
+  end_offset: number;
+  selected_text: string;
+  color: HighlightColor;
+  created_at: string;
   block_id?: string;
   unanchored?: boolean;
-};
+}
 
 export function readerHighlightRow(highlight: ReaderHighlight): ReaderHighlightRow {
   return {

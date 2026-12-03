@@ -31,7 +31,7 @@ function authInstance(): Auth {
 async function authenticate(
   signIn: (auth: Auth) => Promise<UserCredential>,
   next?: string | null,
-): Promise<{ error?: string }> {
+): Promise<{ error?: string; status?: "cancelled" }> {
   try {
     const auth = authInstance();
     const { user } = await signIn(auth);
@@ -48,7 +48,7 @@ async function authenticate(
     return {};
   } catch (error) {
     const code = (error as { code?: string } | null)?.code;
-    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return {};
+    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return { status: "cancelled" };
     if (code === "auth/invalid-credential") return { error: "The email or password is incorrect." };
     if (code === "auth/email-already-in-use") return { error: "An account with that email already exists." };
     if (code === "auth/weak-password") return { error: "Choose a stronger password." };
@@ -74,12 +74,12 @@ export function signInWithGoogle(next?: string) {
   return authenticate((auth) => signInWithPopup(auth, new GoogleAuthProvider()), next);
 }
 
-export async function resetPassword(form: FormData): Promise<{ error?: string }> {
+export async function resetPassword(form: FormData): Promise<{ error?: string; status?: "reset-requested" }> {
   try {
     await sendPasswordResetEmail(authInstance(), String(form.get("email") ?? "").trim());
-    return {};
+    return { status: "reset-requested" };
   } catch (error) {
-    if ((error as { code?: string } | null)?.code === "auth/user-not-found") return {};
+    if ((error as { code?: string } | null)?.code === "auth/user-not-found") return { status: "reset-requested" };
     return { error: "The password reset could not be requested. Please try again." };
   }
 }

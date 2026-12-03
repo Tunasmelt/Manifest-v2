@@ -1,5 +1,6 @@
 "use client";
 
+import type { DocumentView } from "@/lib/view-types";
 import { useState, useEffect, useRef } from "react";
 import { useEditorStore } from "@manifest/db/stores/editor";
 import { useAutosave } from "@/hooks/use-autosave";
@@ -15,13 +16,12 @@ import { FocusMode } from "@/components/editor/FocusMode";
 import { Canvas } from "@/components/editor/canvas/Canvas";
 import { PageSidebar } from "@/components/editor/sidebar/PageSidebar";
 import { PollCreator } from "@/components/editor/PollCreator";
-import { createBrowserClient } from "@/lib/supabase/client";
-import type { Database } from "@manifest/db/types";
+import { loadFocusStreak } from "@/lib/actions/writing";
 import type { CanvasContent } from "@manifest/types";
 import type { Publication } from "@manifest/db/publish";
 
-type Document = Pick<Database["public"]["Tables"]["documents"]["Row"], "id" | "title" | "content_state" | "scheduled_publish_at" | "format" | "typography_preset" | "draft_token"> & { published_at?: string | null };
-type Page = Pick<Database["public"]["Tables"]["pages"]["Row"], "id" | "position"> & { content: unknown; updatedAt?: string };
+type Document = Pick<DocumentView, "id" | "title" | "content_state" | "scheduled_publish_at" | "format" | "typography_preset" | "draft_token"> & { published_at?: string | null };
+type Page = { id: string; position: number; content: unknown; updatedAt?: string };
 type TypographyPreset = NonNullable<Document["typography_preset"]>;
 
 type Props = {
@@ -82,39 +82,15 @@ export function EditorShell({ document: doc, initialPages, canPublish = true, co
 
   useAutosave(doc.id);
 
-  // Fetch streak count for focus mode ribbon (lazy — only when needed)
   useEffect(() => {
-    if (!focusMode || streak > 0) return;
-    const supabase = createBrowserClient();
-    const today = new Date();
-    const startStr = (() => {
-      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 21);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    })();
-    supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) return;
-      const { data: sessions } = await supabase
-        .from("writing_sessions")
-        .select("session_date")
-        .eq("user_id", data.user.id)
-        .gte("session_date", startStr)
-        .order("session_date", { ascending: true });
-      if (!sessions) return;
-      const dateSet = new Set(sessions.map((s) => s.session_date));
-      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-      const yest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-      const yesterStr = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, "0")}-${String(yest.getDate()).padStart(2, "0")}`;
-      const start = dateSet.has(todayStr) ? todayStr : dateSet.has(yesterStr) ? yesterStr : null;
-      if (!start) return;
-      let count = 0;
-      const cursor = new Date(start + "T12:00:00");
-      while (dateSet.has(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`)) {
-        count++;
-        cursor.setDate(cursor.getDate() - 1);
-      }
-      setStreak(count);
-    }).catch(() => {/* non-fatal */});
-  }, [focusMode, streak]);
+    if (!focusMode) return;
+    let active = true;
+    void loadFocusStreak(Intl.DateTimeFormat().resolvedOptions().timeZone).then(
+      (count) => { if (active) setStreak(count); },
+      (error) => { console.error("Unable to load the writing streak", error); },
+    );
+    return () => { active = false; };
+  }, [focusMode]);
 
   // Keyboard shortcut: Ctrl/Cmd+Shift+F → toggle focus mode
   useEffect(() => {

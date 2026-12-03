@@ -1,9 +1,9 @@
 "use client";
 
+import type { DocumentView } from "@/lib/view-types";
 import { useState } from "react";
-import type { Database } from "@manifest/db/types";
 
-type Document = Pick<Database["public"]["Tables"]["documents"]["Row"], "id" | "title" | "content_state">;
+type Document = Pick<DocumentView, "id" | "title" | "content_state">;
 
 type Props = {
   doc:          Document;

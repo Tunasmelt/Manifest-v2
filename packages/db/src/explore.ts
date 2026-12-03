@@ -22,7 +22,3 @@ export function discoveryCard(document: Omit<Document, "draftToken" | "collabora
       : null,
   };
 }
-
-export function hasFirebaseDiscovery(): boolean {
-  return Boolean(process.env.FIREBASE_PROJECT_ID ?? process.env.GCLOUD_PROJECT ?? process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
-}

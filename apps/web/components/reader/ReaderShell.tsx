@@ -1,5 +1,6 @@
 "use client";
 
+import type { DocumentView } from "@/lib/view-types";
 import { useState, useEffect, useCallback, useRef, useTransition } from "react";
 import { ReaderCanvas }    from "@/components/reader/ReaderCanvas";
 import { ReaderTopBar }    from "@/components/reader/ReaderToolbar";
@@ -11,10 +12,9 @@ import { createHighlight, deleteHighlight, updateHighlightColor } from "@/lib/ac
 import { saveReaderProgress, toggleBookmark } from "@/lib/actions/bookmarks";
 import { readerPaperTones } from "@manifest/config/theme";
 import type { ReaderHighlightRow } from "@manifest/db/highlights";
-import type { Database } from "@manifest/db/types";
 import type { CanvasContent } from "@manifest/types";
 
-type Document = Pick<Database["public"]["Tables"]["documents"]["Row"], "id" | "title" | "content_state" | "typography_preset" | "format">;
+type Document = Pick<DocumentView, "id" | "title" | "content_state" | "typography_preset" | "format">;
 type Page = { id: string; content: unknown };
 type Highlight = ReaderHighlightRow;
 type HighlightColor = Highlight["color"];
@@ -54,7 +54,6 @@ type Props = {
   userId:            string | null;
   initialHighlights: Highlight[];
   isBookmarked:      boolean;
-  firebaseReader?:   boolean;
   initialPage?:      number;
   initialPolls?:     PollData[];
   /** All selected_text values from ALL readers — passed to TopHighlights. */
@@ -76,7 +75,6 @@ export function ReaderShell({
   userId,
   initialHighlights,
   isBookmarked: initialBookmarked,
-  firebaseReader = false,
   initialPage = 1,
   initialPolls = [],
   allHighlightPassages = [],
@@ -123,7 +121,7 @@ export function ReaderShell({
     setTimeout(() => {
       // Step 2: swap content and jump to the incoming angle (no transition)
       setSpreadIndex(newIndex);
-      if (firebaseReader && userId) {
+      if (userId) {
         pendingProgress.current = pendingProgress.current
           .then(async () => { await saveReaderProgress(doc.id, newIndex * 2 + 1); })
           .catch(() => undefined);
@@ -143,7 +141,7 @@ export function ReaderShell({
         });
       });
     }, 150);
-  }, [doc.id, firebaseReader, userId]);
+  }, [doc.id, userId]);
 
   const goNext = useCallback(() => {
     if (currentSpread < totalSpreads - 1) navigate(currentSpread + 1, "next");
@@ -228,7 +226,7 @@ export function ReaderShell({
     startTransition(async () => {
       try {
         const result = await createHighlight({
-          documentId: doc.id, pageId, ...(firebaseReader && { blockId }),
+          documentId: doc.id, pageId, blockId,
           startOffset: start, endOffset: end, selectedText: text, color,
         });
         if ("data" in result) {
@@ -240,7 +238,7 @@ export function ReaderShell({
       }
       setHighlights((previous) => previous.filter((highlight) => highlight.id !== optimisticId));
     });
-  }, [doc.id, firebaseReader, userId]);
+  }, [doc.id, userId]);
 
   const handleTextSelect = useCallback((pageId: string, blockId: string, start: number, end: number, text: string, rect: DOMRect) => {
     if (!userId) return;
@@ -268,22 +266,22 @@ export function ReaderShell({
     }
     const { highlight } = pickerState;
     startTransition(async () => {
-      const result = await updateHighlightColor(highlight.id, color, firebaseReader ? doc.id : undefined);
+      const result = await updateHighlightColor(highlight.id, color, doc.id);
       if ("success" in result) {
         setHighlights((previous) => previous.map((item) => item.id === highlight.id ? { ...item, color } : item));
       }
     });
-  }, [doc.id, firebaseReader, pickerState, savePassage, userId]);
+  }, [doc.id, pickerState, savePassage, userId]);
 
   const handlePickerDelete = useCallback(() => {
     if (!pickerState || pickerState.mode !== "existing" || !userId) return;
     const { highlight } = pickerState;
     setPickerState(null);
     startTransition(async () => {
-      const result = await deleteHighlight(highlight.id, firebaseReader ? doc.id : undefined);
+      const result = await deleteHighlight(highlight.id, doc.id);
       if ("success" in result) setHighlights((previous) => previous.filter((item) => item.id !== highlight.id));
     });
-  }, [doc.id, firebaseReader, pickerState, userId]);
+  }, [doc.id, pickerState, userId]);
 
   const dismissPicker = useCallback(() => {
     setPickerState(null);
@@ -299,14 +297,14 @@ export function ReaderShell({
     setBookmarkPending(true);
     const prev = bookmarked;
     setBookmarked(!prev); // optimistic
-    const result = await toggleBookmark(doc.id, firebaseReader ? !prev : undefined).catch(() => ({ error: "Could not save bookmark." }));
+    const result = await toggleBookmark(doc.id, !prev).catch(() => ({ error: "Could not save bookmark." }));
     if ("error" in result) {
       setBookmarked(prev); // rollback
     } else {
       setBookmarked(result.bookmarked);
     }
     setBookmarkPending(false);
-  }, [userId, bookmarkPending, bookmarked, doc.id, firebaseReader]);
+  }, [userId, bookmarkPending, bookmarked, doc.id]);
 
   // ── Comments panel callbacks ─────────────────────────────────────────────────
   const handleCommentClick = useCallback((pageId: string, blockId: string) => {
@@ -324,28 +322,6 @@ export function ReaderShell({
 
   const handlePollUpdate = useCallback((updated: PollData) => {
     setPolls(prev => prev.map(poll => poll.id === updated.id ? updated : poll));
-  }, []);
-
-  const handleVoteChange = useCallback((pollId: string, optionId: string | null) => {
-    setPolls((prev) =>
-      prev.map((p) => {
-        if (p.id !== pollId) return p;
-        const prevVoteId = p.myVotedOption;
-        return {
-          ...p,
-          myVotedOption: optionId,
-          options: p.options.map((o) => ({
-            ...o,
-            votes:
-              o.id === optionId
-                ? o.votes + 1
-                : o.id === prevVoteId
-                ? Math.max(0, o.votes - 1)
-                : o.votes,
-          })),
-        };
-      })
-    );
   }, []);
 
   const typefaceLabel = TYPEFACE_LABELS[doc.typography_preset ?? "novel"] ?? "SOURCE SERIF";
@@ -430,7 +406,7 @@ export function ReaderShell({
               commentCounts={commentCounts}
               onTextSelect={handleTextSelect}
               onHighlightClick={handleHighlightClick}
-              onCommentClick={!firebaseReader || doc.content_state === "public" ? handleCommentClick : undefined}
+              onCommentClick={doc.content_state === "public" ? handleCommentClick : undefined}
             />
           ) : (
             <div className="w-full h-full" />
@@ -463,7 +439,7 @@ export function ReaderShell({
               commentCounts={commentCounts}
               onTextSelect={handleTextSelect}
               onHighlightClick={handleHighlightClick}
-              onCommentClick={!firebaseReader || doc.content_state === "public" ? handleCommentClick : undefined}
+              onCommentClick={doc.content_state === "public" ? handleCommentClick : undefined}
             />
             <PageFooter index={rightPageIndex} title={doc.title} tone={toneConfig} right />
           </div>
@@ -507,11 +483,10 @@ export function ReaderShell({
                 <ChapterPoll
                   key={p.id}
                   poll={p}
-                  {...(firebaseReader && { documentId: doc.id })}
+                  documentId={doc.id}
                   onPollUpdate={handlePollUpdate}
                   tone={toneConfig}
                   userId={userId}
-                  onVoteChange={handleVoteChange}
                 />
               ))}
               {isLastSpread && allHighlightPassages.length > 0 && (

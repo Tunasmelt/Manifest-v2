@@ -1,10 +1,10 @@
 "use client";
 
+import type { ProfileView } from "@/lib/view-types";
 import { useState, useEffect, useTransition, useRef } from "react";
-import type { Database } from "@manifest/db/types";
 import { updateProfileData, uploadAvatar } from "@/lib/actions/profile";
 
-type Profile = Pick<Database["public"]["Tables"]["profiles"]["Row"], "username" | "display_name" | "avatar_url" | "bio">;
+type Profile = Pick<ProfileView, "username" | "display_name" | "avatar_url" | "bio">;
 type Section = "profile" | "writing" | "reading";
 
 const SECTIONS: { id: Section; label: string }[] = [

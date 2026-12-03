@@ -1,13 +1,13 @@
 "use client";
 
+import type { DocumentView } from "@/lib/view-types";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import type { Database } from "@manifest/db/types";
 import { DocumentCard } from "@/components/explore/DocumentCard";
 import { deleteDocument } from "@/lib/actions/documents";
 
 type Document = Pick<
-  Database["public"]["Tables"]["documents"]["Row"],
+  DocumentView,
   "id" | "title" | "format" | "word_count" | "page_count" | "cover_image_url" | "created_at" | "updated_at" | "content_state"
 >;
 

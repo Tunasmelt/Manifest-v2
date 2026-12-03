@@ -1,10 +1,10 @@
 "use client";
 
+import type { DocumentView } from "@/lib/view-types";
 import Image from "next/image";
-import type { Database } from "@manifest/db/types";
 
 type Document = Pick<
-  Database["public"]["Tables"]["documents"]["Row"],
+  DocumentView,
   "id" | "title" | "format" | "word_count" | "page_count" | "cover_image_url" | "created_at"
 > & { read_time_minutes?: number | null };
 

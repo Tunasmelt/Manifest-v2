@@ -1,4 +1,4 @@
-import type { ContentState } from '@manifest/types';
+type ContentState = "private" | "draft" | "public";
 
 export type TransitionResult = { ok: true } | { ok: false; reason: string };
 

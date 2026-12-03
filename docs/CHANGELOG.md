@@ -84,3 +84,9 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 
 - Recorded words added on the writer's local date in the same transaction that saves a page. Web and mobile use shared calendar-date streak logic.
 - Connected Studio groups, dashboard engagement counters, and the mobile Home writing activity and document summaries to Firebase.
+
+## 2026-12-03 — FEAT-014 Firebase-only cleanup
+
+- Removed the Supabase runtime, generated database types, migrations and dependencies. The web and mobile apps use their Firebase data paths directly.
+- Removed the AI assist route, editor panel and entry points.
+- Added executable workspace import, Firebase Admin boundary and fabricated fallback checks.

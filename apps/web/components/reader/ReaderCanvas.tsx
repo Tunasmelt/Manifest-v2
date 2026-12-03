@@ -1,14 +1,14 @@
 "use client";
 
+import type { CanvasFormat, TypographyPreset as ManifestTypographyPreset } from "@manifest/types";
 import { useMemo, useEffect, useRef, useCallback } from "react";
 import { readerBlockText, type CanvasContent, type CanvasBlock } from "@manifest/types";
 import type { ReaderHighlightRow } from "@manifest/db/highlights";
-import type { Database } from "@manifest/db/types";
 import { canvasFormats } from "@manifest/config/theme";
 import { HIGHLIGHT_COLOR_MAP } from "./HighlightPicker";
 
-type Format          = Database["public"]["Tables"]["documents"]["Row"]["format"];
-type TypographyPreset = Database["public"]["Tables"]["documents"]["Row"]["typography_preset"];
+type Format          = CanvasFormat;
+type TypographyPreset = ManifestTypographyPreset;
 type Highlight       = ReaderHighlightRow;
 
 type Props = {
@@ -36,7 +36,6 @@ const PRESET_FONT_FAMILY: Record<NonNullable<TypographyPreset>, string> = {
   magazine: "var(--font-sans)",     // Geist
 };
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 
 export function ReaderCanvas({
   page,
@@ -153,12 +152,11 @@ function ReaderBlock({
     );
   }
 
-  if (block.type === "image" && (block.imageUrl || block.storagePath)) {
-    const imageUrl = block.imageUrl ?? `${SUPABASE_URL}/storage/v1/object/public/document-images/${block.storagePath}`;
+  if (block.type === "image" && block.imageUrl) {
     return (
       <div className="absolute overflow-hidden" style={{ ...style, height: `${block.height}%` }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={imageUrl} alt={block.alt ?? ""} className="w-full h-full object-cover" loading="lazy" />
+        <img src={block.imageUrl} alt={block.alt ?? ""} className="w-full h-full object-cover" loading="lazy" />
       </div>
     );
   }
