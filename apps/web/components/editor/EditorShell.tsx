@@ -26,12 +26,13 @@ type TypographyPreset = NonNullable<Document["typography_preset"]>;
 
 type Props = {
   document: Document;
+  viewerUid: string;
   initialPages: Page[];
   canPublish?: boolean;
   collaborators?: ComponentProps<typeof CollaboratorPanel>["initial"];
 };
 
-export function EditorShell({ document: doc, initialPages, canPublish = true, collaborators }: Props) {
+export function EditorShell({ document: doc, viewerUid, initialPages, canPublish = true, collaborators }: Props) {
   const [title, setTitle]               = useState(doc.title);
   const titleRef                        = useRef(doc.title);
   const [metadataError, setMetadataError] = useState(false);
@@ -80,7 +81,7 @@ export function EditorShell({ document: doc, initialPages, canPublish = true, co
     return () => clearTimeout(t);
   }, [title, doc.id]);
 
-  useAutosave(doc.id);
+  useAutosave(doc.id, viewerUid);
 
   useEffect(() => {
     if (!focusMode) return;

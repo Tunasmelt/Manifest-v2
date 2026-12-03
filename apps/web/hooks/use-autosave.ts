@@ -1,19 +1,52 @@
 "use client";
 
 import { useEffect } from "react";
-import { useEditorStore, type StorePage } from "@manifest/db/stores/editor";
+import { useEditorStore, type SaveStatus, type StorePage } from "@manifest/db/stores/editor";
 import { savePageContent } from "@/lib/actions/documents";
+import { pageDraftStatus, readPageDrafts, writePageDrafts, type PageDraft } from "@/lib/editor-drafts";
 
 const AUTOSAVE_DELAY_MS = 3000;
 
-export function useAutosave(documentId: string) {
+export function useAutosave(documentId: string, viewerUid: string) {
   useEffect(() => {
-    const pending = new Map<string, StorePage>();
-    const revisions = new Map<string, string>();
+    const pending = new Map<string, PageDraft>();
+    const conflicts = new Set<string>();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let saving = false;
     let stopped = false;
-    const { setSaveStatus } = useEditorStore.getState();
+    const { pages, setPages, setSaveStatus } = useEditorStore.getState();
+
+    function persist() {
+      try {
+        writePageDrafts(window.sessionStorage, viewerUid, documentId, [...pending.values()]);
+      } catch {
+        // Saving and the unload guard still use the in-memory drafts.
+      }
+    }
+
+    function showStatus(status: SaveStatus) {
+      setSaveStatus(conflicts.size ? "conflict" : status);
+    }
+
+    try {
+      for (const draft of readPageDrafts(window.sessionStorage, viewerUid, documentId)) {
+        const status = pageDraftStatus(draft, pages.find(({ id }) => id === draft.id));
+        if (status === "saved") continue;
+        pending.set(draft.id, draft);
+        if (status === "conflict") conflicts.add(draft.id);
+      }
+      persist();
+    } catch {
+      // The editor can still save edits when session storage is blocked.
+    }
+    if (pending.size) {
+      setPages(pages.map((page) => {
+        const draft = pending.get(page.id);
+        return draft ? { ...page, content: draft.content } : page;
+      }));
+      showStatus(navigator.onLine ? "unsaved" : "offline");
+      schedule();
+    }
 
     function schedule() {
       clearTimeout(timer);
@@ -21,67 +54,95 @@ export function useAutosave(documentId: string) {
     }
 
     async function save() {
-      if (stopped || saving || pending.size === 0) return;
+      if (stopped || saving) return;
+      const batch = [...pending.values()].filter(({ id }) => !conflicts.has(id));
+      if (!batch.length) return;
       if (!navigator.onLine) {
-        setSaveStatus("offline");
+        showStatus("offline");
         return;
       }
       saving = true;
-      setSaveStatus("saving");
-      let failed = false;
-      const batch = [...pending];
-      for (const [id, page] of batch) {
-        if (stopped || pending.get(id) !== page) continue;
+      showStatus("saving");
+      let failure: SaveStatus | undefined;
+      const failed = new Set<PageDraft>();
+      for (const draft of batch) {
+        const { id, content, baseUpdatedAt } = draft;
+        if (stopped || pending.get(id) !== draft) continue;
+        const page = useEditorStore.getState().pages.find((page) => page.id === id);
+        if (!page) continue;
         try {
           const result = await savePageContent(
-            id, page.content, countWords(page.content), documentId, page.position, revisions.get(id) ?? page.updatedAt,
+            id, content, countWords(content), documentId, page.position, baseUpdatedAt,
             Intl.DateTimeFormat().resolvedOptions().timeZone,
           );
           if (stopped) return;
-          if (result.error) {
-            failed = true;
-            setSaveStatus(result.kind === "network" || !navigator.onLine ? "offline" : "error");
+          const current = pending.get(id);
+          if (!current) continue;
+          if (result.kind === "conflict" || result.kind === "not-found") {
+            conflicts.add(id);
+            continue;
+          }
+          const { updatedAt } = result;
+          if (result.error || !updatedAt) {
+            failed.add(draft);
+            failure = result.kind === "network" || !navigator.onLine ? "offline" : "error";
+            continue;
+          }
+          if (current === draft || pageDraftStatus(current, { content, updatedAt }) === "saved") {
+            pending.delete(id);
           } else {
-            if (result.updatedAt) revisions.set(id, result.updatedAt);
-            if (pending.get(id) === page) pending.delete(id);
+            pending.set(id, { ...current, baseUpdatedAt: updatedAt });
+          }
+          persist();
+          const state = useEditorStore.getState();
+          if (state.documentId === documentId) {
+            setPages(state.pages.map((page) => page.id === id ? { ...page, updatedAt } : page));
           }
         } catch {
           if (stopped) return;
-          failed = true;
-          setSaveStatus(navigator.onLine ? "error" : "offline");
+          failed.add(draft);
+          failure = navigator.onLine ? "error" : "offline";
         }
       }
       saving = false;
       if (stopped) return;
-      if (!pending.size) setSaveStatus("saved");
-      else if (!failed || [...pending].some(([id, page]) => !batch.some(([savedId, savedPage]) => id === savedId && page === savedPage))) schedule();
+      showStatus(pending.size ? failure ?? "unsaved" : "saved");
+      if ([...pending.values()].some((draft) => !conflicts.has(draft.id) && !failed.has(draft))) schedule();
     }
 
     const unsubscribe = useEditorStore.subscribe((state, previous) => {
       if (state.documentId !== documentId || state.pages === previous.pages) return;
       const previousById = new Map(previous.pages.map((page) => [page.id, page]));
       const currentIds = new Set(state.pages.map(({ id }) => id));
+      let changed = false;
       for (const id of pending.keys()) {
-        if (!currentIds.has(id)) pending.delete(id);
+        if (previousById.has(id) && !currentIds.has(id)) {
+          pending.delete(id);
+          conflicts.delete(id);
+          changed = true;
+        }
       }
       let edited = false;
       for (const page of state.pages) {
         const before = previousById.get(page.id);
         if (before && before.content !== page.content) {
-          pending.set(page.id, page);
+          const baseUpdatedAt = pending.get(page.id)?.baseUpdatedAt ?? before.updatedAt ?? "";
+          pending.set(page.id, { id: page.id, content: page.content, baseUpdatedAt });
+          if (!baseUpdatedAt) conflicts.add(page.id);
           edited = true;
         }
       }
+      if (changed || edited) persist();
       if (edited) {
-        if (!navigator.onLine) setSaveStatus("offline");
-        else schedule();
+        showStatus(navigator.onLine ? "unsaved" : "offline");
+        if (navigator.onLine) schedule();
       } else if (!pending.size && !saving && previousById.size > state.pages.length) {
-        setSaveStatus("saved");
+        showStatus("saved");
       }
     });
 
     function markOffline() {
-      if (pending.size) setSaveStatus("offline");
+      if (pending.size) showStatus("offline");
     }
 
     function warnUnsaved(event: BeforeUnloadEvent) {
@@ -101,7 +162,7 @@ export function useAutosave(documentId: string) {
       window.removeEventListener("offline", markOffline);
       window.removeEventListener("beforeunload", warnUnsaved);
     };
-  }, [documentId]);
+  }, [documentId, viewerUid]);
 }
 
 function countWords(content: StorePage["content"]): number {

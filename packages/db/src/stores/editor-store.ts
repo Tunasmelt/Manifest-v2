@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { CanvasBlock, CanvasContent, CanvasFormat, HighlightBlock, ImageZoneBlock, QuoteBlock, TextBlock, TypographyPreset } from "@manifest/types";
 
-export type SaveStatus = "saved" | "saving" | "unsaved" | "offline" | "error";
+export type SaveStatus = "saved" | "saving" | "unsaved" | "offline" | "error" | "conflict";
 
 export type StorePage = {
   id: string;

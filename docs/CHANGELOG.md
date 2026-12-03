@@ -90,3 +90,8 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Removed the Supabase runtime, generated database types, migrations and dependencies. The web and mobile apps use their Firebase data paths directly.
 - Removed the AI assist route, editor panel and entry points.
 - Added executable workspace import, Firebase Admin boundary and fabricated fallback checks.
+
+## 2026-12-03 — FEAT-015 Same-tab page recovery
+
+- The web editor keeps unsaved page content in the current tab and can restore it after reload.
+- Recovered edits use the original Firebase page revision. The editor keeps stale content visible and labels the conflict.

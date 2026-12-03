@@ -8,13 +8,15 @@ const labels: Record<SaveStatus, string> = {
   unsaved: "Unsaved",
   offline: "Offline",
   error: "Save failed",
+  conflict: "Save conflict",
 };
 
 export function SaveIndicator({ status }: { status: SaveStatus }) {
-  const needsAttention = status === "error" || status === "offline";
+  const needsAttention = status === "error" || status === "offline" || status === "conflict";
   return (
     <span
       role="status"
+      title={status === "conflict" ? "A page changed in Firebase. Recovered edits are kept in this tab." : undefined}
       className={`text-xs shrink-0 select-none ${status === "saving" ? "animate-pulse" : ""}`}
       style={{
         color: needsAttention || status === "saving" ? "#D4A24C" : "#8A8275",

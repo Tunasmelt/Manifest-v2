@@ -30,7 +30,8 @@ export default async function EditorPage({ params }: Props) {
   ]) : [null, []];
   return (
     <EditorShell
-      key={id}
+      key={`${account.uid}:${id}`}
+      viewerUid={account.uid}
       document={{
         id: document.id,
         title: document.title,
