@@ -50,6 +50,7 @@ An author can use Firebase sign-in to create, reopen, and save a text document t
 - apps/web/lib/actions/documents.ts
 - apps/web/app/(editor)/editor/[id]/page.tsx
 - apps/web/components/editor/EditorShell.tsx
+- apps/web/components/editor/SaveIndicator.tsx
 - apps/web/components/editor/canvas/Canvas.tsx
 - apps/web/components/editor/sidebar/PageSidebar.tsx
 - apps/mobile/lib/neon-editor.ts (planned)
