@@ -84,3 +84,10 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - `pnpm check:architecture` passed on the workspace. Intentional bad fixtures also confirmed that upward imports, direct and transitive client access to Firebase Admin, and fabricated catch results are rejected.
 - The production web build, both app typechecks, Functions build, and Android JavaScript export passed. Chrome against the production web build exercised the demo Firebase flows for discovery, following, comments, polls, anthologies, writing sessions, Studio and dashboard. Mobile Firebase callables passed local checks. The Functions emulator used Node 26 and the build targets Node 22.
 - All verification used local `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-013`.
+
+## FEAT-015 review
+
+- Solo Harness accepted source commit `684a252` on `feat/feat-015` against `FEAT-015-b1`. All four frozen cases and 30 unit tests passed. The full regression suite passed all 138 tests.
+- Chrome checked that a same-tab reload recovered unsent text, synced it through the Firebase revision check, and kept a stale draft visible while Firestore retained the newer text.
+- Recovery covers existing page content in the web editor. The roadmap leaves offline navigation and mobile editing for later slices.
+- Both app typechecks, the Functions build, and architecture checks passed. Verification used the `demo-manifest` Firebase emulators. The live project remains on Spark. The branch is based on `feat/feat-014`.
