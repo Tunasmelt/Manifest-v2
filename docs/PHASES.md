@@ -5,5 +5,5 @@
 - Phase 3 — Reading and discovery: FEAT-009, FEAT-010
 - Phase 4 — Interaction: FEAT-011, FEAT-012, FEAT-013
 - Phase 5 — Cleanup: FEAT-014
-- Phase 6 — Offline recovery: FEAT-015
-- Later (not specified yet): offline navigation and mobile editing, notifications, ePub export, soundscapes, discover-similar, mobile canvas editor steps 2–5, Next 16 / Expo 54 upgrade
+- Phase 6 — Offline recovery: FEAT-015, FEAT-016
+- Later (not specified yet): offline navigation, notifications, ePub export, soundscapes, discover-similar, mobile canvas editor steps 2–5, Next 16 / Expo 54 upgrade

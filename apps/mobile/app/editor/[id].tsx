@@ -8,19 +8,23 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  AppState,
   BackHandler,
   ScrollView,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { sendPublicationTransition } from "@manifest/db/publish";
 import { useAuth } from "@/lib/auth-context";
+import { buildPageContent, getPageText, readTextDrafts, textDraftStatus, writeTextDrafts, type TextDraft } from "@/lib/editor-drafts";
 import { mobileFirebase } from "@/lib/firebase";
 import { readDocument, sendDocumentCommand } from "@manifest/db/documents";
 import { listDocumentPages } from "@manifest/db/pages";
+import { DbError } from "@manifest/db";
 import type { CanvasContent, ContentState, Document, Page, TypographyPreset as Preset } from "@manifest/types";
 
-type SaveStatus = "saved" | "saving" | "unsaved" | "offline" | "error";
+type SaveStatus = "saved" | "saving" | "unsaved" | "offline" | "error" | "conflict";
 
 const SAVE_LABEL: Record<SaveStatus, string> = {
   saved: "Saved",
@@ -28,6 +32,7 @@ const SAVE_LABEL: Record<SaveStatus, string> = {
   unsaved: "Unsaved",
   offline: "Offline",
   error: "Save failed",
+  conflict: "Save conflict",
 };
 
 // ── Content state config ──────────────────────────────────────────────────────
@@ -94,66 +99,6 @@ const PRESET_LINE_HEIGHT: Record<Preset, number> = {
   magazine: 1.55,
 };
 
-// ── TipTap JSON compatibility helpers ─────────────────────────────────────────
-//
-// The web canvas stores text blocks as TipTap JSON strings.
-// Mobile reads and writes the same format so both editors stay in sync.
-
-// Fix 7 + 8: handle hardBreak nodes when extracting, and emit them when
-// serialising so that single newlines round-trip correctly between mobile
-// (plain text) and web (TipTap HTML renderer).
-
-function extractTextNode(node: unknown): string {
-  if (!node || typeof node !== "object") return "";
-  const n = node as { type?: string; text?: string; content?: unknown[] };
-  // Fix 7: hardBreak → "\n" so soft returns are preserved on mobile read
-  if (n.type === "hardBreak") return "\n";
-  if (n.text) return n.text;
-  if (Array.isArray(n.content)) {
-    const sep = n.type === "paragraph" ? "\n\n" : "";
-    return n.content.map(extractTextNode).join(sep);
-  }
-  return "";
-}
-
-/** TipTap JSON string → plain text for editing */
-function tipTapToPlain(json: string): string {
-  try {
-    return extractTextNode(JSON.parse(json)).trim();
-  } catch {
-    return json; // already plain text — fallback for older/corrupted blocks
-  }
-}
-
-/** Plain text → TipTap JSON string.
- *
- * Fix 8: single \n → hardBreak node so soft returns survive a web render.
- * Double+ \n → paragraph break (unchanged).
- */
-function plainToTipTap(text: string): string {
-  const paragraphs = text
-    .split(/\n{2,}/)
-    .map((para) => para.trim())
-    .filter(Boolean)
-    .map((para) => {
-      const lines = para.split("\n");
-      const content: unknown[] = [];
-      lines.forEach((line, i) => {
-        if (line) content.push({ type: "text", text: line });
-        // insert hardBreak between lines (not after the last one)
-        if (i < lines.length - 1) content.push({ type: "hardBreak" });
-      });
-      return { type: "paragraph", content };
-    });
-
-  return JSON.stringify({
-    type:    "doc",
-    content: paragraphs.length > 0 ? paragraphs : [{ type: "paragraph" }],
-  });
-}
-
-// ── Page content helpers ──────────────────────────────────────────────────────
-
 const BLOCK_ICON: Record<string, string> = {
   image: "🖼",
   quote: "❝",
@@ -170,26 +115,6 @@ function getNonTextBlocks(content: CanvasContent) {
   return content.blocks.filter((block) => block.type !== "text");
 }
 
-function getPageText(content: CanvasContent): string {
-  const block = content.blocks.find((item) => item.type === "text");
-  return block ? tipTapToPlain(block.content) : "";
-}
-
-function buildPageContent(content: CanvasContent, text: string): CanvasContent {
-  const existing = content.blocks.find((block) => block.type === "text");
-  const nextText = plainToTipTap(text);
-  if (existing) {
-    return { blocks: content.blocks.map((block) => block === existing ? { ...existing, content: nextText } : block) };
-  }
-  return { blocks: [{
-    id: "mobile-text",
-    type: "text",
-    content: nextText,
-    x: 0, y: 0, width: 100,
-    alignment: "left",
-  }, ...content.blocks] };
-}
-
 /** Count total words across an array of plain-text strings */
 function countWords(texts: string[]): number {
   return texts.join(" ").split(/\s+/).filter(Boolean).length;
@@ -200,9 +125,13 @@ function countWords(texts: string[]): number {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function MobileEditorScreen() {
-  const { id }   = useLocalSearchParams<{ id: string }>();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const { user, loading: authLoading } = useAuth();
-  const router   = useRouter();
+  return <Editor key={JSON.stringify([user?.id, id])} id={id} uid={user?.id} authLoading={authLoading} />;
+}
+
+function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined; authLoading: boolean }) {
+  const router = useRouter();
 
   // ── Document meta ──────────────────────────────────────────────────────────
   const [doc,          setDoc]          = useState<Document | null>(null);
@@ -221,7 +150,11 @@ export default function MobileEditorScreen() {
   const [loadError, setLoadError] = useState<string>();
   const [isStateChanging, setIsStateChanging] = useState(false);
   const pagesRef = useRef<Page[]>([]);
-  const pendingTexts = useRef(new Map<string, string>());
+  const pendingTexts = useRef(new Map<string, TextDraft>());
+  const conflicts = useRef(new Set<string>());
+  const [hasConflicts, setHasConflicts] = useState(false);
+  const draftWrite = useRef<Promise<boolean>>(Promise.resolve(false));
+  const mounted = useRef(false);
   const pendingTitle = useRef<string | undefined>(undefined);
   const pendingPreset = useRef<Preset | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -234,11 +167,28 @@ export default function MobileEditorScreen() {
     setPages(pagesRef.current);
   }
 
+  const persistDrafts = useCallback(() => {
+    if (!uid) return;
+    draftWrite.current = writeTextDrafts(AsyncStorage, uid, id, [...pendingTexts.current.values()]).then(
+      () => true,
+      () => false,
+    );
+  }, [id, uid]);
+
   const savePending = useCallback((): Promise<boolean> => {
     if (inFlight.current) return inFlight.current;
     const flush = async () => {
-      if (!pendingTexts.current.size && pendingTitle.current === undefined && pendingPreset.current === undefined) return true;
-      const functions = mobileFirebase().functions;
+      if (!pendingTexts.current.size && pendingTitle.current === undefined && pendingPreset.current === undefined) {
+        if (mounted.current) setSaveStatus("saved");
+        return true;
+      }
+      const { auth, functions } = mobileFirebase();
+      if (!mounted.current || !uid || auth.currentUser?.uid !== uid) return false;
+      const canSavePage = [...pendingTexts.current.keys()].some((pageId) => !conflicts.current.has(pageId));
+      if (!canSavePage && pendingTitle.current === undefined && pendingPreset.current === undefined) {
+        setSaveStatus("conflict");
+        return false;
+      }
       setSaveStatus("saving");
       const nextTitle = pendingTitle.current;
       const nextPreset = pendingPreset.current;
@@ -249,31 +199,52 @@ export default function MobileEditorScreen() {
           ...(nextTitle !== undefined && { title: nextTitle }),
           ...(nextPreset !== undefined && { typographyPreset: nextPreset }),
         });
+        if (!mounted.current) return false;
         if (pendingTitle.current === nextTitle) pendingTitle.current = undefined;
         if (pendingPreset.current === nextPreset) pendingPreset.current = undefined;
       }
-      for (const [pageId, text] of [...pendingTexts.current]) {
+      for (const [pageId, draft] of [...pendingTexts.current]) {
         const page = pagesRef.current.find((current) => current.id === pageId);
-        if (!page || pendingTexts.current.get(pageId) !== text) continue;
-        const savedPage = await sendDocumentCommand(functions, {
-          kind: "save", documentId: id, pageId,
-          blocks: buildPageContent(page.content, text).blocks,
-          expectedUpdatedAt: page.updatedAt,
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        });
+        if (!mounted.current || auth.currentUser?.uid !== uid) return false;
+        if (!page || conflicts.current.has(pageId) || pendingTexts.current.get(pageId) !== draft) continue;
+        let savedPage: Page;
+        try {
+          savedPage = await sendDocumentCommand(functions, {
+            kind: "save", documentId: id, pageId,
+            blocks: buildPageContent(page.content, draft.text).blocks,
+            expectedUpdatedAt: draft.baseUpdatedAt,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          });
+        } catch (error) {
+          if (!mounted.current) return false;
+          const { kind } = DbError.from(error);
+          if (kind !== "conflict" && kind !== "not-found") throw error;
+          if (!pendingTexts.current.has(pageId)) continue;
+          conflicts.current.add(pageId);
+          setHasConflicts(true);
+          continue;
+        }
+        if (!mounted.current) return false;
         replacePages((current) => current.map((item) => item.id === pageId ? { ...savedPage, position: item.position } : item));
-        if (pendingTexts.current.get(pageId) === text) pendingTexts.current.delete(pageId);
+        const latest = pendingTexts.current.get(pageId);
+        if (latest && textDraftStatus(latest, savedPage) !== "saved" && latest !== draft) {
+          pendingTexts.current.set(pageId, { ...latest, baseUpdatedAt: savedPage.updatedAt });
+        } else {
+          pendingTexts.current.delete(pageId);
+        }
+        persistDrafts();
       }
       const clean = !pendingTexts.current.size && pendingTitle.current === undefined && pendingPreset.current === undefined;
-      setSaveStatus(clean ? "saved" : "unsaved");
+      const onlyConflicts = ![...pendingTexts.current.keys()].some((pageId) => !conflicts.current.has(pageId));
+      setSaveStatus(clean ? "saved" : onlyConflicts && conflicts.current.size ? "conflict" : "unsaved");
       return clean;
     };
-    inFlight.current = flush().catch((error: { kind?: string }) => {
-      setSaveStatus(error.kind === "network" ? "offline" : "error");
+    inFlight.current = flush().catch((error: unknown) => {
+      if (mounted.current) setSaveStatus(DbError.from(error).kind === "network" ? "offline" : "error");
       return false;
     }).finally(() => { inFlight.current = null; });
     return inFlight.current;
-  }, [id]);
+  }, [id, uid, persistDrafts]);
 
   const scheduleSave = useCallback(() => {
     setSaveStatus("unsaved");
@@ -287,38 +258,57 @@ export default function MobileEditorScreen() {
 
   useEffect(() => {
     let current = true;
-    if (timer.current !== undefined) clearTimeout(timer.current);
-    pendingTexts.current.clear();
-    pendingTitle.current = undefined;
-    pendingPreset.current = undefined;
-    setLoading(true);
-    setLoadError(undefined);
-    setPageIndex(0);
+    mounted.current = true;
     if (authLoading) return;
-    if (!user) {
+    if (!uid) {
       setLoadError("Sign in to edit this document.");
       setLoading(false);
       return;
     }
+    const viewer = uid;
 
     async function load() {
       try {
         const { db, functions } = mobileFirebase();
         const [document, pages] = await Promise.all([readDocument(db, id), listDocumentPages(db, id)]);
-        if (document.ownerId !== user?.id && document.collaborators?.[user?.id ?? ""] !== "editor") {
+        if (document.ownerId !== viewer && document.collaborators?.[viewer] !== "editor") {
           throw new Error("You cannot edit this document.");
         }
         if (!current) return;
         const firstPage = pages.length ? undefined : await sendDocumentCommand(functions, { kind: "append", documentId: id });
         if (!current) return;
         const editorPages = firstPage ? [firstPage] : pages;
+        const texts = Object.fromEntries(editorPages.map((page) => [page.id, getPageText(page.content)]));
+        try {
+          const drafts = await readTextDrafts(AsyncStorage, viewer, id);
+          if (!current) return;
+          let acknowledged = false;
+          for (const draft of drafts) {
+            const page = editorPages.find((item) => item.id === draft.id);
+            const status = textDraftStatus(draft, page);
+            if (status === "saved") {
+              acknowledged = true;
+              continue;
+            }
+            pendingTexts.current.set(draft.id, draft);
+            if (status === "conflict") conflicts.current.add(draft.id);
+            if (page) texts[draft.id] = draft.text;
+          }
+          if (acknowledged) persistDrafts();
+          else if (pendingTexts.current.size) draftWrite.current = Promise.resolve(true);
+        } catch (error) {
+          console.error("Unable to read mobile draft storage", error);
+        }
+        if (!current) return;
         setDoc(document);
         setTitle(document.title);
         setPreset(document.typographyPreset);
         setContentState(document.contentState);
         replacePages(() => editorPages);
-        setEditedTexts(Object.fromEntries(editorPages.map((page) => [page.id, getPageText(page.content)])));
-        setSaveStatus("saved");
+        setEditedTexts(texts);
+        setHasConflicts(conflicts.current.size > 0);
+        if (pendingTexts.current.size) void savePending();
+        else setSaveStatus("saved");
       } catch {
         if (current) setLoadError("Couldn't open this document for editing.");
       } finally {
@@ -329,9 +319,17 @@ export default function MobileEditorScreen() {
     void load();
     return () => {
       current = false;
+      mounted.current = false;
       if (timer.current !== undefined) clearTimeout(timer.current);
     };
-  }, [id, user?.id, authLoading]);
+  }, [id, uid, authLoading, persistDrafts, savePending]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void savePending();
+    });
+    return () => subscription.remove();
+  }, [savePending]);
 
   const currentPage = pages[pageIndex] ?? null;
   const currentText = currentPage ? (editedTexts[currentPage.id] ?? "") : "";
@@ -340,10 +338,12 @@ export default function MobileEditorScreen() {
   const handleTextChange = useCallback((text: string) => {
     const page = pagesRef.current[pageIndex];
     if (!page) return;
-    pendingTexts.current.set(page.id, text);
+    const existing = pendingTexts.current.get(page.id);
+    pendingTexts.current.set(page.id, { id: page.id, text, baseUpdatedAt: existing?.baseUpdatedAt ?? page.updatedAt });
+    persistDrafts();
     setEditedTexts((previous) => ({ ...previous, [page.id]: text }));
     scheduleSave();
-  }, [pageIndex, scheduleSave]);
+  }, [pageIndex, persistDrafts, scheduleSave]);
 
   function handleTitleChange(text: string) {
     setTitle(text);
@@ -404,7 +404,17 @@ export default function MobileEditorScreen() {
     try {
       const activeSave = inFlight.current;
       if (activeSave) await activeSave;
-      if (!await savePending()) {
+      if (!mounted.current) return;
+      const saved = await savePending();
+      if (!mounted.current) return;
+      if (!saved) {
+        const persisted = draftWrite.current;
+        const savedLocally = route === "back" && await persisted;
+        if (!mounted.current) return;
+        if (savedLocally && persisted === draftWrite.current && pendingTitle.current === undefined && pendingPreset.current === undefined) {
+          router.back();
+          return;
+        }
         Alert.alert("Changes not saved", "Check the save status and try again.");
         return;
       }
@@ -452,7 +462,11 @@ export default function MobileEditorScreen() {
         onPress: async () => {
           try {
             await sendDocumentCommand(mobileFirebase().functions, { kind: "deletePage", documentId: id, pageId: page.id });
+            if (!mounted.current) return;
             pendingTexts.current.delete(page.id);
+            conflicts.current.delete(page.id);
+            setHasConflicts(conflicts.current.size > 0);
+            persistDrafts();
             replacePages((current) => current.filter((item) => item.id !== page.id).map((item, position) => ({ ...item, position })));
             setEditedTexts((previous) => {
               const { [page.id]: removed, ...remaining } = previous;
@@ -567,14 +581,16 @@ export default function MobileEditorScreen() {
           />
 
           {/* Save status */}
-          <Text
-            style={{
-              fontSize: 11,
-              color:    saveStatus === "saved" ? "#8A8275" : "#D4A24C",
-            }}
+          <Pressable
+            accessibilityRole={saveStatus === "offline" || saveStatus === "error" ? "button" : undefined}
+            accessibilityLabel={saveStatus === "offline" || saveStatus === "error" ? `${SAVE_LABEL[saveStatus]}. Retry save` : undefined}
+            disabled={saveStatus !== "offline" && saveStatus !== "error"}
+            onPress={() => void savePending()}
           >
-            {SAVE_LABEL[saveStatus]}
-          </Text>
+            <Text style={{ fontSize: 11, color: saveStatus === "saved" ? "#8A8275" : "#D4A24C" }}>
+              {saveStatus === "offline" || saveStatus === "error" ? "Retry save" : SAVE_LABEL[saveStatus]}
+            </Text>
+          </Pressable>
 
           {/* Content state pill (Fix 6: disabled while a change is in-flight) */}
           <Pressable
@@ -631,6 +647,14 @@ export default function MobileEditorScreen() {
             </Text>
           </Pressable>
         </View>
+
+        {hasConflicts && (
+          <Text accessibilityLiveRegion="polite" style={{ color: "#D4A24C", fontSize: 12, padding: 12 }}>
+            {currentPage && conflicts.current.has(currentPage.id)
+              ? "This page changed in Firebase. You can copy your draft from the editor."
+              : "A page changed in Firebase. The conflicting draft is kept on this device."}
+          </Text>
+        )}
 
         {/* ── Typography preset strip ──────────────────────────────────────── */}
         <View

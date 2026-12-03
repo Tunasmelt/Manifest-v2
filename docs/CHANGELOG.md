@@ -95,3 +95,8 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 
 - The web editor keeps unsaved page content in the current tab and can restore it after reload.
 - Recovered edits use the original Firebase page revision. The editor keeps stale content visible and labels the conflict.
+
+## 2026-12-03 — FEAT-016 Mobile page text recovery
+
+- The mobile editor stores unsaved page text on the device and can restore it when the same account reopens the document.
+- Compatible edits sync through the Firebase revision check. The editor labels conflicting text and keeps it available to copy.
