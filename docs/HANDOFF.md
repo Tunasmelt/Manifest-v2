@@ -76,3 +76,11 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - The local Functions emulator accepted a mobile editor save with its time zone and returned the author's sessions, document counts, and archive from `authorHome`. The callable denied a signed-out request. Both app typechecks, the Functions build and the Android JavaScript export passed.
 - REQ-061.a still needs on-device review of mobile Home after an editor save. Existing documents without highlight or poll vote counters display zero until a trusted mutation initializes those counters. The Functions emulator ran on Node 26 and the build targets Node 22.
 - Verification used only the `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-012`.
+
+## FEAT-014 review
+
+- Solo Harness verified source commit `7c72dff` on `feat/feat-014` against `FEAT-014-b1`. All six frozen cases and 29 unit tests passed. The full regression suite passed all 133 tests.
+- The cleanup removed the shipped Supabase clients, generated types, migrations, dependencies and lockfile entries, and the AI assist route, panel and triggers. An offline frozen install passed.
+- `pnpm check:architecture` passed on the workspace. Intentional bad fixtures also confirmed that upward imports, direct and transitive client access to Firebase Admin, and fabricated catch results are rejected.
+- The production web build, both app typechecks, Functions build, and Android JavaScript export passed. Chrome against the production web build exercised the demo Firebase flows for discovery, following, comments, polls, anthologies, writing sessions, Studio and dashboard. Mobile Firebase callables passed local checks. The Functions emulator used Node 26 and the build targets Node 22.
+- All verification used local `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-013`.
