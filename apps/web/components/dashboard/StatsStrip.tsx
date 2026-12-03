@@ -1,5 +1,7 @@
 "use client";
 
+import { computeStreaks, localDateKey } from "@manifest/core";
+
 // ── StatsStrip ─────────────────────────────────────────────────────────────────
 // Computes writing streaks client-side so `new Date()` uses the user's local
 // timezone, not the server's UTC clock.  Avoids both the wrong-date bug and
@@ -13,80 +15,6 @@ type Props = {
   totalDocs:     number;
 };
 
-// ── Streak helpers ─────────────────────────────────────────────────────────────
-
-/** Returns YYYY-MM-DD in the browser's local timezone. */
-function localDateStr(d: Date): string {
-  const y  = d.getFullYear();
-  const m  = String(d.getMonth() + 1).padStart(2, "0");
-  const dy = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${dy}`;
-}
-
-/**
- * Number of calendar days between two dates, DST-safe.
- * Uses Date.UTC so that a 23-hour or 25-hour day from DST shifts
- * doesn't round to the wrong integer.
- */
-function calendarDaysBetween(a: Date, b: Date): number {
-  const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
-  const utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
-  return Math.round(Math.abs(utcB - utcA) / 86_400_000);
-}
-
-function computeStreaks(
-  sessions: SessionDay[]
-): { current: number; longest: number; totalWords: number } {
-  const totalWords = sessions.reduce((acc, s) => acc + s.words_added, 0);
-
-  if (sessions.length === 0) return { current: 0, longest: 0, totalWords: 0 };
-
-  // Build a set of dates with any writing activity
-  const dateSet = new Set(sessions.map((s) => s.session_date));
-
-  // ── Current streak ───────────────────────────────────────────────────────────
-  // Start from today; fall back to yesterday (streak not broken if user
-  // hasn't written today yet but wrote every prior day).
-  const today     = new Date();
-  today.setHours(0, 0, 0, 0);
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-
-  let current = 0;
-  const startFrom = dateSet.has(localDateStr(today)) ? today : yesterday;
-  {
-    const cursor = new Date(startFrom);
-    while (dateSet.has(localDateStr(cursor))) {
-      current++;
-      cursor.setDate(cursor.getDate() - 1);
-    }
-  }
-
-  // ── Longest streak ───────────────────────────────────────────────────────────
-  // Walk sorted session dates; use calendarDaysBetween to avoid DST issues.
-  const sortedSessions = [...sessions].sort((a, b) =>
-    a.session_date.localeCompare(b.session_date)
-  );
-
-  let longest  = 0;
-  let run      = 0;
-  let prevDate: Date | null = null;
-
-  for (const s of sortedSessions) {
-    const d = new Date(s.session_date + "T00:00:00"); // local time parse
-    if (prevDate) {
-      const diff = calendarDaysBetween(prevDate, d);
-      run = diff === 1 ? run + 1 : 1;
-    } else {
-      run = 1;
-    }
-    longest  = Math.max(longest, run);
-    prevDate = d;
-  }
-
-  return { current, longest, totalWords };
-}
-
 function formatBigNum(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000)     return `${(n / 1_000).toFixed(1)}k`;
@@ -96,7 +24,11 @@ function formatBigNum(n: number): string {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function StatsStrip({ sessions, publishedCount, totalDocs }: Props) {
-  const { current, longest, totalWords } = computeStreaks(sessions);
+  const today = localDateKey(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const { current, longest } = computeStreaks(
+    sessions.map(session => ({ date: session.session_date, wordCount: session.words_added })), today,
+  );
+  const totalWords = sessions.reduce((total, session) => total + session.words_added, 0);
 
   return (
     <div

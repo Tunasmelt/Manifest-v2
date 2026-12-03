@@ -44,6 +44,12 @@ function textForBlock(page: Page | undefined | null, id: string): string | null 
   return block?.type === "text" ? readerBlockText(block.content) : null;
 }
 
+async function highlightCount(transaction: Transaction, document: DocumentSnapshot): Promise<number> {
+  const count = document.get("highlightCount");
+  return typeof count === "number" && Number.isSafeInteger(count) && count >= 0
+    ? count : (await transaction.get(document.ref.collection("highlights").count())).data().count;
+}
+
 export async function saveHighlight(db: Firestore, uid: string | null, input: HighlightInput): Promise<ReaderHighlight> {
   const reader = userId(uid);
   if (!input || typeof input.quote !== "string" || !input.quote.trim() || input.quote.length > 4096
@@ -67,8 +73,9 @@ export async function saveHighlight(db: Firestore, uid: string | null, input: Hi
       id: randomUUID(), userId: reader, documentId, pageId, blockId, quote, startOffset, endOffset, color,
       createdAt: new Date().toISOString(),
     };
+    const count = await highlightCount(transaction, document);
     transaction.create(ref.collection("highlights").doc(highlight.id), highlight);
-    if (!document.get("readerManaged") && !document.get("publishingManaged")) transaction.update(ref, { readerManaged: true });
+    transaction.update(ref, { highlightCount: count + 1, readerManaged: true });
     return { ...highlight, anchor: { startOffset, endOffset } };
   });
 }
@@ -103,27 +110,34 @@ export async function listHighlights(db: Firestore, uid: string | null, document
 
 async function mutateHighlight(
   db: Firestore, uid: string | null, documentId: string, id: string,
-  apply: (transaction: Transaction, snapshot: DocumentSnapshot) => void,
+  apply: (transaction: Transaction, snapshot: DocumentSnapshot, document: DocumentSnapshot) => void | Promise<void>,
 ): Promise<void> {
   const reader = userId(uid);
   const document = db.collection("documents").doc(validId(documentId));
   const ref = document.collection("highlights").doc(validId(id));
   await db.runTransaction(async (transaction) => {
-    requireReadable(await transaction.get(document), reader);
+    const parent = await transaction.get(document);
+    requireReadable(parent, reader);
     const highlight = await transaction.get(ref);
     if (!highlight.exists) throw new DbError("Highlight not found.", "not-found");
     if (highlight.get("userId") !== reader) throw new DbError("Highlight unavailable.", "forbidden");
-    apply(transaction, highlight);
+    await apply(transaction, highlight, parent);
   });
 }
 
 export function changeHighlightColor(db: Firestore, uid: string | null, documentId: string, id: string, color: HighlightColor) {
   if (!HighlightColorSchema.safeParse(color).success) throw new DbError("Choose a highlight colour.", "invalid");
-  return mutateHighlight(db, uid, documentId, id, (transaction, snapshot) => transaction.update(snapshot.ref, { color }));
+  return mutateHighlight(db, uid, documentId, id, (transaction, snapshot) => {
+    transaction.update(snapshot.ref, { color });
+  });
 }
 
 export function removeHighlight(db: Firestore, uid: string | null, documentId: string, id: string) {
-  return mutateHighlight(db, uid, documentId, id, (transaction, snapshot) => transaction.delete(snapshot.ref));
+  return mutateHighlight(db, uid, documentId, id, async (transaction, snapshot, document) => {
+    const count = await highlightCount(transaction, document);
+    transaction.delete(snapshot.ref);
+    transaction.update(document.ref, { highlightCount: Math.max(0, count - 1), readerManaged: true });
+  });
 }
 
 function bookmarkRef(db: Firestore, uid: string, documentId: string) {

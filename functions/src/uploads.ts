@@ -92,7 +92,7 @@ export async function uploadZoneImage(
 
 export async function savePageWithImageCleanup(
   db: Firestore, bucket: Bucket | undefined, uid: string, documentId: string, pageId: string,
-  blocks: unknown, expectedUpdatedAt?: string,
+  blocks: unknown, expectedUpdatedAt?: string, timeZone?: string,
 ): Promise<Page> {
   let removed: string[] = [];
   const page = await savePageBlocks(db, uid, documentId, pageId, blocks, expectedUpdatedAt, async (document, original, content) => {
@@ -124,7 +124,7 @@ export async function savePageWithImageCleanup(
         throw new DbError("Invalid uploaded image metadata.", "invalid");
       }
     }
-  });
+  }, timeZone === undefined ? undefined : { timeZone });
   if (bucket && removed.length) {
     // A subsequent edit may have been saved before cleanup starts. Keep any paths it still references.
     try {

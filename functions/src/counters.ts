@@ -165,9 +165,16 @@ export async function setPollVote(db: Firestore, uid: string, input: SetPollVote
     }));
 
     if (previous !== optionId) {
+      const storedCount: unknown = document.get("pollVoteCount");
+      const hasCount = typeof storedCount === "number" && Number.isSafeInteger(storedCount) && storedCount >= 0;
+      const total = hasCount ? storedCount : (await tx.get(doc.collection("polls").select("options"))).docs.reduce(
+        (sum, row) => sum + (row.get("options") as StoredPoll["options"]).reduce((count, option) => count + option.votes, 0), 0,
+      );
+      const change = Number(optionId !== null) - Number(previous !== null);
       if (optionId === null) tx.delete(vote);
       else tx.set(vote, { optionId });
       tx.update(poll, { options });
+      if (change || !hasCount) tx.update(doc, { pollVoteCount: Math.max(0, total + change) });
     }
     return { id: pollId, afterPageIndex: page.get("position"), question: record.question, options, myVotedOption: optionId };
   });

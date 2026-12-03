@@ -9,6 +9,7 @@ import {
 
 import { authorSummary, searchTokens } from "./search";
 import { removeDocumentFromAnthologies } from "./anthologies";
+import { recordWritingWords, writingDate } from "./sessions";
 import { ProfileSchema } from "../../packages/types/src/profile";
 
 type Schema<T> = { safeParse(value: unknown): { success: true; data: T } | { success: false } };
@@ -166,13 +167,14 @@ export async function changeDocumentFormat(db: Firestore, uid: string, documentI
 export async function savePageBlocks(
   db: Firestore, uid: string, documentId: string, pageId: string, blocks: unknown, expectedUpdatedAt?: string,
   beforeWrite?: (document: Document, original: Page, content: CanvasContent) => Promise<void>,
-  _writing?: { timeZone?: string; now?: Date },
+  writing?: { timeZone?: string; now?: Date },
 ): Promise<Page> {
   actor(uid);
   const content = validated(CanvasContentSchema, { blocks }, "Invalid page blocks.");
   const validPageId = id(pageId);
   const ref = documentRef(db, uid, documentId);
   if (expectedUpdatedAt !== undefined) validated(PageSchema.shape.updatedAt, expectedUpdatedAt, "Invalid page revision.");
+  const date = writingDate(writing?.now ?? new Date(), writing?.timeZone === undefined ? "UTC" : writing.timeZone);
   return db.runTransaction(async (transaction) => {
     const document = await editableDocument(transaction, ref, uid);
     const pages = await readPages(transaction, ref);
@@ -188,6 +190,7 @@ export async function savePageBlocks(
     pages[index] = page;
     transaction.update(ref.collection("pages").doc(validPageId), { content, updatedAt });
     saveDocumentTotals(transaction, ref, document, pages, updatedAt);
+    recordWritingWords(transaction, db, uid, date, countWords(content.blocks) - countWords(original.content.blocks));
     return page;
   });
 }

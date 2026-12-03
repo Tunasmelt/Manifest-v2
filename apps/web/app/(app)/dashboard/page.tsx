@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { listWritingSessions } from "../../../../../functions/src/sessions";
+import { readDashboard, type DashboardData } from "../../../../../functions/src/studio";
 import { createServerClient, getUser } from "@/lib/supabase/server";
 import { redirect }       from "next/navigation";
 import { EngagementTable, type EngagementDoc } from "@/components/dashboard/EngagementTable";
@@ -8,6 +11,22 @@ export const metadata: Metadata = { title: "Dashboard · Manifest" };
 
 // ─────────────────────────────────────────────────────────────────────────────
 export default async function DashboardPage() {
+  const account = await currentAccount();
+  if (account) {
+    const db = firebaseDb();
+    const [{ documents, totals }, writingSessions] = await Promise.all([
+      readDashboard(db, account.uid), listWritingSessions(db, account.uid),
+    ]);
+    const sessions = writingSessions.map(session => ({ session_date: session.date, words_added: session.wordCount }));
+    const engagementDocs: EngagementDoc[] = documents.map(document => ({
+      id: document.id, title: document.title, format: document.format, content_state: document.contentState,
+      page_count: document.pageCount, word_count: document.wordCount,
+      highlights: document.highlightCount ?? 0, bookmarks: document.bookmarkCount ?? 0,
+      comments: document.commentCount ?? 0, votes: document.pollVoteCount ?? 0,
+    }));
+    const publishedCount = documents.filter(document => document.contentState === "public").length;
+    return renderDashboard(sessions, engagementDocs, publishedCount, totals);
+  }
   const user = await getUser();
   if (!user) redirect("/login");
 
@@ -93,9 +112,15 @@ export default async function DashboardPage() {
   }));
 
   const publishedCount = documents.filter((d) => d.content_state === "public").length;
-  const totalDocs      = documents.length;
+  return renderDashboard(sessions, engagementDocs, publishedCount);
+}
 
-  // ─────────────────────────────────────────────────────────────────────────────
+function renderDashboard(
+  sessions: { session_date: string; words_added: number }[],
+  engagementDocs: EngagementDoc[],
+  publishedCount: number,
+  totals?: DashboardData["totals"],
+) {
   return (
     <div style={{ maxWidth: 880, margin: "0 auto", padding: "48px 24px 80px" }}>
 
@@ -131,7 +156,7 @@ export default async function DashboardPage() {
       <StatsStrip
         sessions={sessions}
         publishedCount={publishedCount}
-        totalDocs={totalDocs}
+        totalDocs={engagementDocs.length}
       />
 
       {/* ── Writing activity ─────────────────────────────────────────────────── */}
@@ -205,7 +230,8 @@ export default async function DashboardPage() {
               margin:        "0 0 20px",
             }}
           >
-            All documents · ★ bookmarks · ✦ highlights · ✉ comments · ◉ votes
+            {totals ? `★ ${totals.bookmarks} bookmarks · ✦ ${totals.highlights} highlights · ✉ ${totals.comments} comments · ◉ votes`
+              : "All documents · ★ bookmarks · ✦ highlights · ✉ comments · ◉ votes"}
           </p>
           <EngagementTable documents={engagementDocs} />
         </div>

@@ -23,6 +23,8 @@ import { uploadAvatar } from "./avatars";
 import { publishScheduledDocuments, transitionDocument } from "./publish";
 import { changeHighlightColor, readReaderState, removeHighlight, saveHighlight, saveReadingProgress, setDocumentBookmark } from "./reader";
 import { MAX_AVATAR_BYTES, savePageWithImageCleanup } from "./uploads";
+import { listWritingSessions } from "./sessions";
+import { listStudioDocuments } from "./studio";
 
 export { onAuthUserCreated } from "./auth";
 
@@ -55,7 +57,9 @@ export const editDocument = onCall<DocumentCommand>(async ({ auth, data }) => {
     switch (data.kind) {
       case "create": return await createDocument(db, uid, data);
       case "metadata": await updateDocumentMetadata(db, uid, data.documentId, data); return null;
-      case "save": return await savePageWithImageCleanup(db, storageBucket(), uid, data.documentId, data.pageId, data.blocks, data.expectedUpdatedAt);
+      case "save": return await savePageWithImageCleanup(
+        db, storageBucket(), uid, data.documentId, data.pageId, data.blocks, data.expectedUpdatedAt, data.timeZone,
+      );
       case "append": return await appendPage(db, uid, data.documentId);
       case "reorder": await reorderPages(db, uid, data.documentId, data.pageIds); return null;
       case "deletePage": await deletePage(db, uid, data.documentId, data.pageId); return null;
@@ -162,6 +166,26 @@ export const readerInteractions = onCall<ReaderInteraction>(async ({ auth, data 
     if (error instanceof DbError) throw new HttpsError(errorCodes[error.kind], error.message);
     throw error;
   }
+});
+
+export const authorHome = onCall(async ({ auth }) => {
+  if (!auth) throw new HttpsError("unauthenticated", "Sign in to view your writing activity.");
+  const db = getFirestore(getApps().find(({ name }) => name === "[DEFAULT]") ?? initializeApp());
+  const [documents, sessions] = await Promise.all([
+    listStudioDocuments(db, auth.uid),
+    listWritingSessions(db, auth.uid),
+  ]);
+  const archiveCutoff = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  return {
+    sessions,
+    counts: { total: documents.length, public: documents.filter(document => document.contentState === "public").length },
+    archive: documents.filter(document => document.createdAt < archiveCutoff)
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt)).slice(0, 60)
+      .map(document => ({
+        id: document.id, title: document.title, format: document.format,
+        content_state: document.contentState, word_count: document.wordCount, created_at: document.createdAt,
+      })),
+  };
 });
 
 export const discoverDocuments = onCall<{

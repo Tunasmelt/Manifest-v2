@@ -37,7 +37,7 @@ export async function listAuthorDocuments(
 export type DocumentCommand =
   | { kind: "create"; format: CanvasFormat; typographyPreset: TypographyPreset; title?: string }
   | { kind: "metadata"; documentId: string; title?: string; typographyPreset?: TypographyPreset }
-  | { kind: "save"; documentId: string; pageId: string; blocks: unknown; expectedUpdatedAt?: string }
+  | { kind: "save"; documentId: string; pageId: string; blocks: unknown; expectedUpdatedAt?: string; timeZone?: string }
   | { kind: "append"; documentId: string }
   | { kind: "reorder"; documentId: string; pageIds: string[] }
   | { kind: "deletePage"; documentId: string; pageId: string }

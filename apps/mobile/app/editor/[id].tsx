@@ -259,6 +259,7 @@ export default function MobileEditorScreen() {
           kind: "save", documentId: id, pageId,
           blocks: buildPageContent(page.content, text).blocks,
           expectedUpdatedAt: page.updatedAt,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         });
         replacePages((current) => current.map((item) => item.id === pageId ? { ...savedPage, position: item.position } : item));
         if (pendingTexts.current.get(pageId) === text) pendingTexts.current.delete(pageId);

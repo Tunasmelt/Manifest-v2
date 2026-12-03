@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DocumentSchema } from "@manifest/types";
+import { readStudio } from "../../../../../functions/src/studio";
 import { currentAccount, firebaseDb } from "@/lib/server/firebase";
 import { listSharedDocuments } from "../../../../../functions/src/collaborators";
 import { readDraftToken } from "../../../../../functions/src/drafts";
@@ -14,14 +14,11 @@ export default async function StudioPage() {
   const account = await currentAccount();
   if (account) {
     const db = firebaseDb();
-    const [owned, shared] = await Promise.all([
-      db.collection("documents").where("ownerId", "==", account.uid).orderBy("updatedAt", "desc").get(),
+    const [groups, shared] = await Promise.all([
+      readStudio(db, account.uid),
       listSharedDocuments(db, account.uid),
     ]);
-    const ownedDocuments = owned.docs.flatMap((snapshot) => {
-      const parsed = DocumentSchema.safeParse(snapshot.data());
-      return parsed.success && !snapshot.get("deleting") ? [parsed.data] : [];
-    });
+    const ownedDocuments = Object.values(groups).flat().sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
     const docs = await Promise.all(ownedDocuments.map(async (document) => ({
       id: document.id,
       title: document.title,
@@ -31,8 +28,8 @@ export default async function StudioPage() {
       scheduled_publish_at: document.scheduledPublishAt ?? null,
       draft_token: document.contentState === "draft" ? await readDraftToken(db, account.uid, document.id) : null,
       updated_at: document.updatedAt,
-      highlights: 0,
-      bookmarks: 0,
+      highlights: document.highlightCount ?? 0,
+      bookmarks: document.bookmarkCount ?? 0,
     })));
 
     return (

@@ -138,13 +138,14 @@ export async function savePageContent(
   documentId: string,
   position?: number,
   expectedUpdatedAt?: string,
+  timeZone?: string,
 ): Promise<{ ok?: boolean; updatedAt?: string; error?: string; kind?: DbErrorKind }> {
   const account = await currentAccount();
   if (account) {
     try {
       const blocks = (content as { blocks?: unknown } | null)?.blocks;
       const page = await savePageWithImageCleanup(
-        firebaseDb(), firebaseBucket(), account.uid, documentId, pageId, blocks, expectedUpdatedAt,
+        firebaseDb(), firebaseBucket(), account.uid, documentId, pageId, blocks, expectedUpdatedAt, timeZone,
       );
       return { ok: true, updatedAt: page.updatedAt };
     } catch (error) {

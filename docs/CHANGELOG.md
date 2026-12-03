@@ -79,3 +79,8 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Connected Studio anthology management and public reading to Firebase. Authors can order their own documents and add chapter titles and notes.
 - Applied the document publication transitions to anthologies and filtered nonpublic chapters from the public volume.
 - The trusted document deletion flow removes the document from its anthologies before deleting it.
+
+## 2026-12-03 — FEAT-013 Writing sessions, streaks, studio and dashboard
+
+- Recorded words added on the writer's local date in the same transaction that saves a page. Web and mobile use shared calendar-date streak logic.
+- Connected Studio groups, dashboard engagement counters, and the mobile Home writing activity and document summaries to Firebase.

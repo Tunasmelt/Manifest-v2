@@ -35,6 +35,7 @@ export function useAutosave(documentId: string) {
         try {
           const result = await savePageContent(
             id, page.content, countWords(page.content), documentId, page.position, revisions.get(id) ?? page.updatedAt,
+            Intl.DateTimeFormat().resolvedOptions().timeZone,
           );
           if (stopped) return;
           if (result.error) {

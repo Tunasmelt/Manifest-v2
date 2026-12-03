@@ -108,6 +108,8 @@ export const DocumentSchema = z.object({
   excerpt: z.string().optional(),
   bookmarkCount: z.number().int().nonnegative().optional(),
   commentCount: z.number().int().nonnegative().optional(),
+  highlightCount: z.number().int().nonnegative().optional(),
+  pollVoteCount: z.number().int().nonnegative().optional(),
   wordCount: z.number().int().nonnegative(),
   pageCount: z.number().int().positive(),
   readTimeMinutes: z.number().int().nonnegative().optional(),
