@@ -3,6 +3,7 @@
 import type { CanvasFormat, Page, TypographyPreset as ManifestTypographyPreset } from "@manifest/types";
 import { redirect } from "next/navigation";
 import { currentAccount, firebaseBucket, firebaseDb } from "@/lib/server/firebase";
+import { isNeonEditorPreview, webNeonEditor } from "@/lib/server/neon-editor";
 import { DbError, type DbErrorKind } from "../../../../packages/db/src/errors";
 import * as documents from "../../../../functions/src/documents";
 import { savePageWithImageCleanup } from "../../../../functions/src/uploads";
@@ -21,7 +22,9 @@ export async function createDocument(format: CanvasFormat, typographyPreset: Typ
   if (!account) redirect("/login");
   let id: string;
   try {
-    const { document } = await documents.createDocument(firebaseDb(), account.uid, { format, typographyPreset });
+    const { document } = await (isNeonEditorPreview()
+      ? webNeonEditor(account, { kind: "create", format, typographyPreset })
+      : documents.createDocument(firebaseDb(), account.uid, { format, typographyPreset }));
     id = document.id;
   } catch (error) {
     return actionError(error);
@@ -73,6 +76,13 @@ export async function savePageContent(
   if (!account) return { error: "Unauthenticated" };
   try {
     const blocks = (content as { blocks?: unknown } | null)?.blocks;
+    if (isNeonEditorPreview()) {
+      if (!expectedUpdatedAt) throw new DbError("The page revision is missing. Reopen the document.", "invalid");
+      const page = await webNeonEditor(account, {
+        kind: "save", documentId, pageId, blocks, expectedUpdatedAt, ...(timeZone && { timeZone }),
+      });
+      return { ok: true, updatedAt: page.updatedAt };
+    }
     const page = await savePageWithImageCleanup(
       firebaseDb(), firebaseBucket(), account.uid, documentId, pageId, blocks, expectedUpdatedAt, timeZone,
     );

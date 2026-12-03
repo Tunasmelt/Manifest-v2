@@ -27,6 +27,12 @@ An author can use Firebase sign-in to create, reopen, and save a text document t
 - Data is in the manifest_editor schema with profiles (id), documents (id, owner_id, word_count, page_count), pages (id, document_id, content, updated_at), and writing_sessions (user_id, date, word_count). Store the existing shape for API records and maintain revision precision across processes.
 - Use Firebase ID tokens from mobile and a short-lived signed web assertion minted only after verifying the Firebase session. Keep Postgres and assertion secrets server-side. Text authoring and one existing page are the preview scope. Disable metadata, publishing, sharing, image uploads and page structure writes in the preview. Keep the production editor on Firebase. Guard any Postgres integration test to loopback or an explicitly named disposable test branch and use only test data.
 
+## Running the preview
+
+- Set `MANIFEST_NEON_EDITOR_URL` and `MANIFEST_NEON_WEB_SECRET` on the web preview. Set `EXPO_PUBLIC_MANIFEST_NEON_EDITOR_URL` on the mobile preview. Keep the Firebase client configuration for sign-in.
+- Apply `functions/neon/001-editor.sql` over the disposable branch's direct Postgres connection. Deploy `functions/neon/index.ts` with `FIREBASE_PROJECT_ID`, the same web signing secret, and a pooled `MANIFEST_NEON_RUNTIME_DATABASE_URL` using a role that can read, insert and update editor rows.
+- The new acceptance suite requires PostgreSQL on loopback port 55417 with database `manifest_feat017_test` and the matching disposable test role and password `manifest_test`. The Firebase Auth emulator is started by the existing Vitest setup.
+
 ## Issues
 
 ## Paths
@@ -40,6 +46,7 @@ An author can use Firebase sign-in to create, reopen, and save a text document t
 - packages/db/package.json
 - apps/web/lib/server/neon-editor.ts (planned)
 - apps/web/middleware.ts
+- apps/web/app/(app)/layout.tsx
 - apps/web/lib/actions/documents.ts
 - apps/web/app/(editor)/editor/[id]/page.tsx
 - apps/web/components/editor/EditorShell.tsx

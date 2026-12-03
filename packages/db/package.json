@@ -10,6 +10,7 @@
     "./stores/reader": "./src/stores/reader-store.ts",
     "./profiles": "./src/profiles.ts",
     "./documents": "./src/documents.ts",
+    "./neon-editor": "./src/neon-editor.ts",
     "./pages": "./src/pages.ts",
     "./storage": "./src/storage.ts",
     "./publish": "./src/publish.ts",

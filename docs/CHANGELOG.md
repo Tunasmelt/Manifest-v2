@@ -100,3 +100,8 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 
 - The mobile editor stores unsaved page text on the device and can restore it when the same account reopens the document.
 - Compatible edits sync through the Firebase revision check. The editor labels conflicting text and keeps it available to copy.
+
+## 2026-12-04 — FEAT-017 Neon text editor preview
+
+- The opt-in web and mobile previews use Firebase accounts and a Neon Function to create, reopen, and save private text documents in Postgres.
+- A save checks the page revision and updates the page, document totals, and writing activity together. The editors retain their draft recovery behavior in the preview.

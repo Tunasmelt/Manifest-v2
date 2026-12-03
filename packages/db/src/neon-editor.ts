@@ -1,0 +1,50 @@
+import type { Document, Page, Profile } from "@manifest/types";
+import type { DocumentCommand } from "./documents";
+import { DbError } from "./errors";
+
+export type NeonEditorCommand =
+  | { kind: "profile" }
+  | Extract<DocumentCommand, { kind: "create" }>
+  | { kind: "open"; documentId: string }
+  | (Extract<DocumentCommand, { kind: "save" }> & { expectedUpdatedAt: string });
+
+type Results = {
+  profile: Profile;
+  create: { document: Document; page: Page };
+  open: { document: Document; pages: Page[] };
+  save: Page;
+};
+
+export async function requestNeonEditor<C extends NeonEditorCommand>(
+  endpoint: string, authorization: string, command: C,
+): Promise<Results[C["kind"]]> {
+  let response: Response;
+  try {
+    response = await fetch(new URL("/editor", endpoint).toString(), {
+      method: "POST",
+      headers: { authorization, "content-type": "application/json" },
+      body: JSON.stringify(command),
+    });
+  } catch {
+    throw new DbError("Couldn't reach the Neon editor.", "network");
+  }
+
+  if (!response.ok) {
+    const message = "The Neon editor could not complete the request.";
+    switch (response.status) {
+      case 400: throw new DbError("Invalid editor request.", "invalid");
+      case 401:
+      case 403: throw new DbError("You cannot edit this document.", "forbidden");
+      case 404: throw new DbError("Document or page not found.", "not-found");
+      case 409: throw new DbError("This page changed since it was loaded.", "conflict");
+      case 429:
+      case 502:
+      case 503:
+      case 504: throw new DbError(message, "network");
+      default: throw new DbError(message, "unknown");
+    }
+  }
+  const result = await response.json() as { data?: Results[C["kind"]] };
+  if (!result.data) throw new DbError("Invalid Neon editor response.", "unknown");
+  return result.data;
+}
