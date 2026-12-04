@@ -3,6 +3,11 @@ import { defineConfig } from "@neon/config/v1";
 export default defineConfig({
   // Declare your Neon services here
   auth: true,
+  // FEAT-006 (ADR-008): image zones are private, read through the editor; avatars are public.
+  buckets: {
+    "document-images": { access: "private" },
+    avatars: { access: "public_read" },
+  },
   // Branch policy: per-branch tuning
   branch: (branch) => {
     if (branch.isDefault) {

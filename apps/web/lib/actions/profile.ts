@@ -69,8 +69,32 @@ export async function updateProfileData(_opts: { displayName: string; bio: strin
   return { error: unavailable };
 }
 
-export async function uploadAvatar(_formData: FormData): Promise<{ url: string } | { error: string }> {
-  return { error: unavailable };
+// FEAT-006: forwards the avatar bytes to the profile API's PUT /v1/me/avatar with the session's access token.
+export async function uploadAvatar(formData: FormData): Promise<{ url: string } | { error: string }> {
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose an image." };
+  if (file.size > 10 * 1024 * 1024) return { error: "Image must be 10 MB or smaller." };
+  const account = await currentAccount();
+  if (!account) return { error: "Sign in to change your avatar." };
+  const base = process.env.MANIFEST_API_URL;
+  if (!base) return { error: "Avatar storage is unavailable." };
+
+  let response: Response;
+  try {
+    response = await fetch(new URL("/v1/me/avatar", base), {
+      method: "PUT",
+      headers: { authorization: `Bearer ${account.token}`, "content-type": "application/octet-stream" },
+      body: await file.arrayBuffer(),
+      cache: "no-store",
+    });
+  } catch {
+    return { error: "Couldn't reach the profile service." };
+  }
+  const payload = await response.json().catch(() => null) as { data?: { avatarUrl?: unknown } } | null;
+  const url = payload?.data?.avatarUrl;
+  if (response.ok && typeof url === "string") return { url };
+  if (response.status === 400) return { error: "Upload a JPEG, PNG, GIF or WebP image of 10 MB or less." };
+  return { error: "Couldn't upload the avatar." };
 }
 
 export async function toggleFollow(

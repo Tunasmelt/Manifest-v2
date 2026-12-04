@@ -7,7 +7,7 @@ import type { VerifiedUser } from "./auth";
 
 const reserved = new Set(["admin", "manifest", "support", "help", "api", "www", "static", "explore", "create", "read", "editor"]);
 const temporaryPattern = /^user_[0-9a-f]{24}$/;
-const columns = "id, username, display_name, interests, created_at";
+const columns = "id, username, display_name, interests, avatar_url, created_at";
 
 export function temporaryUsername(uid: string): string {
   return "user_" + createHash("sha256").update(uid, "utf8").digest("hex").slice(0, 24);
@@ -20,10 +20,12 @@ export function isClaimableUsername(username: unknown): username is string {
 
 const profileRow: RowSchema<Profile> = {
   safeParse(input) {
-    const row = input as { id?: unknown; username?: unknown; display_name?: unknown; interests?: unknown; created_at?: unknown };
+    const row = input as {
+      id?: unknown; username?: unknown; display_name?: unknown; interests?: unknown; avatar_url?: unknown; created_at?: unknown;
+    };
     const interests = row.interests;
     if (typeof row.id !== "string" || typeof row.username !== "string" || typeof row.display_name !== "string" ||
-        !(row.created_at instanceof Date) ||
+        !(row.created_at instanceof Date) || !(row.avatar_url == null || typeof row.avatar_url === "string") ||
         !(interests === null || (Array.isArray(interests) && interests.every((item) => typeof item === "string")))) {
       return { success: false, error: { message: "The profile row is malformed." } };
     }
@@ -34,6 +36,7 @@ const profileRow: RowSchema<Profile> = {
         username: row.username,
         displayName: row.display_name,
         interests: interests as string[] | null,
+        ...(typeof row.avatar_url === "string" ? { avatarUrl: row.avatar_url } : {}),
         createdAt: row.created_at.toISOString(),
       },
     };
@@ -60,6 +63,19 @@ export async function claimUsername(pool: Pick<Pool, "connect">, uid: string, us
     if (!temporaryPattern.test(current.username)) throw new DbError("The username is already chosen.", "conflict");
     return readRow(client, profileRow,
       `update manifest.profiles set username = $2 where id = $1 returning ${columns}`, [uid, username]);
+  });
+}
+
+/** Sets the avatar URL and returns the profile with the URL it replaced. */
+export async function setAvatarUrl(
+  pool: Pick<Pool, "connect">, uid: string, avatarUrl: string,
+): Promise<{ profile: Profile; previous: string | null }> {
+  return withTransaction(pool, async (client) => {
+    const current = await readRow(client, profileRow,
+      `select ${columns} from manifest.profiles where id = $1 for update`, [uid]);
+    const profile = await readRow(client, profileRow,
+      `update manifest.profiles set avatar_url = $2 where id = $1 returning ${columns}`, [uid, avatarUrl]);
+    return { profile, previous: current.avatarUrl ?? null };
   });
 }
 

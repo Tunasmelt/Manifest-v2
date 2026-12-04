@@ -8,7 +8,21 @@ import {
   type CanvasContent, type CanvasFormat, type Document, type Page, type TypographyPreset,
 } from "../../packages/types/src/document";
 import type { Profile } from "../../packages/types/src/profile";
-import { documentAccess, type DocumentAccess } from "./access";
+import { documentAccess, storageUploadAllowed, type DocumentAccess } from "./access";
+import { IMAGE_EXTENSIONS, readImageBody, sniffImage, splitStoragePath, type ObjectStore } from "./storage";
+
+const IMAGE_BUCKET = "document-images";
+
+export interface NeonEditorOptions {
+  /** Neon Object Storage for image zones; without it the image routes answer 503. */
+  store?: ObjectStore;
+}
+
+export interface UploadedImage {
+  storagePath: string;
+  imageWidth: number;
+  imageHeight: number;
+}
 
 interface Actor {
   uid: string;
@@ -264,13 +278,39 @@ async function updateTypography(pool: Pool, uid: string, documentId: string, val
   });
 }
 
-async function deleteDocument(pool: Pool, uid: string, documentId: string, revision: unknown): Promise<{ id: string }> {
+// Image records that a statement removes; their objects are deleted after the transaction commits.
+// `removed` is undefined when the editor has no object store (and no images table).
+async function imageRecordsOf(client: PoolClient, column: "page_id" | "document_id", id: string, removed?: string[]) {
+  if (!removed) return;
+  const { rows } = await client.query<{ storage_path: string }>(
+    `select storage_path from manifest_editor.images where ${column} = $1 for update`, [id],
+  );
+  removed.push(...rows.map((row) => row.storage_path));
+}
+
+async function deleteObjects(store: ObjectStore | undefined, storagePaths: string[]) {
+  if (!store) return;
+  await Promise.all(storagePaths.map(async (storagePath) => {
+    const location = splitStoragePath(storagePath);
+    if (!location) return;
+    try {
+      await store.delete(location.bucket, location.key);
+    } catch {
+      console.error("An image object could not be deleted.");
+    }
+  }));
+}
+
+async function deleteDocument(
+  pool: Pool, uid: string, documentId: string, revision: unknown, removed?: string[],
+): Promise<{ id: string }> {
   const expected = validate(DocumentSchema.shape.updatedAt, revision, "Invalid document revision.");
   return transaction(pool, async (client) => {
     const document = await lockDocument(client, documentId, uid, "manage");
     if (document.document_updated_at.toISOString() !== expected) {
       throw new DbError("This document changed. Refresh the list before deleting it.", "conflict");
     }
+    await imageRecordsOf(client, "document_id", document.document_id, removed);
     await client.query("delete from manifest_editor.documents where id = $1", [document.document_id]);
     return { id: document.document_id };
   });
@@ -349,7 +389,9 @@ async function reorderPages(pool: Pool, uid: string, documentId: string, value: 
   });
 }
 
-async function deletePage(pool: Pool, uid: string, documentId: string, command: Record<string, unknown>): Promise<{ pages: Page[] }> {
+async function deletePage(
+  pool: Pool, uid: string, documentId: string, command: Record<string, unknown>, removedImages?: string[],
+): Promise<{ pages: Page[] }> {
   const pageId = validate(PageSchema.shape.id, command.pageId, "Invalid page ID.").toLowerCase();
   const expected = validate(PageSchema.shape.updatedAt, command.expectedUpdatedAt, "Invalid page revision.");
   return transaction(pool, async (client) => {
@@ -363,6 +405,7 @@ async function deletePage(pool: Pool, uid: string, documentId: string, command: 
     if (existing.length === 1) throw new DbError("Keep at least one page in the document.", "conflict");
     if (removed.updatedAt !== expected) throw new DbError("This page changed. Reopen the document before deleting it.", "conflict");
 
+    await imageRecordsOf(client, "page_id", pageId, removedImages);
     await client.query("delete from manifest_editor.pages where id = $1 and document_id = $2", [pageId, documentId]);
     // Shift later pages out of the way before closing the gap under the unique position index.
     const offset = existing.length;
@@ -399,16 +442,26 @@ function writingDay(now: Date, zone: unknown): string {
   }
 }
 
-async function savePage(pool: Pool, uid: string, command: Record<string, unknown>) {
+function placedImages(content: CanvasContent): Set<string> {
+  return new Set(content.blocks.flatMap((block) => block.type === "image" && block.storagePath ? [block.storagePath] : []));
+}
+
+async function savePage(pool: Pool, uid: string, command: Record<string, unknown>, removedImages?: string[]) {
   const documentId = validate(DocumentSchema.shape.id, command.documentId, "Invalid document ID.");
   const pageId = validate(PageSchema.shape.id, command.pageId, "Invalid page ID.");
   const expected = validate(PageSchema.shape.updatedAt, command.expectedUpdatedAt, "Invalid page revision.");
   const content = validate(CanvasContentSchema, { blocks: command.blocks }, "Invalid page content.");
-  if (content.blocks.some((block) => block.type === "image" &&
+  if (!removedImages && content.blocks.some((block) => block.type === "image" &&
       (block.imageUrl !== undefined || block.storagePath !== undefined ||
        block.imageWidth !== undefined || block.imageHeight !== undefined))) {
     throw new DbError("Image uploads are unavailable in the text preview.", "invalid");
   }
+  // The image record, not the client, supplies an image's size; a client-sent imageUrl is dropped.
+  content.blocks = content.blocks.map((block) => {
+    if (block.type !== "image") return block;
+    const { imageUrl: _url, imageWidth: _width, imageHeight: _height, ...zone } = block;
+    return zone;
+  });
   const now = new Date();
   const day = writingDay(now, command.timeZone);
 
@@ -420,6 +473,32 @@ async function savePage(pool: Pool, uid: string, command: Record<string, unknown
     if (!rows[0]) throw new DbError("Page not found.", "not-found");
     const page = toPage(rows[0]);
     if (expected !== page.updatedAt) throw new DbError("This page changed since it was loaded.", "conflict");
+
+    if (removedImages) {
+      const next = placedImages(content);
+      if (next.size) {
+        const images = await client.query<{ storage_path: string; width: number; height: number }>(
+          `select storage_path, width, height from manifest_editor.images
+           where page_id = $1 and document_id = $2 and storage_path = any($3::text[])`,
+          [pageId, documentId, [...next]],
+        );
+        const sizes = new Map(images.rows.map((row) => [row.storage_path, row]));
+        if (sizes.size !== next.size) throw new DbError("Upload this image to the page before placing it.", "invalid");
+        content.blocks = content.blocks.map((block) => {
+          if (block.type !== "image" || !block.storagePath) return block;
+          const size = sizes.get(block.storagePath)!;
+          return { ...block, imageWidth: size.width, imageHeight: size.height };
+        });
+      }
+      const dropped = [...placedImages(page.content)].filter((path) => !next.has(path));
+      if (dropped.length) {
+        const deleted = await client.query<{ storage_path: string }>(
+          `delete from manifest_editor.images where page_id = $1 and storage_path = any($2::text[]) returning storage_path`,
+          [pageId, dropped],
+        );
+        removedImages.push(...deleted.rows.map((row) => row.storage_path));
+      }
+    }
 
     const oldWords = countWords(page.content.blocks);
     const words = countWords(content.blocks);
@@ -444,12 +523,103 @@ async function savePage(pool: Pool, uid: string, command: Record<string, unknown
   });
 }
 
-export function createNeonEditorHandler(pool: Pool, verify: VerifyToken) {
+async function uploadImage(pool: Pool, store: ObjectStore, uid: string, request: Request, url: URL): Promise<UploadedImage> {
+  const documentId = validate(DocumentSchema.shape.id, url.searchParams.get("documentId"), "Invalid document ID.").toLowerCase();
+  const pageId = validate(PageSchema.shape.id, url.searchParams.get("pageId"), "Invalid page ID.").toLowerCase();
+  const bytes = await readImageBody(request);
+  const image = sniffImage(bytes);
+  if (!image) throw new DbError("Upload a JPEG, PNG, GIF or WebP image.", "invalid");
+  const name = `${randomUUID()}.${IMAGE_EXTENSIONS[image.contentType]}`;
+  // The sniffed type, never the request's Content-Type, is checked and stored.
+  const decision = storageUploadAllowed(
+    { path: `${IMAGE_BUCKET}/${uid}/${name}`, contentType: image.contentType, size: bytes.byteLength }, uid,
+  );
+  if (!decision.ok) throw new DbError(decision.reason, "invalid");
+
+  let stored: { key: string } | undefined;
+  try {
+    return await transaction(pool, async (client) => {
+      const document = await lockDocument(client, documentId, uid);
+      const page = await client.query("select 1 from manifest_editor.pages where id = $1 and document_id = $2", [pageId, documentId]);
+      if (!page.rowCount) throw new DbError("Page not found.", "not-found");
+      const key = `${document.owner_id}/${documentId}/${pageId}/${name}`;
+      const storagePath = `${IMAGE_BUCKET}/${key}`;
+      await client.query(
+        `insert into manifest_editor.images (storage_path, document_id, page_id, content_type, width, height)
+         values ($1, $2, $3, $4, $5, $6)`,
+        [storagePath, documentId, pageId, image.contentType, image.width, image.height],
+      );
+      await store.put(IMAGE_BUCKET, key, bytes, image.contentType);
+      stored = { key };
+      return { storagePath, imageWidth: image.width, imageHeight: image.height };
+    });
+  } catch (error) {
+    // The record rolled back, so its object must not stay behind.
+    if (stored) await deleteObjects(store, [`${IMAGE_BUCKET}/${stored.key}`]);
+    throw error;
+  }
+}
+
+async function readImage(pool: Pool, store: ObjectStore, uid: string, storagePath: string): Promise<Response> {
+  const { rows } = await pool.query<{ content_type: string; owner_id: string }>(
+    `select i.content_type, d.owner_id from manifest_editor.images i
+     join manifest_editor.documents d on d.id = i.document_id where i.storage_path = $1`, [storagePath],
+  );
+  if (!rows[0]) throw new DbError("Image not found.", "not-found");
+  if (!documentAccess({ ownerId: rows[0].owner_id, contentState: "private" }, uid).read) {
+    throw new DbError("You cannot read this image.", "forbidden");
+  }
+  const location = splitStoragePath(storagePath);
+  const object = location && await store.get(location.bucket, location.key);
+  if (!object) throw new DbError("Image not found.", "not-found");
+  return new Response(object.bytes as unknown as BodyInit, {
+    headers: { "content-type": rows[0].content_type, "cache-control": "private, no-store", "x-content-type-options": "nosniff" },
+  });
+}
+
+function imageStoragePath(pathname: string): string | null {
+  try {
+    const storagePath = decodeURIComponent(pathname.slice("/editor/images/".length));
+    return storagePath.length > 0 && storagePath.length <= 512 ? storagePath : null;
+  } catch {
+    return null;
+  }
+}
+
+export function createNeonEditorHandler(pool: Pool, verify: VerifyToken, options: NeonEditorOptions = {}) {
+  const { store } = options;
   return async (request: Request): Promise<Response> => {
     const reply = (value: unknown, status = 200) => Response.json(value, {
       status, headers: { "cache-control": "no-store" },
     });
-    if (new URL(request.url).pathname !== "/editor") {
+    const failure = (error: unknown) => {
+      if (error instanceof DbError) return reply({ error: error.message, kind: error.kind }, STATUS[error.kind]);
+      const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+      if (/^(08|ECONN|ETIMEDOUT|57P0[123])/.test(code)) {
+        return reply({ error: "The editor database is temporarily unavailable.", kind: "network" }, 503);
+      }
+      console.error("An editor command failed.");
+      return reply({ error: "The editor command failed.", kind: "unknown" }, 500);
+    };
+    const url = new URL(request.url);
+    if (url.pathname === "/editor/images" || url.pathname.startsWith("/editor/images/")) {
+      const reading = url.pathname !== "/editor/images";
+      if (request.method !== (reading ? "GET" : "POST")) {
+        return reply({ error: reading ? "Use GET to read an image." : "Use POST to upload an image.", kind: "invalid" }, 405);
+      }
+      const actor = await authenticate(request, verify);
+      if (!actor) return reply({ error: "Sign in to use images.", kind: "forbidden" }, 401);
+      if (!store) return reply({ error: "Image storage is unavailable.", kind: "network" }, 503);
+      try {
+        if (!reading) return reply({ data: await uploadImage(pool, store, actor.uid, request, url) });
+        const storagePath = imageStoragePath(url.pathname);
+        if (!storagePath) throw new DbError("Image not found.", "not-found");
+        return await readImage(pool, store, actor.uid, storagePath);
+      } catch (error) {
+        return failure(error);
+      }
+    }
+    if (url.pathname !== "/editor") {
       return reply({ error: "Editor endpoint not found.", kind: "not-found" }, 404);
     }
     if (request.method !== "POST") {
@@ -458,6 +628,12 @@ export function createNeonEditorHandler(pool: Pool, verify: VerifyToken) {
     const actor = await authenticate(request, verify);
     if (!actor) return reply({ error: "Sign in to edit documents.", kind: "forbidden" }, 401);
 
+    // Image records removed by a committed command; their objects are deleted afterwards.
+    const removed = store ? [] as string[] : undefined;
+    const committed = async <T>(result: T) => {
+      if (removed?.length) await deleteObjects(store, removed);
+      return reply({ data: result });
+    };
     try {
       const command = await readCommand(request);
       if (command.kind === "list") return reply({ data: await listDocuments(pool, actor.uid, command.cursor) });
@@ -465,8 +641,10 @@ export function createNeonEditorHandler(pool: Pool, verify: VerifyToken) {
           command.kind === "deleteDocument" || command.kind === "typography") {
         const id = validate(DocumentSchema.shape.id, command.documentId, "Invalid document ID.");
         if (command.kind === "reorder") return reply({ data: await reorderPages(pool, actor.uid, id, command.pageIds) });
-        if (command.kind === "deletePage") return reply({ data: await deletePage(pool, actor.uid, id, command) });
-        if (command.kind === "deleteDocument") return reply({ data: await deleteDocument(pool, actor.uid, id, command.expectedUpdatedAt) });
+        if (command.kind === "deletePage") return committed(await deletePage(pool, actor.uid, id, command, removed));
+        if (command.kind === "deleteDocument") {
+          return committed(await deleteDocument(pool, actor.uid, id, command.expectedUpdatedAt, removed));
+        }
         if (command.kind === "typography") return reply({ data: await updateTypography(pool, actor.uid, id, command.typographyPreset) });
         return reply({ data: await renameDocument(pool, actor.uid, id, command.title) });
       }
@@ -476,19 +654,13 @@ export function createNeonEditorHandler(pool: Pool, verify: VerifyToken) {
       const profile = await ensureProfile(pool, actor);
       if (command.kind === "profile") return reply({ data: profile });
       if (command.kind === "create") return reply({ data: await createDocument(pool, actor.uid, command) });
-      if (command.kind === "save") return reply({ data: await savePage(pool, actor.uid, command) });
+      if (command.kind === "save") return committed(await savePage(pool, actor.uid, command, removed));
 
       const id = validate(DocumentSchema.shape.id, command.documentId, "Invalid document ID.");
       if (command.kind === "append") return reply({ data: await appendPage(pool, actor.uid, id) });
       return reply({ data: await loadDocument(pool, id, actor.uid) });
     } catch (error) {
-      if (error instanceof DbError) return reply({ error: error.message, kind: error.kind }, STATUS[error.kind]);
-      const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
-      if (/^(08|ECONN|ETIMEDOUT|57P0[123])/.test(code)) {
-        return reply({ error: "The editor database is temporarily unavailable.", kind: "network" }, 503);
-      }
-      console.error("An editor command failed.");
-      return reply({ error: "The editor command failed.", kind: "unknown" }, 500);
+      return failure(error);
     }
   };
 }

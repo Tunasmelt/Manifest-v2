@@ -33,6 +33,28 @@ export async function profileRequest(method: "GET" | "PUT", path: string, body?:
   return ProfileSchema.parse(payload?.data);
 }
 
+/** FEAT-006: sends the image file at `uri` as raw bytes to `PUT /v1/me/avatar` with the access token. */
+export async function uploadAvatar(uri: string): Promise<Profile> {
+  const apiUrl = process.env.EXPO_PUBLIC_MANIFEST_API_URL;
+  if (!apiUrl) throw new Error("The profile API is not configured: set EXPO_PUBLIC_MANIFEST_API_URL.");
+  const token = await accessToken();
+  if (!token) throw new Error("Sign in again to continue.");
+  const image = await (await fetch(uri)).blob();
+  if (image.size === 0 || image.size > 10 * 1024 * 1024) throw new Error("Choose an image of 10 MB or smaller.");
+  const response = await fetch(apiUrl.replace(/\/+$/, "") + "/v1/me/avatar", {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/octet-stream" },
+    body: image,
+  });
+  const payload = await response.json().catch(() => null) as { data?: unknown; error?: unknown } | null;
+  if (!response.ok) {
+    throw new Error(response.status === 400
+      ? "Upload a JPEG, PNG, GIF or WebP image of 10 MB or less."
+      : typeof payload?.error === "string" ? payload.error : "Couldn't upload the avatar.");
+  }
+  return ProfileSchema.parse(payload?.data);
+}
+
 type AuthContextValue = {
   user: { id: string; email: string | null } | null;
   profile: ProfileView | null;

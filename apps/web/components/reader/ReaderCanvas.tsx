@@ -152,11 +152,15 @@ function ReaderBlock({
     );
   }
 
-  if (block.type === "image" && block.imageUrl) {
+  // Neon image zones carry only storagePath and are read through the same-origin proxy (FEAT-006).
+  const imageSrc = block.type === "image"
+    ? block.imageUrl ?? (block.storagePath ? `/api/images/${block.storagePath}` : undefined)
+    : undefined;
+  if (block.type === "image" && imageSrc) {
     return (
       <div className="absolute overflow-hidden" style={{ ...style, height: `${block.height}%` }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={block.imageUrl} alt={block.alt ?? ""} className="w-full h-full object-cover" loading="lazy" />
+        <img src={imageSrc} alt={block.alt ?? ""} className="w-full h-full object-cover" loading="lazy" />
       </div>
     );
   }
