@@ -25,6 +25,7 @@ An author shares a draft with a secret link, or invites specific people with a r
 
 ## Issues
 - ISS-1: ADR-008 moves documents to Postgres (FEAT-007 stores content state and draft tokens there), but draft links and collaborators still live in `functions/src/drafts.ts` and `functions/src/collaborators.ts` on Firestore, and the Neon editor knows no collaborators. Broken by the reopen: REQ-032, REQ-033, REQ-034. REQ-031 already holds on Postgres (FEAT-007 issues the token on the first move to draft and keeps it). The Firebase tests in `tests/acceptance/feat-008-sharing.test.ts` stay as carried checks until FEAT-025.
+- ISS-2: the frozen Neon EC-1 test moves a public document straight to private, which FEAT-007 REQ-027 forbids (public goes to draft first), so the editor answers 400 and the test cannot pass. EC-1 should roll back public to draft, then draft to private, and check the token is refused on private. Broken by the reopen: none (test defect).
 
 ## Agreed interfaces
 
