@@ -195,6 +195,9 @@ importers:
       firebase-admin:
         specifier: 14.5.1
         version: 14.5.1(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)
+      jose:
+        specifier: 6.2.18
+        version: 6.2.18
       next:
         specifier: ^15.1.0
         version: 15.5.15(@babel/core@7.29.0)(@opentelemetry/api@1.10.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -244,6 +247,9 @@ importers:
       '@manifest/db':
         specifier: workspace:*
         version: link:../packages/db
+      '@manifest/types':
+        specifier: workspace:*
+        version: link:../packages/types
       firebase-admin:
         specifier: 14.5.1
         version: 14.5.1(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)

@@ -15,7 +15,8 @@
     "firebase-functions": "7.4.0",
     "pg": "8.22.0",
     "jose": "6.2.18",
-    "@manifest/db": "workspace:*"
+    "@manifest/db": "workspace:*",
+    "@manifest/types": "workspace:*"
   },
   "devDependencies": {
     "@types/pg": "8.20.0",

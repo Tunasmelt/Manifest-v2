@@ -21,6 +21,7 @@
     "@tiptap/pm": "^2.10.0",
     "@tiptap/react": "^2.10.0",
     "@tiptap/starter-kit": "^2.10.0",
+    "jose": "6.2.18",
     "next": "^15.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
