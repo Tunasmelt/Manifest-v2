@@ -56,6 +56,7 @@ An author signed in with Neon Auth creates, reopens and saves a text document th
 - apps/web/app/(app)/layout.tsx
 - apps/web/app/(app)/create/page.tsx
 - apps/web/lib/actions/documents.ts
+- apps/web/app/(editor)/layout.tsx
 - apps/web/app/(editor)/editor/[id]/page.tsx
 - apps/web/components/editor/EditorShell.tsx
 - apps/web/components/editor/SaveIndicator.tsx
