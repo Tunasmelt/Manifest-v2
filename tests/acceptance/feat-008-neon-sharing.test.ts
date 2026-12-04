@@ -305,7 +305,7 @@ it("[REQ-034.a] a collaborator's shared list holds only documents shared with th
   expect(await shared(author)).toEqual([]);
 });
 
-it("[EC-1] a draft token stops working once the document is public or private again", async () => {
+it("[EC-1] [ISS-2] a draft token stops working once the document is public or private again", async () => {
   sharing();
   const author = await signIn();
   const { document } = await create(author);
@@ -317,6 +317,9 @@ it("[EC-1] a draft token stops working once the document is public or private ag
   // A public document opens for anyone without a token.
   expect((await successful<Opened>(await read({ documentId: document.id }))).document.contentState).toBe("public");
 
+  // REQ-027: public goes back to draft before private.
+  await publication(author, document.id, "draft");
+  await successful<Opened>(await read({ documentId: document.id, draftToken }));
   await publication(author, document.id, "private");
   await failed(await read({ documentId: document.id, draftToken }), 403, "forbidden");
   await failed(await read({ documentId: document.id }), 403, "forbidden");
