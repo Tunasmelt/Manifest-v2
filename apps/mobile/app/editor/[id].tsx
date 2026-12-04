@@ -500,29 +500,64 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
 
   function deletePage() {
     const page = currentPage;
-    if (!page || pages.length <= 1) return;
+    if (!page || pages.length <= 1 || (neonEditorPreview && changingPagesRef.current)) return;
     Alert.alert("Delete page?", "The page will be permanently deleted.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
         style: "destructive",
         onPress: async () => {
+          if (neonEditorPreview) {
+            if (changingPagesRef.current) return;
+            changingPagesRef.current = true;
+            setChangingPages(true);
+          }
           try {
-            await sendDocumentCommand(mobileFirebase().functions, { kind: "deletePage", documentId: id, pageId: page.id });
+            const command = { kind: "deletePage", documentId: id, pageId: page.id } as const;
+            let remaining: Page[] | undefined;
+            if (neonEditorPreview) {
+              const latest = pagesRef.current.find(({ id: pageId }) => pageId === page.id);
+              if (!latest) return;
+              const result = await mobileNeonEditor({ ...command, expectedUpdatedAt: latest.updatedAt });
+              remaining = result.pages;
+            } else {
+              await sendDocumentCommand(mobileFirebase().functions, command);
+            }
             if (!mounted.current) return;
             pendingTexts.current.delete(page.id);
             conflicts.current.delete(page.id);
             setHasConflicts(conflicts.current.size > 0);
             persistDrafts();
-            replacePages((current) => current.filter((item) => item.id !== page.id).map((item, position) => ({ ...item, position })));
+            const previousPages = pagesRef.current;
+            const localPages = new Map(previousPages.map((item) => [item.id, item]));
+            const nextPages = remaining
+              ? remaining.map((item) => ({ ...(localPages.get(item.id) ?? item), position: item.position }))
+              : previousPages.filter((item) => item.id !== page.id).map((item, position) => ({ ...item, position }));
+            replacePages(() => nextPages);
             setEditedTexts((previous) => {
-              const { [page.id]: removed, ...remaining } = previous;
-              return remaining;
+              const { [page.id]: removed, ...surviving } = previous;
+              for (const item of nextPages) surviving[item.id] ??= getPageText(item.content);
+              return surviving;
             });
-            setPageIndex((index) => Math.min(index, pagesRef.current.length - 1));
-            void savePending();
-          } catch {
-            Alert.alert("Error", "Couldn't delete the page. Please try again.");
+            setPageIndex((index) => {
+              const activeIndex = neonEditorPreview ? nextPages.findIndex((item) => item.id === previousPages[index]?.id) : -1;
+              return activeIndex < 0 ? Math.min(index, nextPages.length - 1) : activeIndex;
+            });
+            const activeSave = inFlight.current;
+            if (neonEditorPreview && activeSave) await activeSave;
+            if (mounted.current) void savePending();
+          } catch (error) {
+            if (mounted.current) {
+              const message = neonEditorPreview && error instanceof DbError && error.kind === "conflict"
+                ? error.message
+                : "Couldn't delete the page. Please try again.";
+              Alert.alert("Error", message);
+            }
+          } finally {
+            if (neonEditorPreview) {
+              changingPagesRef.current = false;
+              if (mounted.current) setChangingPages(false);
+            }
           }
         },
       },
@@ -946,8 +981,9 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
 
           {/* Page actions */}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minWidth: 60, justifyContent: "flex-end" }}>
-            {!neonEditorPreview && pages.length > 1 && (
-              <Pressable onPress={deletePage} hitSlop={10}>
+            {pages.length > 1 && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Delete page" onPress={deletePage}
+                accessibilityState={{ disabled: changingPages }} disabled={changingPages} hitSlop={10}>
                 <Text style={{ color: "#5C5648", fontSize: 18, lineHeight: 18 }}>−</Text>
               </Pressable>
             )}
