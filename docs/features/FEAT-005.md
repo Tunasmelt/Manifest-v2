@@ -27,6 +27,7 @@ An author creates a document in a format, writes on pages, reorders them, and ne
 - EC-2: deleting a document removes its pages, highlights, comments and polls
 
 ## Issues
+- ISS-1: ADR-008 moves documents and pages to the Neon editor (FEAT-017 to FEAT-024 cover REQ-019 to REQ-022 on Postgres), but the web editor still hides image, quote and highlight blocks behind the former preview switch and keeps dead Firebase branches behind it, and the mobile canvas preview still reads Firestore. Broken by the reopen: REQ-023. `apps/web/components/editor/EditorShell.tsx`, `apps/web/components/editor/canvas/Canvas.tsx` and `apps/web/components/editor/sidebar/PageSidebar.tsx` have no `preview` or `textOnly` prop, and `apps/mobile/app/canvas-preview/[id].tsx` imports `@/lib/neon-editor` and no `firebase`, `@firebase/*`, `apps/mobile/lib/firebase.ts`, `@manifest/db/documents` or `@manifest/db/pages`.
 
 ## Agreed interfaces
 
@@ -35,20 +36,30 @@ An author creates a document in a format, writes on pages, reorders them, and ne
 - `appendPage(db, uid, documentId)` returns the newly appended page. `reorderPages(db, uid, documentId, pageIds)` takes the complete ordered list. `deletePage(db, uid, documentId, pageId)` compacts positions and preserves at least one page. `deleteDocument(db, uid, documentId)` is owner-only and recursively removes child records. Operations throw `DbError` for invalid inputs and access failures.
 - `@manifest/db/documents` exports `listAuthorDocuments(db, ownerId, { pageSize, cursor? })` and returns `{ items, nextCursor }`. The cursor contains `updatedAt` and document `id`, both descending. Web actions use the trusted service with a verified Firebase session. Mobile uses Firestore for reads and authenticated callable functions for the trusted writes.
 
+## Neon contract (ADR-008, Phase 8 step 6)
+- REQ-019 to REQ-022 run in the Neon editor: create (FEAT-017), save with word count and read time (FEAT-017), append, reorder and delete pages (FEAT-018, FEAT-021, FEAT-022), list (FEAT-019) and delete document (FEAT-023). The Neon editor has no format-change command, so a document's format is fixed at creation (REQ-019.b). The Firebase tests of this feature stay as carried checks of `functions/src/documents.ts` until FEAT-025 removes it.
+- The web canvas offers text, image zone (FEAT-006 uploads), quote and highlight blocks. Publishing, collaborators, focus mode and polls stay hidden until their Phase 8 steps, decided inside the editor rather than by a `preview` prop. Page actions in `PageSidebar` call only the Neon editor.
+- The mobile canvas preview opens the document with `mobileNeonEditor({ kind: "open", documentId })` and shows images through the editor's image route (FEAT-006). Mobile text saves keep a page's non-text blocks unchanged.
+- EC-2: deleting a document removes its pages and images by cascade; highlights, comments and polls join the cascade when their tables move to Postgres (steps 10 and 11).
+
 ## Paths
+- apps/web/components/editor/EditorShell.tsx
+- apps/web/components/editor/canvas/Canvas.tsx
+- apps/web/components/editor/sidebar/PageSidebar.tsx
+- apps/web/app/(editor)/editor/[id]/page.tsx
+- apps/web/lib/actions/documents.ts
+- apps/mobile/app/canvas-preview/[id].tsx
+- apps/mobile/app/editor/[id].tsx
+- apps/mobile/lib/editor-drafts.ts
+- apps/mobile/components/editor/canvas/CanvasPreview.tsx
+- tests/acceptance/feat-005-neon-editor.test.ts (planned)
 - packages/db/src/documents.ts (planned)
 - packages/db/src/pages.ts (planned)
 - packages/db/src/stores/editor-store.ts
 - functions/src/documents.ts (planned)
-- apps/web/lib/actions/documents.ts
 - apps/web/app/(app)/create/page.tsx
-- apps/web/app/(editor)/editor/[id]/page.tsx
-- apps/web/components/editor/EditorShell.tsx
-- apps/web/components/editor/sidebar/PageSidebar.tsx
 - apps/mobile/app/(tabs)/create/index.tsx
 - apps/mobile/app/(tabs)/library/index.tsx
-- apps/mobile/app/editor/[id].tsx
-- apps/mobile/app/canvas-preview/[id].tsx
 - functions/src/index.ts
 - functions/package.json
 - functions/tsconfig.json
@@ -59,7 +70,6 @@ An author creates a document in a format, writes on pages, reorders them, and ne
 - firestore.indexes.json
 - pnpm-lock.yaml
 - apps/web/app/(editor)/layout.tsx
-- apps/web/components/editor/canvas/Canvas.tsx
 - apps/web/components/editor/SaveIndicator.tsx
 - apps/web/hooks/use-autosave.ts
 - apps/mobile/lib/firebase.ts
