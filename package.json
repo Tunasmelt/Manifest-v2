@@ -16,20 +16,24 @@
     "@firebase/rules-unit-testing": "6.0.0",
     "@manifest/core": "workspace:*",
     "@manifest/db": "workspace:*",
+    "@types/pg": "8.20.0",
     "firebase": "13.4.0",
     "firebase-admin": "^14.5.1",
     "firebase-tools": "15.37.0",
+    "jose": "6.2.18",
+    "pg": "8.22.0",
     "turbo": "^2.3.0",
     "typescript": "^5.7.0",
-    "vitest": "5.1.2",
-    "pg": "8.22.0",
-    "@types/pg": "8.20.0",
-    "jose": "6.2.18"
+    "vitest": "5.1.2"
   },
   "packageManager": "pnpm@9.15.0",
   "pnpm": {
     "overrides": {
       "@types/react": "^18.3.28"
     }
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.17",
+    "@neon/env": "^2.1.20"
   }
 }
