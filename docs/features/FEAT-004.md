@@ -46,23 +46,21 @@ People sign up and sign in on web and mobile with email/password or Google throu
 - Tests use the disposable loopback Postgres database `manifest_feat004_test` on port 55417 with the `manifest_test` role and password, and a local JWKS served over loopback HTTP with an EdDSA key generated per run.
 
 ## Paths
-- functions/neon/auth.ts (planned)
-- functions/neon/api.ts (planned)
-- functions/neon/profiles.ts (planned)
-- functions/neon/migrations/0001-profiles.sql (planned)
+- functions/neon/auth.ts
+- functions/neon/api.ts
+- functions/neon/profiles.ts
+- functions/neon/migrations/0001-profiles.sql
 - functions/package.json
-- functions/neon/api-entry.ts (planned)
+- functions/neon/api-entry.ts
 - apps/web/middleware.ts
 - apps/web/lib/server/auth.ts
-- apps/web/lib/auth/server.ts (planned)
-- apps/web/lib/auth/client.ts (planned)
-- apps/web/app/api/auth/[...path]/route.ts (planned)
-- apps/web/app/api/auth/session/route.ts
-- apps/web/app/auth/callback/route.ts
+- apps/web/lib/auth/server.ts
+- apps/web/lib/auth/client.ts
+- apps/web/lib/auth/errors.ts (planned)
+- apps/web/app/api/auth/[...path]/route.ts
 - apps/web/app/(app)/layout.tsx
 - apps/web/app/(auth)/layout.tsx
 - apps/web/lib/actions/profile.ts
-- apps/web/lib/firebase-auth.ts
 - apps/web/components/auth/UsernameForm.tsx
 - apps/web/components/auth/InterestsPicker.tsx
 - apps/web/lib/auth-navigation.ts
