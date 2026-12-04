@@ -21,7 +21,7 @@ An author can find and reopen their private Neon documents from the web and mobi
 ## Agreed interfaces
 - Send `{ kind: "list", cursor?: { updatedAt: string, id: string } }` to POST /editor. The response is `{ data: { items: Document[], nextCursor: { updatedAt: string, id: string } | null } }`. Use the Firebase identity from the existing request authentication. Reject a malformed cursor through the existing invalid request envelope.
 - Sort by `updated_at` descending and then by document ID descending. The cursor is exclusive and the query is limited to 20 rows plus one to detect more results. Add the corresponding owner and ordering index in `003-document-list.sql`.
-- The preview create screens show the author's documents with title, last update and page count. Offer a way to load more results. Mobile refreshes the list after returning from the editor. The Firebase production path stays in place, and the list uses the existing opt-in Neon settings.
+- The preview create screens show the author's documents with title, last update and page count. Offer a way to load more results. Mobile refreshes the list after returning from the editor. Since FEAT-017 ISS-1 the Neon editor is the only editor, authenticated by Neon Auth.
 
 ## Running acceptance tests
 - Use the disposable loopback Postgres database `manifest_feat019_test` on port 55417 with the `manifest_test` role and password. Vitest starts the Firebase Auth emulator.

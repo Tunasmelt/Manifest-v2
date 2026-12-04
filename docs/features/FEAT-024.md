@@ -21,7 +21,7 @@ An author can change the typography preset of an existing private Neon preview d
 ## Agreed interfaces
 - Send `{ kind: "typography", documentId: string, typographyPreset: "novel" | "journal" | "magazine" }` to POST /editor. Return `{ data: Document }` on 200. Use the existing Firebase identity and editor error envelope.
 - Use the existing document row lock to serialize with all editor writes. Recompute read time using the current word count and the chosen preset. Advance the document revision only when changing the preset. Reuse migrations 001 through 003.
-- Reuse the typography controls in the editors. Surface save failures, keep page edits and title edits independent, and ensure successive choices persist in the order submitted. Keep the existing preview opt-in and production Firebase path.
+- Reuse the typography controls in the editors. Surface save failures, keep page edits and title edits independent, and ensure successive choices persist in the order submitted. Since FEAT-017 ISS-1 the Neon editor is the only editor, authenticated by Neon Auth.
 
 ## Running acceptance tests
 - Use disposable loopback Postgres database `manifest_feat024_test` on port 55417 with the `manifest_test` role and password. Vitest uses the Firebase Auth emulator.

@@ -23,7 +23,7 @@ An author can permanently delete a private preview document and its pages from t
 - Use existing Firebase identity and editor errors. Return 400 for malformed input, 401 for signed-out requests, 403 for another owner's document, 404 for an absent document and 409 for an outdated revision.
 - Use the same document row lock as page edits and compare the revision after obtaining it. Delete the document and its pages atomically using the existing cascading foreign key. Keep the owner's profile and writing history. Apply migrations 001 through 003.
 - Use an accessible delete action next to the target in each preview list. Require confirmation that names the document and explains permanent deletion. Remove it from the list only on success, and surface an error for stale revisions. Preserve pagination and the selected typography preset.
-- Keep the existing preview opt-in and production Firebase path. Publishing, shared documents and draft storage cleanup stay outside this slice.
+- Since FEAT-017 ISS-1 the Neon editor is the only editor, authenticated by Neon Auth. Publishing, shared documents and draft storage cleanup stay outside this slice.
 
 ## Running acceptance tests
 - Use disposable loopback Postgres database `manifest_feat023_test` on port 55417 with the `manifest_test` role and password. Vitest uses the Firebase Auth emulator.

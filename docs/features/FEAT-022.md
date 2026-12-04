@@ -24,7 +24,7 @@ An author can delete an existing page from a private preview document and reopen
 - Return 400 for malformed IDs or revision, 404 for a page absent from the owned document, 409 for the last page or a stale revision. Use the existing document lock to serialize deletion with edits, append and reorder. Make the delete, position compaction and document totals update atomic.
 - Recompute page count, word count and estimated read time. Advance the document revision, preserve surviving page revisions and keep writing sessions as historical activity.
 - Require confirmation before deleting. If the active page survives, keep it selected. Otherwise select the next page at the deleted position or the preceding page at the end. Keep surviving local edits and clear a local draft for the deleted page only after success.
-- Keep the existing preview opt-in and production Firebase path. Use migrations 001 through 003.
+- Since FEAT-017 ISS-1 the Neon editor is the only editor, authenticated by Neon Auth. Use migrations 001 through 003.
 
 ## Running acceptance tests
 - Use disposable loopback Postgres database `manifest_feat022_test` on port 55417 with the `manifest_test` role and password. Vitest uses the Firebase Auth emulator.

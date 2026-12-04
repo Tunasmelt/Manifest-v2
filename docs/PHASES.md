@@ -9,8 +9,8 @@
 - Phase 7 — Neon migration: FEAT-017 text editor preview, FEAT-018 multiple preview pages, FEAT-019 private preview document list, FEAT-020 preview document titles, FEAT-021 preview page reordering, FEAT-022 preview page deletion, FEAT-023 preview document deletion, FEAT-024 preview typography
 - Phase 8 — Neon backend (ADR-008). Work lands on branch `neon/integration`, which merges to main only when the phase is complete; until then features still on Firebase may not work there. Each step reopens an existing feature with `reopen-red` unless marked new. In order:
   1. (done) FEAT-002 Postgres data layer: connection pool, `DbError` from SQL errors, keyset pagination, migration runner, local Postgres test foundation
-  2. (web done; mobile REQ-018 open) FEAT-004 Neon Auth on web and mobile; profiles and usernames in Postgres, with reserved usernames enforced by the database
-  3. FEAT-017–024 Neon editor: replace Firebase token checks with Neon Auth sessions and make it the only editor (no preview opt-in)
+  2. (done; REQ-018.a device run open) FEAT-004 Neon Auth on web and mobile; profiles and usernames in Postgres, with reserved usernames enforced by the database
+  3. (done) FEAT-017–024 Neon editor: replace Firebase token checks with Neon Auth sessions and make it the only editor (no preview opt-in)
   4. FEAT-003 Access control: authorisation on every API route and Object Storage bucket policies, replacing Security Rules
   5. FEAT-006 Image and avatar upload to Object Storage
   6. FEAT-005 Remaining document and page behaviour: format, image zones, mobile canvas preview

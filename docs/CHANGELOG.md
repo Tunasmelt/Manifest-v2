@@ -133,3 +133,13 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 
 ## 2026-12-04 — Web on Next 16 (ADR-009)
 - `apps/web` on Next 16.5 and React 19.2 for `@neon/auth`; ESLint flat config; `next dev` no longer writes `AGENTS.md`.
+
+## 2026-12-04 — FEAT-004 mobile sign-in on Neon Auth
+- ISS-3: mobile email/password sign-up, sign-in, sign-out, emailed-code reset and onboarding call Neon Auth directly (`apps/mobile/lib/neon-auth.ts`), keeping the signed session cookie in `expo-secure-store`. Google on mobile is deferred (no Expo proxy in Managed Auth).
+- Contract fixtures captured from the real service (`tests/contract/neon-auth/`) back the unit tests for token claims, error text and cookie extraction.
+- Flow run-checked against Neon `main` with the mobile module in Node; screens rendered on Expo web. Device run of REQ-018.a still open.
+
+## 2026-12-04 — FEAT-017 Neon editor on Neon Auth (Phase 8 step 3)
+- ISS-1: the editor entry `functions/neon/index.ts` verifies Neon Auth access tokens (Auth origin as issuer); the Firebase verifier, the `Manifest-Web` assertion and `MANIFEST_NEON_WEB_SECRET` are gone.
+- The Neon editor is the only editor: web forwards the session's access token, mobile sends `accessToken()`; the preview switch and Firebase document, page and publish calls in the editor screens are removed. Publishing, sharing, image zones and polls stay hidden until their Phase 8 steps.
+- FEAT-018–024 frozen suites pass unchanged. Web checked end to end against Neon Auth `main` with a local editor entry: create, list, open, signed-out redirect, `Manifest-Web` rejected.

@@ -21,7 +21,7 @@ An author can add a page to a private preview document, edit it, and reopen the 
 ## Agreed interfaces
 - Existing POST /editor command `{ kind: "append", documentId }` returns `{ data: Page }` on 200 and uses the existing auth and error envelope.
 - Versioned migration `functions/neon/002-pages.sql` adds page positions, backfills FEAT-017 pages as position 0, and replaces the single-page constraint with uniqueness of document and position. Appending and saving lock the document consistently and keep stored page and word counts current.
-- Keep append, open and save compatible with existing preview documents and clients. Page deletion, page reordering, title changes and publishing stay outside this slice. The editor remains opt-in with the production Firebase path in place.
+- Keep append, open and save compatible with existing preview documents and clients. Page deletion, page reordering, title changes and publishing stay outside this slice. Since FEAT-017 ISS-1 the Neon editor is the only editor, authenticated by Neon Auth.
 
 ## Running acceptance tests
 - Use PostgreSQL on loopback port 55417 with the disposable `manifest_feat018_test` database and the `manifest_test` role and password. The suite applies `001-editor.sql` and `002-pages.sql` and uses the Firebase Auth emulator started by Vitest.
