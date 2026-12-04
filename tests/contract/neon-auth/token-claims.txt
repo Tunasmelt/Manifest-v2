@@ -1,0 +1,24 @@
+captured-from: GET /token (decoded JWT header and payload) 2026-12-04
+{
+  "header": {
+    "alg": "EdDSA",
+    "kid": "6681ed56-ca03-44b7-bab9-f9f6ebd8ae0b"
+  },
+  "payload": {
+    "iat": 1796409873,
+    "name": "Contract Tester",
+    "email": "<email>",
+    "emailVerified": false,
+    "createdAt": "2026-12-04T18:44:32.448Z",
+    "updatedAt": "2026-12-04T18:44:32.448Z",
+    "role": "authenticated",
+    "banned": false,
+    "banReason": null,
+    "banExpires": null,
+    "id": "<id>",
+    "sub": "<sub>",
+    "exp": 1796410773,
+    "iss": "https://ep-example-000000.neonauth.c-9.us-east-2.aws.neon.tech",
+    "aud": "https://ep-example-000000.neonauth.c-9.us-east-2.aws.neon.tech"
+  }
+}

@@ -1,0 +1,20 @@
+captured-from: POST /sign-up/email 200 2026-12-04
+{
+  "status": 200,
+  "body": {
+    "token": "<token>",
+    "user": {
+      "name": "Contract Tester",
+      "email": "<email>",
+      "emailVerified": false,
+      "image": null,
+      "createdAt": "2026-12-04T18:44:32.448Z",
+      "updatedAt": "2026-12-04T18:44:32.448Z",
+      "role": "user",
+      "banned": false,
+      "banReason": null,
+      "banExpires": null,
+      "id": "<id>"
+    }
+  }
+}
