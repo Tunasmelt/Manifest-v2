@@ -142,35 +142,32 @@ export function PageSidebar({ format, documentId, appendOnly = false }: Props) {
                 opacity:  isDragging ? 0.4 : 1,
               }}
             >
-              {/* Thumbnail frame */}
-              <div
-                className={["w-full overflow-hidden rounded", ASPECT[format]].join(" ")}
-                style={{ background: "#F2EDE3" }}
-              >
-                <ThumbnailPreview page={page} />
-              </div>
-
-              {/* Page number badge */}
-              <div
-                className="absolute bottom-1 left-1 px-1 rounded leading-tight"
-                style={{
-                  fontSize:    9,
-                  fontFamily:  "var(--font-mono)",
-                  fontWeight:  500,
-                  background:  isActive ? "#D4A24C" : "rgba(20,17,15,0.6)",
-                  color:       isActive ? "#14110F" : "#C4BBA9",
-                }}
-              >
-                {index + 1}
-              </div>
-
               <button
                 type="button"
-                className="absolute inset-0 rounded"
                 aria-label={`Page ${index + 1}`}
                 aria-current={isActive ? "page" : undefined}
                 onClick={() => setActivePageIndex(index)}
-              />
+                style={{ display: "block", width: "100%", border: 0, padding: 0, background: "transparent", cursor: "pointer" }}
+              >
+                <span
+                  className={["block w-full overflow-hidden rounded", ASPECT[format]].join(" ")}
+                  style={{ background: "#F2EDE3" }}
+                >
+                  <ThumbnailPreview page={page} />
+                </span>
+                <span
+                  className="absolute bottom-1 left-1 px-1 rounded leading-tight"
+                  style={{
+                    fontSize:    9,
+                    fontFamily:  "var(--font-mono)",
+                    fontWeight:  500,
+                    background:  isActive ? "#D4A24C" : "rgba(20,17,15,0.6)",
+                    color:       isActive ? "#14110F" : "#C4BBA9",
+                  }}
+                >
+                  {index + 1}
+                </span>
+              </button>
 
               {/* Delete button */}
               {!appendOnly && pages.length > 1 && (
@@ -229,22 +226,22 @@ function ThumbnailPreview({ page }: { page: { content: CanvasContent } }) {
   const blocks = page.content.blocks;
   if (blocks.length === 0) {
     return (
-      <div className="w-full h-full flex items-center justify-center">
-        <div className="w-3/4 space-y-1">
-          <div className="h-1 bg-muted/15 rounded-full w-full" />
-          <div className="h-1 bg-muted/10 rounded-full w-4/5" />
-          <div className="h-1 bg-muted/10 rounded-full w-5/6" />
-        </div>
-      </div>
+      <span className="w-full h-full flex items-center justify-center">
+        <span className="block w-3/4 space-y-1">
+          <span className="block h-1 bg-muted/15 rounded-full w-full" />
+          <span className="block h-1 bg-muted/10 rounded-full w-4/5" />
+          <span className="block h-1 bg-muted/10 rounded-full w-5/6" />
+        </span>
+      </span>
     );
   }
 
   return (
-    <div className="relative w-full h-full">
+    <span className="block relative w-full h-full">
       {blocks.map((block) => {
         if (block.type === "text") {
           return (
-            <div
+            <span
               key={block.id}
               className="absolute"
               style={{
@@ -253,15 +250,15 @@ function ThumbnailPreview({ page }: { page: { content: CanvasContent } }) {
                 width: `${block.width}%`,
               }}
             >
-              <div className="h-0.5 rounded-full mb-0.5 w-full" style={{ background: "rgba(20,17,15,0.25)" }} />
-              <div className="h-0.5 rounded-full mb-0.5 w-4/5" style={{ background: "rgba(20,17,15,0.15)" }} />
-              <div className="h-0.5 rounded-full w-5/6" style={{ background: "rgba(20,17,15,0.15)" }} />
-            </div>
+              <span className="block h-0.5 rounded-full mb-0.5 w-full" style={{ background: "rgba(20,17,15,0.25)" }} />
+              <span className="block h-0.5 rounded-full mb-0.5 w-4/5" style={{ background: "rgba(20,17,15,0.15)" }} />
+              <span className="block h-0.5 rounded-full w-5/6" style={{ background: "rgba(20,17,15,0.15)" }} />
+            </span>
           );
         }
         if (block.type === "image") {
           return (
-            <div
+            <span
               key={block.id}
               className="absolute bg-muted/15 rounded-[1px]"
               style={{
@@ -275,6 +272,6 @@ function ThumbnailPreview({ page }: { page: { content: CanvasContent } }) {
         }
         return null;
       })}
-    </div>
+    </span>
   );
 }
