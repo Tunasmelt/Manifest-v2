@@ -106,3 +106,11 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - The editor schema and `manifesteditor` Function ran on the disposable `feat-017-preview` branch in Neon project `cold-block-07615407`. The runtime role can read and write editor rows and cannot change the schema.
 - Chrome exercised Firebase sign-in, Neon-backed creation, autosave, reload, and stale draft preservation. The mobile HTTP client and draft helpers exercised the same hosted API using real Firebase sign-in. The native editor UI and restart remain open under REQ-074.a.
 - The smoke test deleted its temporary Firebase Auth accounts and Neon rows. Editor previews are opt-in. The production Firestore data path and Firebase billing settings were left in place.
+
+## FEAT-018 review
+
+- The Neon editor preview can append a blank page, switch between pages, and save each page independently. Reopening restores the page order. The migration preserves existing FEAT-017 pages at position zero.
+- Solo Harness verified `FEAT-018-b1` with three acceptance cases and 33 unit tests using local Postgres and the demo Firebase emulators. The full regression suite passed all 153 tests. Both app typechecks, the Functions typecheck, architecture checks, and the Android JavaScript export passed.
+- Chrome covered appending with a pending edit, editing both pages, switching pages, reopening in order, checking the persisted totals, and switching between pages with matching mobile block IDs.
+- A locally built APK on the Android emulator signed in through Firebase Auth, appended and selected a second page, autosaved both edits to Postgres, and reopened both pages in order after restarting the app.
+- Apply `functions/neon/002-pages.sql` to the target preview database before deploying the updated Neon editor function. FEAT-018 uses the existing preview opt-in settings. Production stays on Firebase Spark.
