@@ -20,8 +20,8 @@ People sign up and sign in on web and mobile with email/password or Google throu
 - REQ-016.b: claiming a username another profile holds returns HTTP 409 and leaves both profiles unchanged
 - REQ-016.c: the database rejects a profile username that is reserved, starts with `user_` without being a temporary username, or breaks `^[a-z0-9_]{3,30}$`, even when written with direct SQL
 - REQ-016.d: `PUT /v1/me/interests` saves interests without duplicates and `GET /v1/me` reads them back
-- REQ-017.a: a signed-out request to an app route redirects to login with the original path and query in `next`
-- REQ-017.b: web sign-up, login, Google sign-in, forgot-password and onboarding redirects work end to end against Neon Auth [review]
+- REQ-017.b: a signed-out request to an app route redirects to login with the original path and query in `next`
+- REQ-017.c: web sign-up, login, Google sign-in, forgot-password and onboarding redirects work end to end against Neon Auth [review]
 - REQ-018.a: mobile email/password and Google sign-in through Neon Auth succeed and the session survives an app restart on a device [review]
 
 ## Edge cases
@@ -30,7 +30,7 @@ People sign up and sign in on web and mobile with email/password or Google throu
 - EC-3: a profile that already has a claimed username cannot claim another (409)
 
 ## Issues
-- ISS-1: ADR-008 replaces Firebase Auth and Firestore profiles with Neon Auth and Postgres. Broken by the reopen: REQ-015, REQ-016, REQ-017. `functions/neon/auth.ts`, `functions/neon/api.ts` and `functions/neon/profiles.ts` do not import `firebase` or `firebase-admin`, and `apps/web/middleware.ts` does not import a Firebase module directly or through `apps/web/lib/server/firebase.ts`.
+- ISS-1: ADR-008 replaces Firebase Auth and Firestore profiles with Neon Auth and Postgres. Broken by the reopen: REQ-015, REQ-016, REQ-017. REQ-017.b keeps its original test as a carried regression check. `functions/neon/auth.ts`, `functions/neon/api.ts` and `functions/neon/profiles.ts` do not import `firebase` or `firebase-admin`, and `apps/web/middleware.ts` does not import a Firebase module directly or through `apps/web/lib/server/firebase.ts`.
 
 ## Agreed interfaces
 - `functions/neon/auth.ts` exports `createTokenVerifier({ jwksUrl, issuer })`, which returns `verify(token)` resolving to `{ uid, name? }` (`uid` is the token `sub`) or rejecting with a `DbError` of kind `forbidden`. It uses `jose` with the remote JWKS and requires `exp`.
