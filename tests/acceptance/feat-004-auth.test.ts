@@ -346,6 +346,57 @@ it("[ISS-1] Neon auth, API and profile modules and the web middleware do not imp
   expect(offending).toEqual([]);
 });
 
+it("[ISS-3] mobile sign-in, Neon Auth client and onboarding files exist and do not import Firebase or Firestore profiles", async () => {
+  const patterns = [
+    /\b(?:import|export)\s[^;]*?\bfrom\s*["']([^"']+)["']/g,
+    /\bimport\s*["']([^"']+)["']/g,
+    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
+    /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
+  ];
+  const mobileRoot = resolve(repoRoot, "apps/mobile");
+  const firebaseModule = resolve(mobileRoot, "lib/firebase");
+  const show = (file: string) => relative(repoRoot, file).replace(/\\/g, "/");
+  const isFirebasePackage = (specifier: string) => /^(?:@firebase\/|firebase(?:\/|$))/.test(specifier);
+  const isProfilesModule = (specifier: string) => /^@manifest\/db\/profiles(?:\/|$)/.test(specifier);
+  const targetOf = (from: string, specifier: string) => {
+    if (specifier.startsWith(".")) return resolve(dirname(from), specifier);
+    if (specifier.startsWith("@/")) return resolve(mobileRoot, specifier.slice(2));
+    return undefined;
+  };
+  const isFirebaseModule = (target: string | undefined) =>
+    target !== undefined && (target === firebaseModule || target.startsWith(firebaseModule + ".") ||
+      target === resolve(firebaseModule, "index") || target.startsWith(resolve(firebaseModule, "index") + "."));
+
+  const files = [
+    "apps/mobile/lib/auth-context.tsx",
+    "apps/mobile/lib/neon-auth.ts",
+    "apps/mobile/app/(auth)/login.tsx",
+    "apps/mobile/app/(auth)/signup.tsx",
+    "apps/mobile/app/(auth)/forgot-password.tsx",
+    "apps/mobile/app/onboarding/username.tsx",
+    "apps/mobile/app/onboarding/interests.tsx",
+  ];
+  const missing: string[] = [];
+  const offending: string[] = [];
+  for (const path of files) {
+    const file = resolve(repoRoot, path);
+    let text: string;
+    try {
+      text = await readFile(file, "utf8");
+    } catch {
+      missing.push(path);
+      continue;
+    }
+    const specifiers = [...new Set(patterns.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => match[1])))];
+    for (const specifier of specifiers) {
+      if (isFirebasePackage(specifier) || isProfilesModule(specifier) || isFirebaseModule(targetOf(file, specifier))) {
+        offending.push(`${show(file)}: ${specifier}`);
+      }
+    }
+  }
+  expect({ missing, offending }).toEqual({ missing: [], offending: [] });
+});
+
 it("[ISS-2] web accepts a Neon Auth token whose iss is the Auth origin and rejects the full base URL or another origin as iss", async () => {
   const authOrigin = new URL(jwksUrl).origin;
   const baseUrl = `${authOrigin}/neondb/auth`;
