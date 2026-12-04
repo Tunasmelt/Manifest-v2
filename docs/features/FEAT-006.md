@@ -33,6 +33,7 @@ Authors fill image zones and set avatars with images stored safely in Neon Objec
 - Web: `apps/web/app/api/images/[...path]/route.ts` forwards image reads to the editor with the session's access token, so `<img>` uses same-origin URLs built from `storagePath`. Image zone uploads go through a server action that forwards the bytes to the editor; avatar uploads forward to the profile API. Next's server action body limit (11 MB) stays.
 - Mobile: avatar upload calls `PUT /v1/me/avatar` with the access token; the canvas preview loads document images from `EXPO_PUBLIC_MANIFEST_NEON_EDITOR_URL` `/images/{storagePath}` with an `Authorization` header.
 - Tests use an in-memory `ObjectStore`, the loopback Postgres on port 55417 (`manifest_feat017_test` for the editor, `manifest_feat004_test` for the profile API) and a local JWKS, as FEAT-004 and FEAT-017. A run against the real Neon bucket is done by hand and recorded here.
+- Run-checked 2026-12-05 on Neon `main` after `neon deploy` created both buckets, with credentials injected by `neon-env run`: `document-images` put, get and delete work and an anonymous read gets 403; `PUT /v1/me/avatar` through the profile API stores a publicly readable avatar, a second upload deletes the first (old URL 404), `GET /v1/me` returns the new URL, and text sent as `image/png` gets 400. The profile API applied `0002-avatars.sql` to `main`. The editor image routes were checked only with the in-memory store.
 
 ## Paths
 - neon.ts

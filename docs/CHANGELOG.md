@@ -154,4 +154,4 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Editor: `POST /editor/images` and `GET /editor/images/{storagePath}` with a `manifest_editor.images` table; saves keep only images uploaded to that page and set their dimensions; removed images, pages and documents delete their objects. Profile API: `PUT /v1/me/avatar` with `avatar_url` on the profile; the previous avatar is deleted.
 - Every upload passes FEAT-003 `storageUploadAllowed`. Web reads images through `/api/images/...` with the session token; mobile uploads avatars through the API. Author summaries are no longer copied; documents read the avatar from the profile.
 - Lockfile: adds `@aws-sdk/client-s3`; pnpm also deduplicated eslint resolver entries left from the Next 16 lint upgrade.
-- Tests use an in-memory object store; a run against the real Neon bucket is still open.
+- Tests use an in-memory object store. Run-checked on Neon `main` (buckets deployed 2026-12-05): private reads refused, public avatar reads, avatar replace and delete, byte-based type check.
