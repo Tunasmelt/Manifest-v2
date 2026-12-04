@@ -1,12 +1,12 @@
-import { listCollaborators } from "../../../../../../functions/src/collaborators";
-import { readDraftToken } from "../../../../../../functions/src/drafts";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { EditorShell } from "@/components/editor/EditorShell";
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
-import { isNeonEditorPreview, webNeonEditor } from "@/lib/server/neon-editor";
+import { currentAccount } from "@/lib/server/auth";
+import { webNeonEditor } from "@/lib/server/neon-editor";
 import { DbError } from "../../../../../../packages/db/src/errors";
-import { readEditableDocument } from "../../../../../../functions/src/documents";
+
+// FEAT-017: the editor opens documents through the Neon editor only. Collaborators, draft links,
+// publishing, image zones and polls stay hidden until their Phase 8 steps.
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const account = await currentAccount();
   if (!account) return { title: "Editor · Manifest" };
-  const result = await loadEditor(account, id);
+  const result = await loadEditor(id);
   return { title: result.document.title };
 }
 
@@ -23,18 +23,12 @@ export default async function EditorPage({ params }: Props) {
 
   const account = await currentAccount();
   if (!account) redirect("/login");
-  const preview = isNeonEditorPreview();
-  const { document, pages } = await loadEditor(account, id);
-  const canPublish = !preview && document.ownerId === account.uid;
-  const [token, collaborators] = canPublish ? await Promise.all([
-    readDraftToken(firebaseDb(), account.uid, id),
-    listCollaborators(firebaseDb(), account.uid, id),
-  ]) : [null, []];
+  const { document, pages } = await loadEditor(id);
   return (
     <EditorShell
       key={`${account.uid}:${id}`}
-      viewerUid={preview ? "neon:" + account.uid : account.uid}
-      preview={preview}
+      viewerUid={"neon:" + account.uid}
+      preview
       document={{
         id: document.id,
         title: document.title,
@@ -42,21 +36,18 @@ export default async function EditorPage({ params }: Props) {
         typography_preset: document.typographyPreset,
         content_state: document.contentState,
         scheduled_publish_at: document.scheduledPublishAt ?? null,
-        draft_token: token,
+        draft_token: null,
         published_at: document.publishedAt ?? null,
       }}
       initialPages={pages}
-      canPublish={canPublish}
-      {...(canPublish && { collaborators })}
+      canPublish={false}
     />
   );
 }
 
-async function loadEditor(account: NonNullable<Awaited<ReturnType<typeof currentAccount>>>, id: string) {
+async function loadEditor(id: string) {
   try {
-    return await (isNeonEditorPreview()
-      ? webNeonEditor(account, { kind: "open", documentId: id })
-      : readEditableDocument(firebaseDb(), account.uid, id));
+    return await webNeonEditor({ kind: "open", documentId: id });
   } catch (error) {
     if (error instanceof DbError && ["forbidden", "not-found", "invalid", "conflict"].includes(error.kind)) notFound();
     throw error;

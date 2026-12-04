@@ -7,7 +7,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const account = await currentAccount();
   let navProfile: Parameters<typeof AppNav>[0]["profile"] | null = null;
 
-  if (account && !process.env.MANIFEST_NEON_EDITOR_URL) {
+  if (account) {
     const profile = await profileForAccount(account);
     if (!profile || profile.username.startsWith("user_")) redirect(onboardingPath("username"));
     if (profile.interests == null) redirect(onboardingPath("interests"));

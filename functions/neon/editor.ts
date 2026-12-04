@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Pool, type PoolClient } from "pg";
 import { countWords, estimateReadMinutes } from "../../packages/core/src";
 import { localDateKey } from "../../packages/core/src/streaks";
@@ -44,7 +44,7 @@ interface PageRow {
 }
 
 type Schema<T> = { safeParse(value: unknown): { success: true; data: T } | { success: false } };
-type VerifyFirebaseToken = (token: string) => Promise<Actor>;
+type VerifyToken = (token: string) => Promise<Actor>;
 
 const STATUS: Record<DbErrorKind, number> = {
   "not-found": 404, forbidden: 403, conflict: 409, network: 503, invalid: 400, unknown: 500,
@@ -100,31 +100,8 @@ function isActor(value: unknown): value is Actor {
   return typeof uid === "string" && !!uid.trim() && uid.length <= 128 && (name === undefined || typeof name === "string");
 }
 
-function verifyWebAssertion(assertion: string, secret: string | undefined): Actor | null {
-  if (!secret || Buffer.byteLength(secret) < 32 || assertion.length > 4096) return null;
-  const match = /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(assertion);
-  if (!match) return null;
-  const [, payload, signature] = match;
-  const expected = createHmac("sha256", secret).update(payload).digest();
-  const received = Buffer.from(signature, "base64url");
-  if (received.length !== expected.length || !timingSafeEqual(expected, received)) return null;
-
-  try {
-    const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    if (!isActor(claims)) return null;
-    const { exp } = claims as Actor & { exp?: number };
-    const now = Math.floor(Date.now() / 1000);
-    return typeof exp === "number" && Number.isInteger(exp) && exp > now && exp <= now + 60 ? claims : null;
-  } catch {
-    return null;
-  }
-}
-
-async function authenticate(request: Request, verify: VerifyFirebaseToken, webSecret?: string): Promise<Actor | null> {
+async function authenticate(request: Request, verify: VerifyToken): Promise<Actor | null> {
   const authorization = request.headers.get("authorization") ?? "";
-  if (authorization.startsWith("Manifest-Web ")) {
-    return verifyWebAssertion(authorization.slice("Manifest-Web ".length), webSecret);
-  }
   if (!authorization.startsWith("Bearer ") || authorization.length > 16384) return null;
   try {
     const actor = await verify(authorization.slice("Bearer ".length));
@@ -460,7 +437,7 @@ async function savePage(pool: Pool, uid: string, command: Record<string, unknown
   });
 }
 
-export function createNeonEditorHandler(pool: Pool, verifyFirebaseToken: VerifyFirebaseToken, webSecret?: string) {
+export function createNeonEditorHandler(pool: Pool, verify: VerifyToken) {
   return async (request: Request): Promise<Response> => {
     const reply = (value: unknown, status = 200) => Response.json(value, {
       status, headers: { "cache-control": "no-store" },
@@ -471,7 +448,7 @@ export function createNeonEditorHandler(pool: Pool, verifyFirebaseToken: VerifyF
     if (request.method !== "POST") {
       return reply({ error: "Use POST for editor commands.", kind: "invalid" }, 405);
     }
-    const actor = await authenticate(request, verifyFirebaseToken, webSecret);
+    const actor = await authenticate(request, verify);
     if (!actor) return reply({ error: "Sign in to edit documents.", kind: "forbidden" }, 401);
 
     try {

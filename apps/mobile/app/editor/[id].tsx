@@ -15,15 +15,14 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { sendPublicationTransition } from "@manifest/db/publish";
 import { useAuth } from "@/lib/auth-context";
 import { buildPageContent, getPageText, readTextDrafts, textDraftStatus, writeTextDrafts, type TextDraft } from "@/lib/editor-drafts";
-import { mobileFirebase } from "@/lib/firebase";
-import { readDocument, sendDocumentCommand } from "@manifest/db/documents";
-import { listDocumentPages } from "@manifest/db/pages";
-import { mobileNeonEditor, neonEditorPreview } from "@/lib/neon-editor";
+import { mobileNeonEditor } from "@/lib/neon-editor";
 import { DbError } from "@manifest/db";
-import type { CanvasContent, ContentState, Document, Page, TypographyPreset as Preset } from "@manifest/types";
+import type { CanvasContent, Document, Page, TypographyPreset as Preset } from "@manifest/types";
+
+// FEAT-017: documents open and save through the Neon editor only (ADR-008). Publishing, sharing
+// and the canvas preview stay hidden until their Phase 8 steps.
 
 type SaveStatus = "saved" | "saving" | "unsaved" | "offline" | "error" | "conflict";
 
@@ -34,50 +33,6 @@ const SAVE_LABEL: Record<SaveStatus, string> = {
   offline: "Offline",
   error: "Save failed",
   conflict: "Save conflict",
-};
-
-// ── Content state config ──────────────────────────────────────────────────────
-
-const STATE_LABEL: Record<ContentState, string> = {
-  private: "Private",
-  draft:   "Draft",
-  public:  "Published",
-};
-
-const STATE_DOT: Record<ContentState, string> = {
-  private: "#8A8275",
-  draft:   "#7A9472",
-  public:  "#C75A3A",
-};
-
-const STATE_BG: Record<ContentState, string> = {
-  private: "rgba(138,130,117,0.18)",
-  draft:   "rgba(122,148,114,0.18)",
-  public:  "rgba(199,90,58,0.18)",
-};
-
-const STATE_FG: Record<ContentState, string> = {
-  private: "#A89F8E",
-  draft:   "#A8C29F",
-  public:  "#E08263",
-};
-
-const NEXT_STATE: Record<ContentState, ContentState | null> = {
-  private: "draft",
-  draft:   "public",
-  public:  null,
-};
-
-const PREV_STATE: Record<ContentState, ContentState | null> = {
-  private: null,
-  draft:   "private",
-  public:  "draft",
-};
-
-const STATE_DESC: Record<ContentState, string> = {
-  private: "Only you can see this document.",
-  draft:   "Share with a private link.",
-  public:  "Visible to everyone.",
 };
 
 // ── Typography presets ────────────────────────────────────────────────────────
@@ -138,7 +93,6 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   const [doc,          setDoc]          = useState<Document | null>(null);
   const [title,        setTitle]        = useState("Untitled");
   const [preset,       setPreset]       = useState<Preset>("novel");
-  const [contentState, setContentState] = useState<ContentState>("private");
 
   // ── Pages ──────────────────────────────────────────────────────────────────
   const [pages,       setPages]       = useState<Page[]>([]);
@@ -149,7 +103,6 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   const [loading,        setLoading]        = useState(true);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [loadError, setLoadError] = useState<string>();
-  const [isStateChanging, setIsStateChanging] = useState(false);
   const [changingPages, setChangingPages] = useState(false);
   const pagesRef = useRef<Page[]>([]);
   const pendingTexts = useRef(new Map<string, TextDraft>());
@@ -171,7 +124,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
 
   const persistDrafts = useCallback(() => {
     if (!uid) return;
-    draftWrite.current = writeTextDrafts(AsyncStorage, neonEditorPreview ? "neon:" + uid : uid, id, [...pendingTexts.current.values()]).then(
+    draftWrite.current = writeTextDrafts(AsyncStorage, "neon:" + uid, id, [...pendingTexts.current.values()]).then(
       () => true,
       () => false,
     );
@@ -184,8 +137,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
         if (mounted.current) setSaveStatus("saved");
         return true;
       }
-      const { auth, functions } = mobileFirebase();
-      if (!mounted.current || !uid || auth.currentUser?.uid !== uid) return false;
+      if (!mounted.current || !uid) return false;
       const canSavePage = [...pendingTexts.current.keys()].some((pageId) => !conflicts.current.has(pageId));
       if (!canSavePage && pendingTitle.current === undefined && pendingPreset.current === undefined) {
         setSaveStatus("conflict");
@@ -196,7 +148,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
       const nextPreset = pendingPreset.current;
 
       let metadataFailure: PromiseRejectedResult | undefined;
-      if (neonEditorPreview && (nextTitle !== undefined || nextPreset !== undefined)) {
+      if (nextTitle !== undefined || nextPreset !== undefined) {
         const [renamed, typography] = await Promise.allSettled([
           nextTitle === undefined ? undefined : mobileNeonEditor({ kind: "rename", documentId: id, title: nextTitle }),
           nextPreset === undefined ? undefined : mobileNeonEditor({ kind: "typography", documentId: id, typographyPreset: nextPreset }),
@@ -212,29 +164,19 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           pendingPreset.current = undefined;
           setPreset(typography.value.typographyPreset);
         }
-      } else if (!neonEditorPreview && (nextTitle !== undefined || nextPreset !== undefined)) {
-        await sendDocumentCommand(functions, {
-          kind: "metadata", documentId: id,
-          ...(nextTitle !== undefined && { title: nextTitle }),
-          ...(nextPreset !== undefined && { typographyPreset: nextPreset }),
-        });
-        if (!mounted.current) return false;
-        if (pendingTitle.current === nextTitle) pendingTitle.current = undefined;
-        if (pendingPreset.current === nextPreset) pendingPreset.current = undefined;
       }
       for (const [pageId, draft] of [...pendingTexts.current]) {
         const page = pagesRef.current.find((current) => current.id === pageId);
-        if (!mounted.current || auth.currentUser?.uid !== uid) return false;
+        if (!mounted.current) return false;
         if (!page || conflicts.current.has(pageId) || pendingTexts.current.get(pageId) !== draft) continue;
         let savedPage: Page;
         try {
-          const command = {
+          savedPage = await mobileNeonEditor({
             kind: "save", documentId: id, pageId,
             blocks: buildPageContent(page.content, draft.text).blocks,
             expectedUpdatedAt: draft.baseUpdatedAt,
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          } as const;
-          savedPage = await (neonEditorPreview ? mobileNeonEditor(command) : sendDocumentCommand(functions, command));
+          });
         } catch (error) {
           if (!mounted.current) return false;
           const { kind } = DbError.from(error);
@@ -290,20 +232,12 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
 
     async function load() {
       try {
-        const { db, functions } = mobileFirebase();
-        const { document, pages } = neonEditorPreview
-          ? await mobileNeonEditor({ kind: "open", documentId: id })
-          : await Promise.all([readDocument(db, id), listDocumentPages(db, id)]).then(([document, pages]) => ({ document, pages }));
-        if (document.ownerId !== viewer && document.collaborators?.[viewer] !== "editor") {
-          throw new Error("You cannot edit this document.");
-        }
+        const { document, pages: editorPages } = await mobileNeonEditor({ kind: "open", documentId: id });
+        if (document.ownerId !== viewer) throw new Error("You cannot edit this document.");
         if (!current) return;
-        const firstPage = neonEditorPreview || pages.length ? undefined : await sendDocumentCommand(functions, { kind: "append", documentId: id });
-        if (!current) return;
-        const editorPages = firstPage ? [firstPage] : pages;
         const texts = Object.fromEntries(editorPages.map((page) => [page.id, getPageText(page.content)]));
         try {
-          const drafts = await readTextDrafts(AsyncStorage, neonEditorPreview ? "neon:" + viewer : viewer, id);
+          const drafts = await readTextDrafts(AsyncStorage, "neon:" + viewer, id);
           if (!current) return;
           let acknowledged = false;
           for (const draft of drafts) {
@@ -326,7 +260,6 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
         setDoc(document);
         setTitle(document.title);
         setPreset(document.typographyPreset);
-        setContentState(document.contentState);
         replacePages(() => editorPages);
         setEditedTexts(texts);
         setHasConflicts(conflicts.current.size > 0);
@@ -376,53 +309,13 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   }
 
   function handlePresetChange(preset: Preset) {
-    if (neonEditorPreview && isGoingBackRef.current) return;
+    if (isGoingBackRef.current) return;
     setPreset(preset);
     pendingPreset.current = preset;
     scheduleSave();
   }
 
-  const handleStateChange = useCallback(async (to: ContentState) => {
-    if (!id || isStateChanging) return;
-    setIsStateChanging(true);
-    try {
-      if (to === "public" && !await savePending()) {
-        Alert.alert("Couldn't publish", "Save the document before publishing.");
-        return;
-      }
-      const publication = await sendPublicationTransition(mobileFirebase().functions, id, to);
-      setContentState(publication.contentState);
-    } catch (error) {
-      Alert.alert("Couldn't change publication", error instanceof Error ? error.message : "Please try again.");
-    } finally {
-      setIsStateChanging(false);
-    }
-  }, [id, isStateChanging, savePending]);
-
-  const showStateMenu = useCallback(() => {
-    if (isStateChanging) return;
-    const next = NEXT_STATE[contentState];
-    const prev = PREV_STATE[contentState];
-
-    const buttons: Parameters<typeof Alert.alert>[2] = [];
-    if (next) {
-      buttons.push({
-        text: `Move to ${STATE_LABEL[next]}`,
-        onPress: () => handleStateChange(next),
-      });
-    }
-    if (prev) {
-      buttons.push({
-        text: `Roll back to ${STATE_LABEL[prev]}`,
-        style: "destructive",
-        onPress: () => handleStateChange(prev),
-      });
-    }
-    buttons.push({ text: "Cancel", style: "cancel" });
-    Alert.alert(STATE_LABEL[contentState], STATE_DESC[contentState], buttons);
-  }, [contentState, handleStateChange, isStateChanging]);
-
-  const openRoute = useCallback(async (route: "back" | "preview") => {
+  const openRoute = useCallback(async (route: "back") => {
     if (isGoingBackRef.current) return;
     isGoingBackRef.current = true;
     if (timer.current !== undefined) clearTimeout(timer.current);
@@ -434,7 +327,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
       if (!mounted.current) return;
       if (!saved) {
         const persisted = draftWrite.current;
-        const savedLocally = route === "back" && await persisted;
+        const savedLocally = await persisted;
         if (!mounted.current) return;
         if (savedLocally && persisted === draftWrite.current && pendingTitle.current === undefined && pendingPreset.current === undefined) {
           router.back();
@@ -443,12 +336,11 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
         Alert.alert("Changes not saved", "Check the save status and try again.");
         return;
       }
-      if (route === "preview") router.push(`/canvas-preview/${id}`);
-      else router.back();
+      router.back();
     } finally {
       isGoingBackRef.current = false;
     }
-  }, [id, router, savePending]);
+  }, [router, savePending]);
 
   useFocusEffect(useCallback(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -464,10 +356,9 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   async function addPage() {
     if (changingPagesRef.current) return;
     changingPagesRef.current = true;
-    if (neonEditorPreview) setChangingPages(true);
+    setChangingPages(true);
     try {
-      const command = { kind: "append", documentId: id } as const;
-      const page = await (neonEditorPreview ? mobileNeonEditor(command) : sendDocumentCommand(mobileFirebase().functions, command));
+      const page = await mobileNeonEditor({ kind: "append", documentId: id });
       if (!mounted.current) return;
       replacePages((current) => [...current, page]);
       setEditedTexts((previous) => ({ ...previous, [page.id]: "" }));
@@ -476,12 +367,12 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
       if (mounted.current) Alert.alert("Error", "Couldn't add page. Please try again.");
     } finally {
       changingPagesRef.current = false;
-      if (neonEditorPreview && mounted.current) setChangingPages(false);
+      if (mounted.current) setChangingPages(false);
     }
   }
 
   async function movePage(direction: -1 | 1) {
-    if (!neonEditorPreview || changingPagesRef.current || !currentPageId) return;
+    if (changingPagesRef.current || !currentPageId) return;
     const pageIds = pagesRef.current.map(({ id: pageId }) => pageId);
     const from = pageIds.indexOf(currentPageId);
     const to = from + direction;
@@ -512,29 +403,22 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
 
   function deletePage() {
     const page = currentPage;
-    if (!page || pages.length <= 1 || (neonEditorPreview && changingPagesRef.current)) return;
+    if (!page || pages.length <= 1 || changingPagesRef.current) return;
     Alert.alert("Delete page?", "The page will be permanently deleted.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
         style: "destructive",
         onPress: async () => {
-          if (neonEditorPreview) {
-            if (changingPagesRef.current) return;
-            changingPagesRef.current = true;
-            setChangingPages(true);
-          }
+          if (changingPagesRef.current) return;
+          changingPagesRef.current = true;
+          setChangingPages(true);
           try {
-            const command = { kind: "deletePage", documentId: id, pageId: page.id } as const;
-            let remaining: Page[] | undefined;
-            if (neonEditorPreview) {
-              const latest = pagesRef.current.find(({ id: pageId }) => pageId === page.id);
-              if (!latest) return;
-              const result = await mobileNeonEditor({ ...command, expectedUpdatedAt: latest.updatedAt });
-              remaining = result.pages;
-            } else {
-              await sendDocumentCommand(mobileFirebase().functions, command);
-            }
+            const latest = pagesRef.current.find(({ id: pageId }) => pageId === page.id);
+            if (!latest) return;
+            const { pages: remaining } = await mobileNeonEditor({
+              kind: "deletePage", documentId: id, pageId: page.id, expectedUpdatedAt: latest.updatedAt,
+            });
             if (!mounted.current) return;
             pendingTexts.current.delete(page.id);
             conflicts.current.delete(page.id);
@@ -542,9 +426,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
             persistDrafts();
             const previousPages = pagesRef.current;
             const localPages = new Map(previousPages.map((item) => [item.id, item]));
-            const nextPages = remaining
-              ? remaining.map((item) => ({ ...(localPages.get(item.id) ?? item), position: item.position }))
-              : previousPages.filter((item) => item.id !== page.id).map((item, position) => ({ ...item, position }));
+            const nextPages = remaining.map((item) => ({ ...(localPages.get(item.id) ?? item), position: item.position }));
             replacePages(() => nextPages);
             setEditedTexts((previous) => {
               const { [page.id]: removed, ...surviving } = previous;
@@ -552,24 +434,22 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
               return surviving;
             });
             setPageIndex((index) => {
-              const activeIndex = neonEditorPreview ? nextPages.findIndex((item) => item.id === previousPages[index]?.id) : -1;
+              const activeIndex = nextPages.findIndex((item) => item.id === previousPages[index]?.id);
               return activeIndex < 0 ? Math.min(index, nextPages.length - 1) : activeIndex;
             });
             const activeSave = inFlight.current;
-            if (neonEditorPreview && activeSave) await activeSave;
+            if (activeSave) await activeSave;
             if (mounted.current) void savePending();
           } catch (error) {
             if (mounted.current) {
-              const message = neonEditorPreview && error instanceof DbError && error.kind === "conflict"
+              const message = error instanceof DbError && error.kind === "conflict"
                 ? error.message
                 : "Couldn't delete the page. Please try again.";
               Alert.alert("Error", message);
             }
           } finally {
-            if (neonEditorPreview) {
-              changingPagesRef.current = false;
-              if (mounted.current) setChangingPages(false);
-            }
+            changingPagesRef.current = false;
+            if (mounted.current) setChangingPages(false);
           }
         },
       },
@@ -687,69 +567,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
             </Text>
           </Pressable>
 
-          {/* Content state pill (Fix 6: disabled while a change is in-flight) */}
-          {!neonEditorPreview && <>
-          <Pressable
-            onPress={showStateMenu}
-            disabled={isStateChanging}
-            style={{
-              flexDirection:     "row",
-              alignItems:        "center",
-              gap:               5,
-              paddingHorizontal: 9,
-              paddingVertical:   4,
-              backgroundColor:   STATE_BG[contentState],
-              borderRadius:      99,
-              borderWidth:       0.5,
-              borderColor:       STATE_FG[contentState] + "44",
-              opacity:           isStateChanging ? 0.5 : 1,
-            }}
-          >
-            <View
-              style={{
-                width:           5,
-                height:          5,
-                borderRadius:    99,
-                backgroundColor: STATE_DOT[contentState],
-              }}
-            />
-            <Text
-              style={{
-                color:         STATE_FG[contentState],
-                fontSize:      10,
-                fontWeight:    "500",
-                textTransform: "uppercase",
-                letterSpacing: 0.6,
-              }}
-            >
-              {isStateChanging ? "…" : STATE_LABEL[contentState]}
-            </Text>
-          </Pressable>
-
-          {/* M8 phase 1: read-only Skia canvas preview, additive — see
-              apps/mobile/app/canvas-preview/[id].tsx */}
-          <Pressable
-            onPress={() => void openRoute("preview")}
-            style={{
-              paddingHorizontal: 9,
-              paddingVertical:   4,
-              borderRadius:      99,
-              borderWidth:       0.5,
-              borderColor:       "#332C25",
-            }}
-          >
-            <Text style={{ color: "#8A8275", fontSize: 10, textTransform: "uppercase", letterSpacing: 0.6 }}>
-              Canvas
-            </Text>
-          </Pressable>
-          </>}
         </View>
-
-        {neonEditorPreview && (
-          <Text selectable style={{ color: "#8A8275", fontSize: 11, padding: 12 }}>
-            {doc.id}
-          </Text>
-        )}
 
         {hasConflicts && (
           <Text accessibilityLiveRegion="polite" style={{ color: "#D4A24C", fontSize: 12, padding: 12 }}>
@@ -893,7 +711,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           })()}
         </ScrollView>
 
-        {neonEditorPreview && pages.length > 1 && (
+        {pages.length > 1 && (
           <View style={{ flexDirection: "row", justifyContent: "center", gap: 12, borderTopWidth: 0.5, borderTopColor: "#332C25", backgroundColor: "#14110F" }}>
             {([-1, 1] as const).map((direction) => {
               const disabled = changingPages || pageIndex + direction < 0 || pageIndex + direction >= pages.length;

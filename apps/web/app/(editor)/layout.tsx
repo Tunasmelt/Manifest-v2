@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { currentAccount } from "@/lib/server/firebase";
+import { currentAccount } from "@/lib/server/auth";
 
 /**
  * Standalone layout for the canvas editor.
