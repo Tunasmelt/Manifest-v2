@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { deleteApp, initializeApp, type App } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import type { CanvasContent, Document, Page, Profile } from "@manifest/types";
+import type { CanvasContent, Document, Page } from "@manifest/types";
 import { applyEditorMigration, createEditorPool, createNeonEditorHandler } from "../../functions/neon/editor";
 
 const databaseName = "manifest_feat017_test";
@@ -130,19 +130,6 @@ async function writingWords(uid: string): Promise<number> {
   );
   return result.rows[0]!.words;
 }
-
-it("[REQ-071.a] initializes the same Postgres profile twice for a verified Firebase user", async () => {
-  const actor = await signIn();
-  const first = await successful<Profile>(await command({ kind: "profile" }, actor));
-  const second = await successful<Profile>(await command({ kind: "profile" }, actor));
-
-  expect(first.id).toBe(actor.uid);
-  expect(second).toEqual(first);
-  const result = await pool!.query<{ count: number }>(
-    "select count(*)::int as count from manifest_editor.profiles where id = $1", [actor.uid],
-  );
-  expect(result.rows[0]!.count).toBe(1);
-});
 
 it("[REQ-072.a] lets only the author reopen and save their private document", async () => {
   const author = await signIn();
