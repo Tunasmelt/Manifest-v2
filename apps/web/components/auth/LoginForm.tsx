@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { authClient } from "@/lib/auth/client";
+import { authErrorText } from "@/lib/auth/errors";
 import { onboardingPath, signedInCallbackURL } from "@/lib/auth-navigation";
 
 export function LoginForm({ next }: { next?: string | undefined }) {
@@ -18,7 +19,7 @@ export function LoginForm({ next }: { next?: string | undefined }) {
       try {
         const { error: failure } = await authClient.signIn.email({ email: email.trim(), password });
         if (failure) {
-          setError(failure.message || "Sign-in failed. Please try again.");
+          setError(authErrorText(failure, "Sign-in failed. Please try again."));
           return;
         }
         window.location.assign(onboardingPath("username", next));

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { authClient } from "@/lib/auth/client";
+import { authErrorText } from "@/lib/auth/errors";
 import { onboardingPath, signedInCallbackURL } from "@/lib/auth-navigation";
 
 export function SignUpForm({ next }: { next?: string | undefined }) {
@@ -27,7 +28,7 @@ export function SignUpForm({ next }: { next?: string | undefined }) {
           email: email.trim(), password, name: name.trim() || "New writer",
         });
         if (failure) {
-          setError(failure.message || "Sign-up failed. Please try again.");
+          setError(authErrorText(failure, "Sign-up failed. Please try again."));
           return;
         }
         // No session token means Neon Auth wants the email confirmed first.
