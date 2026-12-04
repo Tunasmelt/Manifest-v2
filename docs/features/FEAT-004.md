@@ -9,7 +9,7 @@ People sign up and sign in on web and mobile with email/password or Google throu
 | REQ-015 | Create a profile with a temporary username on a user's first authenticated API request | COMP-04 |
 | REQ-016 | Let a user claim a unique username and save interests; the database enforces username rules | COMP-04 |
 | REQ-017 | Web signs in through Neon Auth, protects app routes and redirects to onboarding while the username is temporary | COMP-06 |
-| REQ-018 | Mobile signs in through Neon Auth with email/password or Google and keeps the session across restarts | COMP-09 |
+| REQ-018 | Mobile signs in through Neon Auth with email/password and keeps the session across restarts | COMP-09 |
 | REQ-097 | The API accepts only valid Neon Auth access tokens | COMP-04 |
 
 ## Acceptance
@@ -22,7 +22,7 @@ People sign up and sign in on web and mobile with email/password or Google throu
 - REQ-016.d: `PUT /v1/me/interests` saves interests without duplicates and `GET /v1/me` reads them back
 - REQ-017.b: a signed-out request to an app route redirects to login with the original path and query in `next`
 - REQ-017.c: web sign-up, login, Google sign-in, forgot-password and onboarding redirects work end to end against Neon Auth [review]
-- REQ-018.a: mobile email/password and Google sign-in through Neon Auth succeed and the session survives an app restart on a device [review]
+- REQ-018.a: mobile email/password sign-up, sign-in, sign-out, password reset by emailed code and onboarding work through Neon Auth and the profile API, and the session survives an app restart on a device [review]
 
 ## Edge cases
 - EC-1: two users claiming the same username at once: exactly one succeeds and the other gets 409
@@ -33,6 +33,7 @@ People sign up and sign in on web and mobile with email/password or Google throu
 - ISS-1: ADR-008 replaces Firebase Auth and Firestore profiles with Neon Auth and Postgres. Broken by the reopen: REQ-015, REQ-016, REQ-017. REQ-017.b keeps its original test as a carried regression check. `functions/neon/auth.ts`, `functions/neon/api.ts` and `functions/neon/profiles.ts` do not import `firebase` or `firebase-admin`, and `apps/web/middleware.ts` does not import a Firebase module directly or through `apps/web/lib/server/firebase.ts`.
 
 - ISS-2: real Neon Auth access tokens carry the Auth host origin as `iss` (for example `https://ep-x.neonauth.c-9.us-east-2.aws.neon.tech`), not the full `NEON_AUTH_BASE_URL` with its `/neondb/auth` path, so web treated every real signed-in request as signed out. `accountForRequest` in `apps/web/lib/server/auth.ts`, with `NEON_AUTH_BASE_URL` set to an origin plus a path, accepts a token whose `iss` is that origin and rejects one whose `iss` is the full base URL or another origin. Run-checked 2026-12-04 against branch `main`.
+- ISS-3: ADR-008 moves mobile sign-in off Firebase Auth. `apps/mobile/lib/auth-context.tsx`, `apps/mobile/lib/neon-auth.ts`, `apps/mobile/app/(auth)/login.tsx`, `signup.tsx`, `forgot-password.tsx`, `apps/mobile/app/onboarding/username.tsx` and `interests.tsx` do not import `firebase`, `@firebase/*`, `@manifest/db/profiles`, or `apps/mobile/lib/firebase.ts` directly.
 
 ## Agreed interfaces
 - `functions/neon/auth.ts` exports `createTokenVerifier({ jwksUrl, issuer })`, which returns `verify(token)` resolving to `{ uid, name? }` (`uid` is the token `sub`) or rejecting with a `DbError` of kind `forbidden`. It uses `jose` with the remote JWKS and requires `exp`.
@@ -42,7 +43,9 @@ People sign up and sign in on web and mobile with email/password or Google throu
 - Web keeps `apps/web/middleware.ts` as the route guard (REQ-017.b imports it; `auth.middleware()` is not used). `/api/auth/**` is public. A request with no `Authorization: Bearer` and no Neon Auth session cookie is signed out without any network call. `apps/web/lib/server/auth.ts` takes the token from `Authorization: Bearer`, or else from `auth.token()` when a Neon Auth session cookie is present, verifies it with `NEON_AUTH_JWKS_URL`, algorithm EdDSA and issuer = the origin of `NEON_AUTH_BASE_URL` (Neon Auth tokens carry the Auth host origin as `iss`, without the `/neondb/auth` path; run-checked 2026-12-04), and treats any failure as signed out. Web server code, including `app/(app)/layout.tsx` and the onboarding server actions in `lib/actions/profile.ts`, reads the account and profile through this module and forwards the token to the API at `MANIFEST_API_URL`; none of them imports Firebase.
 - Web screens: sign-up uses `authClient.signUp.email({ email, password, name })`, login `authClient.signIn.email`, Google `authClient.signIn.social({ provider: "google", callbackURL })` with a same-origin callback that keeps `next`, sign-out `authClient.signOut()`. Forgot-password uses the email OTP reset (`emailOtp.sendVerificationOtp` with type `forget-password`, then `emailOtp.resetPassword`), because reset links need custom SMTP. Errors show the SDK's message (wrong password reads as invalid credentials). The Firebase session route `app/api/auth/session` and callback `app/auth/callback` are removed.
 - `functions/neon/api-entry.ts` is the Neon Function entry for the API: `export default { fetch }` built from `createApiHandler` with a pool on `DATABASE_URL` and `createTokenVerifier({ jwksUrl: NEON_AUTH_JWKS_URL, issuer: origin of NEON_AUTH_BASE_URL })`. It applies `functions/neon/migrations` with `applyMigrations` before serving.
-- Mobile uses the Better Auth Expo client against the Neon Auth base URL with session storage in `expo-secure-store`. Whether Managed Better Auth accepts the Expo plugin unchanged is checked under REQ-018.a.
+- Mobile talks to Neon Auth directly with `fetch`; `@neon/auth` takes no Expo plugin and Managed Auth has no Expo proxy or bearer support (run-checked 2026-12-04). `apps/mobile/lib/neon-auth.ts` exports `signUpEmail`, `signInEmail`, `signOut`, `currentSession`, `accessToken`, `sendPasswordResetCode` and `resetPassword`. Every request goes to `EXPO_PUBLIC_NEON_AUTH_URL` with `credentials: "omit"` and `Origin: EXPO_PUBLIC_AUTH_ORIGIN` (a trusted http(s) web origin; Neon rejects `manifest://` and requests without an Origin). After sign-up or sign-in it stores the signed `__Secure-neon-auth.session_token` cookie from `set-cookie` in `expo-secure-store` and sends it back as a `Cookie` header; a raw session token is not accepted. `accessToken` calls `GET /token` and caches the JWT until a minute before `exp`. Password reset uses `POST /email-otp/send-verification-otp` (type `forget-password`) and `POST /email-otp/reset-password`. Sign-out calls `POST /sign-out` and deletes the stored cookie even when the call fails.
+- `apps/mobile/lib/auth-context.tsx` restores the session from the stored cookie on launch with `GET /get-session`, reads the profile from `EXPO_PUBLIC_MANIFEST_API_URL` `GET /v1/me` with the access token, and routes to onboarding while the username is temporary or interests are unset. The onboarding screens call `PUT /v1/me/username` and `PUT /v1/me/interests`. Auth error codes map to the same text as web (`INVALID_EMAIL_OR_PASSWORD` / `invalid_credentials` → "Wrong email or password.", `USER_ALREADY_EXISTS*` → "An account with this email already exists.").
+- Mobile shows no Google button until the Google handoff is built (see Open questions). Screens outside FEAT-004 that still need a Firebase account stop working on mobile until their Phase 8 step.
 - Tests use the disposable loopback Postgres database `manifest_feat004_test` on port 55417 with the `manifest_test` role and password, and a local JWKS served over loopback HTTP with an EdDSA key generated per run.
 
 ## Paths
@@ -71,6 +74,9 @@ People sign up and sign in on web and mobile with email/password or Google throu
 - apps/web/app/onboarding/interests/page.tsx
 - apps/web/package.json
 - apps/mobile/lib/auth-context.tsx
+- apps/mobile/lib/neon-auth.ts (planned)
+- apps/mobile/lib/firebase.ts
+- apps/mobile/lib/oauth.ts
 - apps/mobile/app/(auth)/login.tsx
 - apps/mobile/app/(auth)/signup.tsx
 - apps/mobile/app/(auth)/forgot-password.tsx
@@ -81,4 +87,4 @@ People sign up and sign in on web and mobile with email/password or Google throu
 - tests/acceptance/feat-004-auth.test.ts
 
 ## Open questions
-- none
+- Google sign-in on mobile: Managed Auth has no Expo proxy or one-time-token endpoint, so the browser session cannot reach the app. Plan a web handoff (one-time code to `manifest://`) once the web app has an https URL.
