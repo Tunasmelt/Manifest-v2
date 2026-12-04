@@ -194,7 +194,14 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
       const nextTitle = pendingTitle.current;
       const nextPreset = pendingPreset.current;
 
-      if (nextTitle !== undefined || nextPreset !== undefined) {
+      if (neonEditorPreview && nextTitle !== undefined) {
+        const renamed = await mobileNeonEditor({ kind: "rename", documentId: id, title: nextTitle });
+        if (!mounted.current) return false;
+        if (pendingTitle.current === nextTitle) {
+          pendingTitle.current = undefined;
+          setTitle(renamed.title);
+        }
+      } else if (!neonEditorPreview && (nextTitle !== undefined || nextPreset !== undefined)) {
         await sendDocumentCommand(functions, {
           kind: "metadata", documentId: id,
           ...(nextTitle !== undefined && { title: nextTitle }),
@@ -574,8 +581,8 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           {/* Title input */}
           <TextInput
             value={title}
-            editable={!neonEditorPreview}
             onChangeText={handleTitleChange}
+            accessibilityLabel="Document title"
             placeholder="Untitled"
             placeholderTextColor="#3D352D"
             maxLength={120}

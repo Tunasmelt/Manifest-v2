@@ -51,6 +51,7 @@ const STATUS: Record<DbErrorKind, number> = {
 };
 const MAX_COMMAND_BYTES = 1024 * 1024;
 const DOCUMENT_LIST_PAGE_SIZE = 20;
+const EditorTitleSchema = DocumentSchema.shape.title.max(200).refine((value) => !value.includes("\u0000"));
 const DocumentListCursorSchema = DocumentSchema.pick({ id: true }).extend({
   updatedAt: DocumentSchema.shape.updatedAt.refine((value) => !value.startsWith("0000-")),
 });
@@ -242,12 +243,29 @@ async function lockDocument(client: PoolClient, documentId: string, uid: string)
   return requireOwner(rows[0], uid);
 }
 
+function editorTitle(value: unknown): string {
+  return validate(EditorTitleSchema, value, "Invalid document title.").trim() || "Untitled";
+}
+
+async function renameDocument(pool: Pool, uid: string, documentId: string, value: unknown): Promise<Document> {
+  const title = editorTitle(value);
+  return transaction(pool, async (client) => {
+    const document = await lockDocument(client, documentId, uid);
+    if (document.title === title) return toDocument(document);
+
+    const updatedAt = new Date(Math.max(Date.now(), document.document_updated_at.getTime() + 1));
+    await client.query(
+      "update manifest_editor.documents set title = $1, updated_at = $2 where id = $3",
+      [title, updatedAt, documentId],
+    );
+    return toDocument({ ...document, title, document_updated_at: updatedAt });
+  });
+}
+
 async function createDocument(pool: Pool, uid: string, command: Record<string, unknown>) {
   const format = validate(CanvasFormatSchema, command.format, "Invalid document format.");
   const typographyPreset = validate(TypographyPresetSchema, command.typographyPreset, "Invalid typography preset.");
-  const title = command.title === undefined
-    ? "Untitled"
-    : validate(DocumentSchema.shape.title.max(200), command.title, "Invalid document title.").trim() || "Untitled";
+  const title = command.title === undefined ? "Untitled" : editorTitle(command.title);
   const id = randomUUID();
   const pageId = randomUUID();
   const now = new Date();
@@ -358,6 +376,10 @@ export function createNeonEditorHandler(pool: Pool, verifyFirebaseToken: VerifyF
     try {
       const command = await readCommand(request);
       if (command.kind === "list") return reply({ data: await listDocuments(pool, actor.uid, command.cursor) });
+      if (command.kind === "rename") {
+        const id = validate(DocumentSchema.shape.id, command.documentId, "Invalid document ID.");
+        return reply({ data: await renameDocument(pool, actor.uid, id, command.title) });
+      }
       if (!["profile", "create", "open", "save", "append"].some((kind) => kind === command.kind)) {
         throw new DbError("Unknown editor command.", "invalid");
       }

@@ -11,6 +11,7 @@ export type NeonEditorCommand =
   | Extract<DocumentCommand, { kind: "create" }>
   | Extract<DocumentCommand, { kind: "append" }>
   | { kind: "open"; documentId: string }
+  | { kind: "rename"; documentId: string; title: string }
   | (Extract<DocumentCommand, { kind: "save" }> & { expectedUpdatedAt: string });
 
 type Results = {
@@ -18,6 +19,7 @@ type Results = {
   list: NeonDocumentList;
   create: { document: Document; page: Page };
   open: { document: Document; pages: Page[] };
+  rename: Document;
   append: Page;
   save: Page;
 };

@@ -38,6 +38,10 @@ export async function updateDocumentTitle(documentId: string, title: string) {
   const account = await currentAccount();
   if (!account) return { error: "Unauthenticated" };
   try {
+    if (isNeonEditorPreview()) {
+      const updated = await webNeonEditor(account, { kind: "rename", documentId, title });
+      return { ok: true, title: updated.title };
+    }
     await documents.updateDocumentMetadata(firebaseDb(), account.uid, documentId, { title });
     return { ok: true };
   } catch (error) {
