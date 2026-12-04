@@ -126,3 +126,10 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Reader displayed the saved highlight on the correct word, saved a bookmark, turned to page two and restored the reading position after reopening. The new highlight control opened the removal confirmation, and the callable confirmed the deletion. The comments sheet loaded an existing comment, posted a new one and confirmed its deletion after reopening. Poll voting updated the displayed counts when casting, switching and withdrawing a vote.
 - Restored NativeWind styling and fixed the Expo Router tab names. Added the app's root route and confirmed a signed-in cold launch reached Home with the session intact on Android.
 - Installed and launched a separate production-configured APK on the Pixel 9 Pro XL. Firebase project `manifest-7fd34` has a Firestore database and responds to Auth configuration requests. The production callable endpoints returned HTTP 404. Production stays on Spark.
+
+## FEAT-019 review
+
+- The Neon preview create screens show the signed-in author's documents, with title, page count and last update. The API returns 20 documents per page, with document ID breaking update-time ties.
+- Solo Harness verified `FEAT-019-b1` with three frozen cases and 35 unit tests. The full regression suite passed all 158 tests. The web, mobile and Functions typechecks passed.
+- Chrome and the Android emulator each opened a listed document and rendered both saved pages. Both loaded the final document after the first 20. Chrome preserved the typography preset while paging, and Android refreshed the list after returning from the editor.
+- Apply `003-document-list.sql` after the earlier preview migrations to index the list query. Verification used demo Firebase emulators and local PostgreSQL. Production stays on Firebase Spark.
