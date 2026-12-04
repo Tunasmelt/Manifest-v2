@@ -169,3 +169,4 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - `functions/neon/005-publish.sql` adds content state, draft token, scheduled and published times and mood to editor documents. `functions/neon/publish.ts` moves transition, schedule, cancel and scheduled publish to Postgres; the editor gains `publication`, `schedulePublish` and `cancelSchedule` commands and grants reads by stored content state.
 - `neon.ts` declares the `publish` Neon Function and a schedule trigger every minute. Web publish actions use the Neon editor; the editor shows publish controls again.
 - Firebase tests in `feat-007-publish.test.ts` stay as carried checks until FEAT-025. Not yet deployed to Neon `main`.
+- Deployed to Neon `main` (2026-12-05): editor migrations 001 to 005, the `publish` function and its every-minute trigger. A live scheduled draft was published 56.5 s after its time with no local call.
