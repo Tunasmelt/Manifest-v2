@@ -148,3 +148,10 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - ISS-1: `functions/neon/access.ts` is the one access policy for the Neon API: `documentAccess` (owner, viewer, commenter, editor, public read), `documentChangeAllowed` (fixed owner, owner-only collaborators and content state, no private to public without draft), `ownRecordAccess`, `writingSessionChangeAllowed` and `storageUploadAllowed` (own folder, images only, up to 10 MiB).
 - The Neon editor decides document access through it (read to open, manage to delete, write otherwise). Collaborators and public reads take effect when those records move to Postgres (steps 8–10); uploads use it in FEAT-006 (step 5).
 - Security Rules stay in force for data still on Firebase until FEAT-025; their tests are carried.
+
+## 2026-12-05 — FEAT-006 uploads on Neon Object Storage (Phase 8 step 5)
+- ISS-1: buckets `document-images` (private) and `avatars` (public_read) in `neon.ts`; `functions/neon/storage.ts` wraps `@aws-sdk/client-s3` (path-style) and reads the image type from the bytes (JPEG, PNG, GIF, WebP).
+- Editor: `POST /editor/images` and `GET /editor/images/{storagePath}` with a `manifest_editor.images` table; saves keep only images uploaded to that page and set their dimensions; removed images, pages and documents delete their objects. Profile API: `PUT /v1/me/avatar` with `avatar_url` on the profile; the previous avatar is deleted.
+- Every upload passes FEAT-003 `storageUploadAllowed`. Web reads images through `/api/images/...` with the session token; mobile uploads avatars through the API. Author summaries are no longer copied; documents read the avatar from the profile.
+- Lockfile: adds `@aws-sdk/client-s3`; pnpm also deduplicated eslint resolver entries left from the Next 16 lint upgrade.
+- Tests use an in-memory object store; a run against the real Neon bucket is still open.
