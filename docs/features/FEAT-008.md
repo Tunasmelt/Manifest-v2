@@ -24,6 +24,7 @@ An author shares a draft with a secret link, or invites specific people with a r
 - EC-2: inviting an unknown username fails with not-found
 
 ## Issues
+- ISS-1: ADR-008 moves documents to Postgres (FEAT-007 stores content state and draft tokens there), but draft links and collaborators still live in `functions/src/drafts.ts` and `functions/src/collaborators.ts` on Firestore, and the Neon editor knows no collaborators. Broken by the reopen: REQ-032, REQ-033, REQ-034. REQ-031 already holds on Postgres (FEAT-007 issues the token on the first move to draft and keeps it). The Firebase tests in `tests/acceptance/feat-008-sharing.test.ts` stay as carried checks until FEAT-025.
 
 ## Agreed interfaces
 
@@ -32,7 +33,21 @@ An author shares a draft with a secret link, or invites specific people with a r
 - `inviteCollaborator(db, authorUid, documentId, username, role)` and `revokeCollaborator(db, authorUid, documentId, collaboratorUid)` in `functions/src/collaborators.ts` require the author. Invite resolves the username reservation to a profile and returns `{ uid, username, role }`. Unknown usernames fail with `not-found`. The role is `viewer`, `commenter`, or `editor`.
 - Invitation and revocation write the collaborator map and per-user library pointer in the same transaction. `listSharedDocuments(db, uid)` returns `{ document, role }[]` for current grants, independently of the author's existing document list. A pointer alone never authorizes document access.
 
+## Neon contract (ADR-008, Phase 8 step 9)
+- `functions/neon/006-collaborators.sql` creates `manifest_editor.collaborators` (`document_id` uuid referencing `manifest_editor.documents` on delete cascade, `user_id` text referencing `manifest.profiles` on delete cascade, `role` one of viewer, commenter, editor, `created_at`; primary key document and user; index on `user_id`). It needs `functions/neon/migrations/0001-profiles.sql`. A collaborator row is the grant and the library entry; there is no separate pointer.
+- `functions/neon/sharing.ts` exposes `inviteCollaborator(pool, authorUid, documentId, username, role)` returning `{ uid, username, role }`, `revokeCollaborator(pool, authorUid, documentId, collaboratorUid)`, `listCollaborators(pool, authorUid, documentId)` returning `{ uid, username, role }[]`, `listSharedDocuments(pool, uid)` returning `{ document, role }[]` newest `updatedAt` first, and `readDocument(pool, documentId, { uid?, draftToken? })` returning `{ document, pages }` with pages by position. Errors are `DbError`. Invite and revoke and the collaborator list need the owner (`manage`). Invite resolves the trimmed, lowercased username in `manifest.profiles`; an unknown username is `not-found` (EC-2), inviting yourself is `invalid`, and inviting again updates the role.
+- `readDocument` allows the owner, a collaborator with any role, anyone (signed in or not) when the document is public, and anyone presenting the stored draft token while the document is a draft (timing-safe comparison). Otherwise, and for a token on a private or public document, it fails `forbidden` (EC-1). No result from it, `listSharedDocuments` or a collaborator's `open` carries `draftToken`.
+- The Neon editor's access check passes the document's collaborators to `documentAccess`, so an editor collaborator can open and save pages, a viewer or commenter can open but not save, and only the owner can delete, publish or manage collaborators. Its commands gain `{ kind: "invite", documentId, username, role }`, `{ kind: "revoke", documentId, collaboratorUid }`, `{ kind: "collaborators", documentId }` and `{ kind: "shared" }`, each answering `{ data }`. `list` stays the caller's own documents (REQ-034.a: shared documents come only from `shared`).
+- `POST /editor/read` with body `{ documentId, draftToken? }` serves `readDocument` and accepts requests without a session; a Bearer session, when present and valid, supplies `uid`. An invalid Bearer token is treated as signed out.
+- Clients: the web reader page loads the document through `/editor/read` (signed-in token when there is one, `?token=` as the draft token); the reader's highlights, polls, anthology and reader state stay on Firebase until steps 10 to 13 and must not stop the page rendering when they fail. Web collaborator actions and the studio's shared list and draft links go through `webNeonEditor`. The mobile reader opens through `/editor/read` and the mobile library lists own documents with `list` and shared ones with `shared` through `mobileNeonEditor`. None of these import Firebase for the document, collaborator or shared reads they now make. Images in a draft read by a signed-out reader stay unavailable until the reader moves in step 10.
+
 ## Paths
+- functions/neon/006-collaborators.sql (planned)
+- functions/neon/sharing.ts (planned)
+- functions/neon/editor.ts
+- apps/web/lib/server/neon-editor.ts
+- apps/mobile/lib/neon-editor.ts
+- tests/acceptance/feat-008-neon-sharing.test.ts (planned)
 - functions/src/drafts.ts (planned)
 - packages/db/src/collaborators.ts (planned)
 - apps/web/app/(reader)/read/[id]/page.tsx
@@ -47,8 +62,8 @@ An author shares a draft with a secret link, or invites specific people with a r
 - firestore.rules
 - apps/web/app/(editor)/editor/[id]/page.tsx
 - apps/web/components/editor/EditorShell.tsx
-- apps/web/lib/actions/collaborators.ts (planned)
-- apps/web/components/editor/CollaboratorPanel.tsx (planned)
+- apps/web/lib/actions/collaborators.ts
+- apps/web/components/editor/CollaboratorPanel.tsx
 - apps/mobile/app/(tabs)/library/index.tsx
 - apps/mobile/app/_layout.tsx
 - apps/web/app/(app)/studio/page.tsx
