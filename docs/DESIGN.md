@@ -46,6 +46,36 @@ Each needs a text colour with at least 4.5:1 contrast (FEAT-009, REQ-039).
 - Reader controls appear on tap and fade after 3.5 s of inactivity.
 - Archive card appears at the top of Home on the first open each day.
 
+## Design system (FEAT-026)
+Tokens live in `packages/config/tokens.ts`; the Tailwind preset (`packages/config/tailwind.ts`) and the native primitives in `packages/ui` read only from them. Decisions this file did not already make:
+
+| Area | Decision |
+| --- | --- |
+| Muted text | `#9C9386` on ink (was `#8A8275`, 4.2:1 on raised surfaces). Inactive tab labels use it. |
+| Secondary text | `#C4BBA9`. Borders `#332C25`, strong `#4A4136`. Surfaces `#1C1815`, raised `#26211C`. |
+| Danger | Text `#E08263`; filled destructive buttons use `#9E3F27` behind paper text, since gold-on-red and red-on-ink fills fail 4.5:1. |
+| Light palette | Defined for web light mode: bg `#F6F1E7`, text `#14110F`, accent text `#8A6420` (gold `#D4A24C` is 2.1:1 on light and is used only as a fill). |
+| Paper tones | Each tone has text, muted text, rule and accent: cream and sepia/paper text `#1A1410`/`#3D2E1F`/`#14110F`, muted `#5E554A`, accent `#8A6420`/`#7A561A`; night and truedark text `#D9D2C2`, accent gold. |
+| Contrast | `contrastRatio()` plus 47 text/background pairs (rgba composited over ink); every pair is at least 4.5:1, checked by the FEAT-026 acceptance tests. |
+| Reader type scale | Per typography preset, roles display/title/heading/body/caption. Body: novel Source Serif 4 18 px; journal Fraunces italic 17 px; magazine Geist 17 px; all at line height 1.75. |
+| UI type | hero 40, display 30, title 22 (Fraunces); heading 17, body 15 at 1.55, label 13 (Geist); caption 12; kicker 11 JetBrains Mono, uppercase, 1.2 tracking. |
+| Spacing | 4-pt scale: 0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64. Screen gutter 20. |
+| Radius | sm 6, md 10, lg 14, xl 20 (sheets), pill 999. |
+| Elevation | none, low, mid, high. Dark UI separates layers mainly with surface colour and 1 px borders; shadows only under sheets, toasts and floating reader controls. |
+| Motion | fast 120, base 180, state change 200, sheet 280, page turn 300, reader chrome 300, reader idle 3500, toast 3200 ms. Easing standard (0.2,0,0,1), enter (0.05,0.7,0.1,1), exit (0.3,0,0.8,0.15). Reduce motion: skeleton shimmer stops (sheets still slide; open issue). |
+| Touch targets | 44 px minimum (`touchTarget`); small buttons keep 36 px visible height and extend with hit slop. |
+| Fonts on mobile | Loaded with expo-font from `@expo-google-fonts/*`, one family name per weight (for example `Fraunces_500Medium`), because Android ignores `fontWeight` for custom faces. |
+| Primitives | Button (primary, secondary, ghost, danger; sm/md/lg), TextField (mono kicker label, helper, error, gold focus border), Card (surface, raised, outline, oxblood), ListRow, Sheet, SegmentedControl, Toast, EmptyState, Skeleton, Avatar, Badge (content state colours). They use token-driven React Native styles so they render the same whether or not a screen uses NativeWind. |
+
+### Mobile screen decisions (FEAT-026)
+- Tab label "Create" is renamed "Write", matching the tab bar above.
+- Auth: one shell with a Fraunces title, a mono kicker and a full-width gold primary button; errors appear inline above the button.
+- Onboarding: two steps (username, interests), shown as "Step N of 2" under a segmented gold progress bar. Interests are a 2-column tile grid; selected tiles get a gold outline.
+- Explore: feed choice is a segmented control. Time, format and read-time filters move into a bottom sheet behind one Filters button, which shows the number of active filters. Mood chips stay inline.
+- Library: content state filter is a segmented control. Documents are list rows with a format glyph and a content state badge.
+- Reader: the bottom control pill floats with 44 px targets above a 2 px gold progress strip. The page footer shows "· N ·" and the document title in mono.
+- Profile: oxblood banner, avatar with gold ring, three stat cells (streak, words, published).
+
 ## Screens by feature
 
 ### FEAT-004 Auth and profiles
