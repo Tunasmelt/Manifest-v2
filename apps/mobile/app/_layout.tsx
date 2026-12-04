@@ -3,6 +3,18 @@ import { useEffect } from "react";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { useFonts } from "expo-font";
+import { Fraunces_400Regular_Italic } from "@expo-google-fonts/fraunces/400Regular_Italic";
+import { Fraunces_500Medium } from "@expo-google-fonts/fraunces/500Medium";
+import { SourceSerif4_400Regular } from "@expo-google-fonts/source-serif-4/400Regular";
+import { SourceSerif4_400Regular_Italic } from "@expo-google-fonts/source-serif-4/400Regular_Italic";
+import { SourceSerif4_600SemiBold } from "@expo-google-fonts/source-serif-4/600SemiBold";
+import { Geist_400Regular } from "@expo-google-fonts/geist/400Regular";
+import { Geist_500Medium } from "@expo-google-fonts/geist/500Medium";
+import { Geist_600SemiBold } from "@expo-google-fonts/geist/600SemiBold";
+import { JetBrainsMono_500Medium } from "@expo-google-fonts/jetbrains-mono/500Medium";
+import { palette } from "@manifest/config/tokens";
+import { ToastProvider } from "@manifest/ui";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { neonEditorPreview } from "@/lib/neon-editor";
 
@@ -33,20 +45,21 @@ function RootNavigator() {
   }, [user, profile, loading, group, page, router]);
 
   return (
-    <View style={{ flex: 1 }}>
-      <Stack screenOptions={{ headerShown: false }}>
+    <View className="flex-1 bg-canvas">
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.dark.bg }, animation: "fade" }}>
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="read/[id]" options={{ presentation: "fullScreenModal" }} />
+        <Stack.Screen name="read/[id]" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
       </Stack>
       {group !== "read" && (loading || (!neonEditorPreview && user && !profile)) && (
-        <View className="absolute inset-0 items-center justify-center gap-4 bg-paper">
-          <ActivityIndicator accessibilityLabel="Loading account" />
+        <View className="absolute inset-0 items-center justify-center gap-4 bg-canvas">
+          <Text className="font-display text-[34px] text-content">Manifest</Text>
+          <ActivityIndicator color={palette.dark.accent} accessibilityLabel="Loading account" />
           {user && (
             <>
-              <Text className="text-ink">Preparing your profile…</Text>
-              <Pressable onPress={() => void signOut()}>
-                <Text className="text-accent">Sign out</Text>
+              <Text className="font-sans text-[15px] text-content-2">Preparing your profile…</Text>
+              <Pressable onPress={() => void signOut()} className="min-h-touch justify-center px-4" accessibilityRole="button">
+                <Text className="font-sans-medium text-[15px] text-gold">Sign out</Text>
               </Pressable>
             </>
           )}
@@ -57,10 +70,24 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  // Until fonts load, text falls back to the system face; nothing waits on them.
+  useFonts({
+    Fraunces_400Regular_Italic,
+    Fraunces_500Medium,
+    SourceSerif4_400Regular,
+    SourceSerif4_400Regular_Italic,
+    SourceSerif4_600SemiBold,
+    Geist_400Regular,
+    Geist_500Medium,
+    Geist_600SemiBold,
+    JetBrainsMono_500Medium,
+  });
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <RootNavigator />
+        <ToastProvider>
+          <RootNavigator />
+        </ToastProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );
