@@ -155,3 +155,8 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Every upload passes FEAT-003 `storageUploadAllowed`. Web reads images through `/api/images/...` with the session token; mobile uploads avatars through the API. Author summaries are no longer copied; documents read the avatar from the profile.
 - Lockfile: adds `@aws-sdk/client-s3`; pnpm also deduplicated eslint resolver entries left from the Next 16 lint upgrade.
 - Tests use an in-memory object store. Run-checked on Neon `main` (buckets deployed 2026-12-05): private reads refused, public avatar reads, avatar replace and delete, byte-based type check.
+
+## 2026-12-05 — FEAT-005 documents on the Neon editor (Phase 8 step 6)
+- ISS-1: the web editor drops the former preview switch and its dead Firebase branches; the canvas offers text, image zone, quote and highlight blocks. Publishing, collaborators, focus mode and polls stay hidden until their steps.
+- The mobile canvas preview opens through the Neon editor; mobile text saves keep non-text blocks.
+- REQ-019 to REQ-022 run in the Neon editor (FEAT-017 to FEAT-024); a document's format is fixed at creation. The Firebase document tests stay as carried checks until FEAT-025.
