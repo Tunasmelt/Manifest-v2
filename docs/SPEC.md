@@ -69,6 +69,7 @@ One meaning per term. Code, tests, tickets and docs use these words and no synon
 - FEAT-012 Anthologies (see docs/features/FEAT-012.md)
 - FEAT-013 Writing sessions, streaks, studio and dashboard (see docs/features/FEAT-013.md)
 - FEAT-014 Remove Supabase and AI assist (see docs/features/FEAT-014.md)
+- FEAT-026 Design system and mobile restyle (see docs/features/FEAT-026.md)
 
 ## Non-goals
 - AI-generated content or AI writing assistance of any kind.

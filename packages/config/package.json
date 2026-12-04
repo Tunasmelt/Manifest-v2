@@ -5,6 +5,7 @@
   "exports": {
     "./theme": "./theme.ts",
     "./tailwind": "./tailwind.ts",
-    "./tsconfig": "./tsconfig.base.json"
+    "./tsconfig": "./tsconfig.base.json",
+    "./tokens": "./tokens.ts"
   }
 }
