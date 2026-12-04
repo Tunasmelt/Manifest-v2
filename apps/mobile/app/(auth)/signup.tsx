@@ -11,16 +11,14 @@ import {
 } from "react-native";
 import { Link } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { createUserWithEmailAndPassword } from "firebase/auth";
-import { authFailureMessage, mobileFirebase } from "@/lib/firebase";
-import { signInWithGoogle } from "@/lib/oauth";
+import { authErrorText, signUpEmail } from "@/lib/neon-auth";
 
 export default function SignUpScreen() {
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
 
   async function handleSignUp() {
     setError(null);
@@ -32,21 +30,12 @@ export default function SignUpScreen() {
 
     setLoading(true);
     try {
-      await createUserWithEmailAndPassword(mobileFirebase().auth, email.trim(), password);
+      await signUpEmail({ email: email.trim(), password, name: name.trim() || "New writer" });
     } catch (error) {
-      setError(authFailureMessage(error, "Sign-up failed. Please try again."));
+      setError(authErrorText(error, "Sign-up failed. Please try again."));
     } finally {
       setLoading(false);
     }
-    // Navigation handled by RootNavigator on session change → onboarding
-  }
-
-  async function handleGoogleSignIn() {
-    setError(null);
-    setGoogleLoading(true);
-    const { error } = await signInWithGoogle();
-    setGoogleLoading(false);
-    if (error) setError(error);
     // Navigation handled by RootNavigator on session change → onboarding
   }
 
@@ -66,6 +55,19 @@ export default function SignUpScreen() {
           </Text>
 
           <View className="gap-4">
+            <View className="gap-1.5">
+              <Text className="text-sm font-medium text-ink">Name</Text>
+              <TextInput
+                value={name}
+                onChangeText={setName}
+                placeholder="Your name"
+                placeholderTextColor="#6B6B6B99"
+                autoComplete="name"
+                maxLength={60}
+                className="border border-border rounded-xl px-3.5 py-3 text-base text-ink bg-paper"
+              />
+            </View>
+
             <View className="gap-1.5">
               <Text className="text-sm font-medium text-ink">Email</Text>
               <TextInput
@@ -109,24 +111,6 @@ export default function SignUpScreen() {
                 <ActivityIndicator color="#FAFAF8" />
               ) : (
                 <Text className="text-paper font-medium text-base">Create account</Text>
-              )}
-            </Pressable>
-
-            <View className="flex-row items-center gap-3 mt-2">
-              <View className="flex-1 h-px bg-border" />
-              <Text className="text-xs text-muted">or</Text>
-              <View className="flex-1 h-px bg-border" />
-            </View>
-
-            <Pressable
-              onPress={handleGoogleSignIn}
-              disabled={googleLoading}
-              className="border border-border rounded-xl py-3.5 items-center disabled:opacity-50"
-            >
-              {googleLoading ? (
-                <ActivityIndicator color="#1A1A1A" />
-              ) : (
-                <Text className="text-ink font-medium text-base">Continue with Google</Text>
               )}
             </Pressable>
 

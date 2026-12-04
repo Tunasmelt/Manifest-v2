@@ -9,9 +9,13 @@ import {
   Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { claimUsername, isClaimableUsername } from "@manifest/db/profiles";
-import { mobileFirebase } from "@/lib/firebase";
-import { useAuth } from "@/lib/auth-context";
+import { profileRequest, useAuth } from "@/lib/auth-context";
+
+// Same rules as the database check constraint (FEAT-004); the API has the final word.
+const RESERVED = new Set(["admin", "manifest", "support", "help", "api", "www", "static", "explore", "create", "read", "editor"]);
+function isClaimableUsername(name: string) {
+  return /^[a-z0-9_]{3,30}$/.test(name) && !name.startsWith("user_") && !RESERVED.has(name);
+}
 
 export default function OnboardingUsernameScreen() {
   const [username, setUsername] = useState("");
@@ -30,10 +34,12 @@ export default function OnboardingUsernameScreen() {
     setError(null);
     setLoading(true);
     try {
-      await claimUsername(mobileFirebase().db, user.id, username);
+      await profileRequest("PUT", "/v1/me/username", { username });
       await refreshProfile();
     } catch (error) {
-      setError(error instanceof Error ? error.message : "The username could not be saved.");
+      const status = (error as { status?: number } | null)?.status;
+      setError(status === 409 ? "That username is taken."
+        : error instanceof Error ? error.message : "The username could not be saved.");
     } finally {
       setLoading(false);
     }

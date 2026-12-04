@@ -7,9 +7,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { saveProfileInterests } from "@manifest/db/profiles";
-import { mobileFirebase } from "@/lib/firebase";
-import { useAuth } from "@/lib/auth-context";
+import { profileRequest, useAuth } from "@/lib/auth-context";
 
 const INTEREST_OPTIONS: { id: string; label: string; description: string }[] = [
   { id: "fiction",   label: "Fiction",   description: "Short stories & invented worlds" },
@@ -39,7 +37,7 @@ export default function OnboardingInterestsScreen() {
     setLoading(true);
     setError(null);
     try {
-      await saveProfileInterests(mobileFirebase().db, user.id, selected);
+      await profileRequest("PUT", "/v1/me/interests", { interests: selected });
       await refreshProfile();
     } catch {
       setError("Your interests could not be saved. Please try again.");
