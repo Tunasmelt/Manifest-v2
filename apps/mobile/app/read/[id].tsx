@@ -638,14 +638,6 @@ function PageView({
                         ? { backgroundColor: HIGHLIGHT_COLORS.find((c) => c.id === seg.highlight)?.bg }
                         : undefined
                       }
-                      onPress={
-                        seg.highlight
-                          ? () => {
-                              const hl = visibleHighlights.find((h) => h.color === seg.highlight && fullText.slice(h.start_offset, h.end_offset) === seg.text);
-                              if (hl) { setTappedHighlight(hl); setShowPicker(true); }
-                            }
-                          : undefined
-                      }
                     >
                       {seg.text}
                     </Text>
@@ -686,7 +678,7 @@ function PageView({
         )}
       </Pressable>
 
-      {(polls.length > 0 || pollError || (onComment && textBlocks.length > 0)) && (
+      {(polls.length > 0 || pollError || (onComment && textBlocks.length > 0) || (isAuthenticated && highlights.length > 0)) && (
         <View style={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 76, gap: 8 }}>
           {pollError && <Text accessibilityRole="alert" style={{ color: toneConfig.fg }}>Could not load polls.</Text>}
           {polls.length > 0 && (
@@ -714,6 +706,23 @@ function PageView({
                 <Pressable key={block.id} accessibilityRole="button" onPress={() => onComment(block.id)}
                   style={{ borderWidth: 1, borderColor: toneConfig.fg + "44", borderRadius: 6, padding: 8 }}>
                   <Text style={{ color: toneConfig.fg }}>{textBlocks.length === 1 ? "Comments" : "Comments · Block " + (index + 1)}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+          {isAuthenticated && highlights.length > 0 && (
+            <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>
+              {highlights.map((highlight) => (
+                <Pressable
+                  key={highlight.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Manage highlight “${highlight.selected_text}”`}
+                  onPress={() => { setTappedHighlight(highlight); setShowPicker(true); }}
+                  style={{ maxWidth: screenWidth - 48, borderWidth: 1, borderColor: toneConfig.fg + "44", borderRadius: 6, padding: 8 }}
+                >
+                  <Text numberOfLines={1} style={{ color: toneConfig.fg }}>
+                    Highlight “{highlight.selected_text}”
+                  </Text>
                 </Pressable>
               ))}
             </ScrollView>

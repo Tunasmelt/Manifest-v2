@@ -1,3 +1,4 @@
+import "../global.css";
 import { useEffect } from "react";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";

@@ -38,6 +38,10 @@ export async function updateDocumentTitle(documentId: string, title: string) {
   const account = await currentAccount();
   if (!account) return { error: "Unauthenticated" };
   try {
+    if (isNeonEditorPreview()) {
+      const updated = await webNeonEditor(account, { kind: "rename", documentId, title });
+      return { ok: true, title: updated.title };
+    }
     await documents.updateDocumentMetadata(firebaseDb(), account.uid, documentId, { title });
     return { ok: true };
   } catch (error) {
@@ -98,7 +102,10 @@ export async function appendDocumentPage(documentId: string, _position: number):
   const account = await currentAccount();
   if (!account) return { error: "Unauthenticated" };
   try {
-    return { page: await documents.appendPage(firebaseDb(), account.uid, documentId) };
+    const page = await (isNeonEditorPreview()
+      ? webNeonEditor(account, { kind: "append", documentId })
+      : documents.appendPage(firebaseDb(), account.uid, documentId));
+    return { page };
   } catch (error) {
     return actionError(error);
   }
@@ -117,11 +124,15 @@ export async function deletePage(pageId: string, documentId: string) {
 
 export async function reorderPagePositions(
   documentId: string,
-  orderedPageIds: string[]
-) {
+  orderedPageIds: string[],
+): Promise<{ ok?: boolean; pageIds?: string[]; error?: string; kind?: DbErrorKind }> {
   const account = await currentAccount();
   if (!account) return { error: "Unauthenticated" };
   try {
+    if (isNeonEditorPreview()) {
+      const { pages } = await webNeonEditor(account, { kind: "reorder", documentId, pageIds: orderedPageIds });
+      return { ok: true, pageIds: pages.map(({ id }) => id) };
+    }
     await documents.reorderPages(firebaseDb(), account.uid, documentId, orderedPageIds);
     return { ok: true };
   } catch (error) {

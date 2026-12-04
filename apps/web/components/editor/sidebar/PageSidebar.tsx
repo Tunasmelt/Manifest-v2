@@ -17,13 +17,15 @@ const ASPECT: Record<Format, string> = {
 type Props = {
   format: Format;
   documentId: string;
+  preview?: boolean;
 };
 
-export function PageSidebar({ format, documentId }: Props) {
+export function PageSidebar({ format, documentId, preview = false }: Props) {
   const {
     pages,
     activePageIndex,
     setActivePageIndex,
+    setSelectedBlockId,
     addPage,
     removePage,
     reorderPages,
@@ -33,10 +35,12 @@ export function PageSidebar({ format, documentId }: Props) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const dragOverRef = useRef<number | null>(null);
   const busy = useRef(false);
+  const [changingPages, setChangingPages] = useState(false);
   const [error, setError] = useState<string>();
 
   function handleDragStart(e: React.DragEvent, index: number) {
     setDragIndex(index);
+    dragOverRef.current = null;
     e.dataTransfer.effectAllowed = "move";
   }
 
@@ -51,8 +55,11 @@ export function PageSidebar({ format, documentId }: Props) {
     setDragIndex(null);
     dragOverRef.current = null;
 
-    if (from === null || to === null || from === to) return;
+    if (from !== null && to !== null) await movePage(from, to);
+  }
 
+  async function movePage(from: number, to: number) {
+    if (from === to || to < 0 || to >= pages.length) return;
     const orderedIds = pages.map((page) => page.id);
     const [moved] = orderedIds.splice(from, 1);
     if (!moved) return;
@@ -60,7 +67,22 @@ export function PageSidebar({ format, documentId }: Props) {
     await changePages(async () => {
       const result = await reorderPagePositions(documentId, orderedIds);
       if (result.error) return result.error;
-      reorderPages(from, to);
+      if (!preview) {
+        reorderPages(from, to);
+        return;
+      }
+      const pageIds = result.pageIds;
+      if (!pageIds) return "Couldn't move pages. Try again.";
+      useEditorStore.setState((state) => {
+        if (state.documentId !== documentId) return state;
+        const activeId = state.pages[state.activePageIndex]?.id;
+        const localPages = new Map(state.pages.map((page) => [page.id, page]));
+        // Keep current edits and revisions, including saves that completed while moving pages.
+        return {
+          pages: pageIds.map((id, position) => ({ ...localPages.get(id)!, position })),
+          activePageIndex: Math.max(0, pageIds.findIndex((id) => id === activeId)),
+        };
+      });
     });
   }
 
@@ -69,7 +91,12 @@ export function PageSidebar({ format, documentId }: Props) {
     await changePages(async () => {
       const result = await appendDocumentPage(documentId, pages.length);
       if (!result.page) return result.error ?? "Couldn't add page.";
-      addPage(result.page);
+      const { documentId: openDocument, pages: openPages } = useEditorStore.getState();
+      const page = result.page;
+      if (openDocument === documentId && !openPages.some(({ id }) => id === page.id)) {
+        addPage(page);
+        setSelectedBlockId(null);
+      }
     });
   }
 
@@ -88,6 +115,7 @@ export function PageSidebar({ format, documentId }: Props) {
   async function changePages(change: () => Promise<string | void>) {
     if (busy.current) return;
     busy.current = true;
+    setChangingPages(true);
     setError(undefined);
     try {
       const message = await change();
@@ -96,6 +124,7 @@ export function PageSidebar({ format, documentId }: Props) {
       setError("Couldn't update pages. Try again.");
     } finally {
       busy.current = false;
+      setChangingPages(false);
     }
   }
 
@@ -124,7 +153,7 @@ export function PageSidebar({ format, documentId }: Props) {
           return (
             <div
               key={page.id}
-              draggable
+              draggable={!changingPages}
               onDragStart={(e) => handleDragStart(e, index)}
               onDragOver={(e) => handleDragOver(e, index)}
               onDrop={handleDrop}
@@ -134,32 +163,37 @@ export function PageSidebar({ format, documentId }: Props) {
                 outline:  isActive ? "1.5px solid #D4A24C" : "1px solid #332C25",
                 opacity:  isDragging ? 0.4 : 1,
               }}
-              onClick={() => setActivePageIndex(index)}
             >
-              {/* Thumbnail frame */}
-              <div
-                className={["w-full overflow-hidden rounded", ASPECT[format]].join(" ")}
-                style={{ background: "#F2EDE3" }}
+              <button
+                type="button"
+                className="relative"
+                aria-label={`Page ${index + 1}`}
+                aria-current={isActive ? "page" : undefined}
+                onClick={() => setActivePageIndex(index)}
+                style={{ display: "block", width: "100%", border: 0, padding: 0, background: "transparent", cursor: "pointer" }}
               >
-                <ThumbnailPreview page={page} />
-              </div>
-
-              {/* Page number badge */}
-              <div
-                className="absolute bottom-1 left-1 px-1 rounded leading-tight"
-                style={{
-                  fontSize:    9,
-                  fontFamily:  "var(--font-mono)",
-                  fontWeight:  500,
-                  background:  isActive ? "#D4A24C" : "rgba(20,17,15,0.6)",
-                  color:       isActive ? "#14110F" : "#C4BBA9",
-                }}
-              >
-                {index + 1}
-              </div>
+                <span
+                  className={["block w-full overflow-hidden rounded", ASPECT[format]].join(" ")}
+                  style={{ background: "#F2EDE3" }}
+                >
+                  <ThumbnailPreview page={page} />
+                </span>
+                <span
+                  className="absolute bottom-1 left-1 px-1 rounded leading-tight"
+                  style={{
+                    fontSize:    9,
+                    fontFamily:  "var(--font-mono)",
+                    fontWeight:  500,
+                    background:  isActive ? "#D4A24C" : "rgba(20,17,15,0.6)",
+                    color:       isActive ? "#14110F" : "#C4BBA9",
+                  }}
+                >
+                  {index + 1}
+                </span>
+              </button>
 
               {/* Delete button */}
-              {pages.length > 1 && (
+              {!preview && pages.length > 1 && (
                 <button
                   className="absolute top-1 right-1 w-5 h-5 rounded flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                   style={{ background: "rgba(20,17,15,0.8)", color: "#C4BBA9", fontSize: 10, border: "none", cursor: "pointer" }}
@@ -168,6 +202,20 @@ export function PageSidebar({ format, documentId }: Props) {
                 >
                   ✕
                 </button>
+              )}
+              {preview && pages.length > 1 && (
+                <div className="flex justify-center gap-2 py-1">
+                  <button type="button" aria-label={`Move page ${index + 1} earlier`}
+                    className="h-7 w-9 rounded text-sm text-[#C4BBA9] hover:bg-[#332C25] disabled:opacity-30"
+                    disabled={changingPages || index === 0} onClick={() => void movePage(index, index - 1)}>
+                    ↑
+                  </button>
+                  <button type="button" aria-label={`Move page ${index + 1} later`}
+                    className="h-7 w-9 rounded text-sm text-[#C4BBA9] hover:bg-[#332C25] disabled:opacity-30"
+                    disabled={changingPages || index === pages.length - 1} onClick={() => void movePage(index, index + 1)}>
+                    ↓
+                  </button>
+                </div>
               )}
             </div>
           );
@@ -180,6 +228,7 @@ export function PageSidebar({ format, documentId }: Props) {
       <div className="p-2 shrink-0" style={{ borderTop: "1px solid #332C25" }}>
         <button
           onClick={handleAddPage}
+          disabled={preview && changingPages}
           className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg transition-colors"
           style={{
             fontFamily: "var(--font-mono)",
@@ -215,22 +264,22 @@ function ThumbnailPreview({ page }: { page: { content: CanvasContent } }) {
   const blocks = page.content.blocks;
   if (blocks.length === 0) {
     return (
-      <div className="w-full h-full flex items-center justify-center">
-        <div className="w-3/4 space-y-1">
-          <div className="h-1 bg-muted/15 rounded-full w-full" />
-          <div className="h-1 bg-muted/10 rounded-full w-4/5" />
-          <div className="h-1 bg-muted/10 rounded-full w-5/6" />
-        </div>
-      </div>
+      <span className="w-full h-full flex items-center justify-center">
+        <span className="block w-3/4 space-y-1">
+          <span className="block h-1 bg-muted/15 rounded-full w-full" />
+          <span className="block h-1 bg-muted/10 rounded-full w-4/5" />
+          <span className="block h-1 bg-muted/10 rounded-full w-5/6" />
+        </span>
+      </span>
     );
   }
 
   return (
-    <div className="relative w-full h-full">
+    <span className="block relative w-full h-full">
       {blocks.map((block) => {
         if (block.type === "text") {
           return (
-            <div
+            <span
               key={block.id}
               className="absolute"
               style={{
@@ -239,15 +288,15 @@ function ThumbnailPreview({ page }: { page: { content: CanvasContent } }) {
                 width: `${block.width}%`,
               }}
             >
-              <div className="h-0.5 rounded-full mb-0.5 w-full" style={{ background: "rgba(20,17,15,0.25)" }} />
-              <div className="h-0.5 rounded-full mb-0.5 w-4/5" style={{ background: "rgba(20,17,15,0.15)" }} />
-              <div className="h-0.5 rounded-full w-5/6" style={{ background: "rgba(20,17,15,0.15)" }} />
-            </div>
+              <span className="block h-0.5 rounded-full mb-0.5 w-full" style={{ background: "rgba(20,17,15,0.25)" }} />
+              <span className="block h-0.5 rounded-full mb-0.5 w-4/5" style={{ background: "rgba(20,17,15,0.15)" }} />
+              <span className="block h-0.5 rounded-full w-5/6" style={{ background: "rgba(20,17,15,0.15)" }} />
+            </span>
           );
         }
         if (block.type === "image") {
           return (
-            <div
+            <span
               key={block.id}
               className="absolute bg-muted/15 rounded-[1px]"
               style={{
@@ -261,6 +310,6 @@ function ThumbnailPreview({ page }: { page: { content: CanvasContent } }) {
         }
         return null;
       })}
-    </div>
+    </span>
   );
 }

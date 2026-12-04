@@ -1,8 +1,8 @@
 "use client";
 
 import type { DocumentView } from "@/lib/view-types";
-import { useState, useEffect, useRef } from "react";
-import { useEditorStore } from "@manifest/db/stores/editor";
+import { useCallback, useState, useEffect, useRef } from "react";
+import { useEditorStore, type SaveStatus } from "@manifest/db/stores/editor";
 import { useAutosave } from "@/hooks/use-autosave";
 import { updateDocumentTitle, updateTypographyPreset } from "@/lib/actions/documents";
 import { SaveIndicator } from "@/components/editor/SaveIndicator";
@@ -35,8 +35,12 @@ type Props = {
 
 export function EditorShell({ document: doc, viewerUid, initialPages, canPublish = true, preview = false, collaborators }: Props) {
   const [title, setTitle]               = useState(doc.title);
-  const titleRef                        = useRef(doc.title);
+  const titleRef                        = useRef<string | null>(doc.title);
   const [metadataError, setMetadataError] = useState(false);
+  const previewTitle = useRef(doc.title);
+  const titleSave = useRef<Promise<boolean> | null>(null);
+  const isReturning = useRef(false);
+  const [titleStatus, setTitleStatus] = useState<SaveStatus>("saved");
   const [publication, setPublication] = useState<Publication>({
     contentState: doc.content_state,
     draftToken: doc.draft_token,
@@ -67,10 +71,43 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const savePreviewTitle = useCallback(() => {
+    if (titleSave.current) return titleSave.current;
+    if (previewTitle.current === titleRef.current) return Promise.resolve(true);
+
+    async function saveLatest() {
+      while (previewTitle.current !== titleRef.current) {
+        const submitted = previewTitle.current;
+        const result = await updateDocumentTitle(doc.id, submitted).catch(() => null);
+        if (!result || !("title" in result) || result.title === undefined) {
+          titleRef.current = null;
+          if (previewTitle.current !== submitted) continue;
+          setTitleStatus("error");
+          return false;
+        }
+        titleRef.current = result.title;
+        if (previewTitle.current === submitted) {
+          previewTitle.current = result.title;
+          setTitle(result.title);
+        }
+      }
+      setTitleStatus("saved");
+      return true;
+    }
+
+    setTitleStatus("saving");
+    titleSave.current = saveLatest().finally(() => { titleSave.current = null; });
+    return titleSave.current;
+  }, [doc.id]);
+
   // Debounced title autosave (2 s)
   useEffect(() => {
     if (title === titleRef.current) return;
     const t = setTimeout(async () => {
+      if (preview) {
+        await savePreviewTitle();
+        return;
+      }
       try {
         const result = await updateDocumentTitle(doc.id, title);
         setMetadataError(Boolean(result.error));
@@ -80,7 +117,7 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
       }
     }, 2000);
     return () => clearTimeout(t);
-  }, [title, doc.id]);
+  }, [title, doc.id, preview, savePreviewTitle]);
 
   useAutosave(doc.id, viewerUid);
 
@@ -135,6 +172,17 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
         {/* Back */}
         <a
           href={preview ? "/create" : "/explore"}
+          onClick={preview ? async (event) => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            if (isReturning.current) return;
+            isReturning.current = true;
+            try {
+              if (await savePreviewTitle()) window.location.assign("/create");
+            } finally {
+              isReturning.current = false;
+            }
+          } : undefined}
           className="flex items-center gap-1 transition-colors shrink-0 mr-1"
           style={{ color: "#8A8275", fontFamily: "var(--font-sans)", fontSize: 13, textDecoration: "none" }}
           onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = "#F2EDE3")}
@@ -152,9 +200,16 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
         {/* Editable title */}
         <input
           type="text"
-          readOnly={preview}
+          aria-label="Document title"
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => {
+            const nextTitle = e.target.value;
+            setTitle(nextTitle);
+            if (preview) {
+              previewTitle.current = nextTitle;
+              if (!titleSave.current) setTitleStatus(nextTitle === titleRef.current ? "saved" : "unsaved");
+            }
+          }}
 
           placeholder="Untitled"
           maxLength={120}
@@ -174,7 +229,7 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
         <Divider />
 
         {/* Save indicator */}
-        <SaveIndicator status={metadataError && saveStatus === "saved" ? "error" : saveStatus} />
+        <SaveIndicator status={saveStatus === "saved" ? (preview ? titleStatus : metadataError ? "error" : "saved") : saveStatus} />
 
         <Divider />
 
@@ -253,7 +308,7 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
 
       {/* ══ Body: page sidebar + canvas + polls panel ═══════════════════════ */}
       <div className="flex flex-1 overflow-hidden">
-        {!preview && <PageSidebar format={doc.format} documentId={doc.id} />}
+        <PageSidebar format={doc.format} documentId={doc.id} preview={preview} />
         <div className="flex-1 overflow-hidden">
           <Canvas
             format={doc.format}

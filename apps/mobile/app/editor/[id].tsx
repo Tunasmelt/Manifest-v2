@@ -150,6 +150,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [loadError, setLoadError] = useState<string>();
   const [isStateChanging, setIsStateChanging] = useState(false);
+  const [changingPages, setChangingPages] = useState(false);
   const pagesRef = useRef<Page[]>([]);
   const pendingTexts = useRef(new Map<string, TextDraft>());
   const conflicts = useRef(new Set<string>());
@@ -160,7 +161,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   const pendingPreset = useRef<Preset | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const inFlight = useRef<Promise<boolean> | null>(null);
-  const isAddingPageRef = useRef(false);
+  const changingPagesRef = useRef(false);
   const isGoingBackRef = useRef(false);
 
   function replacePages(change: (pages: Page[]) => Page[]) {
@@ -194,7 +195,14 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
       const nextTitle = pendingTitle.current;
       const nextPreset = pendingPreset.current;
 
-      if (nextTitle !== undefined || nextPreset !== undefined) {
+      if (neonEditorPreview && nextTitle !== undefined) {
+        const renamed = await mobileNeonEditor({ kind: "rename", documentId: id, title: nextTitle });
+        if (!mounted.current) return false;
+        if (pendingTitle.current === nextTitle) {
+          pendingTitle.current = undefined;
+          setTitle(renamed.title);
+        }
+      } else if (!neonEditorPreview && (nextTitle !== undefined || nextPreset !== undefined)) {
         await sendDocumentCommand(functions, {
           kind: "metadata", documentId: id,
           ...(nextTitle !== undefined && { title: nextTitle }),
@@ -336,18 +344,19 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   }, [savePending]);
 
   const currentPage = pages[pageIndex] ?? null;
+  const currentPageId = currentPage?.id;
   const currentText = currentPage ? (editedTexts[currentPage.id] ?? "") : "";
   const wordCount = countWords(pages.map((page) => editedTexts[page.id] ?? ""));
 
   const handleTextChange = useCallback((text: string) => {
-    const page = pagesRef.current[pageIndex];
+    const page = pagesRef.current.find(({ id: pageId }) => pageId === currentPageId);
     if (!page) return;
     const existing = pendingTexts.current.get(page.id);
     pendingTexts.current.set(page.id, { id: page.id, text, baseUpdatedAt: existing?.baseUpdatedAt ?? page.updatedAt });
     persistDrafts();
     setEditedTexts((previous) => ({ ...previous, [page.id]: text }));
     scheduleSave();
-  }, [pageIndex, persistDrafts, scheduleSave]);
+  }, [currentPageId, persistDrafts, scheduleSave]);
 
   function handleTitleChange(text: string) {
     setTitle(text);
@@ -441,17 +450,51 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   }, [openRoute]));
 
   async function addPage() {
-    if (isAddingPageRef.current) return;
-    isAddingPageRef.current = true;
+    if (changingPagesRef.current) return;
+    changingPagesRef.current = true;
+    if (neonEditorPreview) setChangingPages(true);
     try {
-      const page = await sendDocumentCommand(mobileFirebase().functions, { kind: "append", documentId: id });
+      const command = { kind: "append", documentId: id } as const;
+      const page = await (neonEditorPreview ? mobileNeonEditor(command) : sendDocumentCommand(mobileFirebase().functions, command));
+      if (!mounted.current) return;
       replacePages((current) => [...current, page]);
       setEditedTexts((previous) => ({ ...previous, [page.id]: "" }));
       setPageIndex(pagesRef.current.length - 1);
     } catch {
-      Alert.alert("Error", "Couldn't add page. Please try again.");
+      if (mounted.current) Alert.alert("Error", "Couldn't add page. Please try again.");
     } finally {
-      isAddingPageRef.current = false;
+      changingPagesRef.current = false;
+      if (neonEditorPreview && mounted.current) setChangingPages(false);
+    }
+  }
+
+  async function movePage(direction: -1 | 1) {
+    if (!neonEditorPreview || changingPagesRef.current || !currentPageId) return;
+    const pageIds = pagesRef.current.map(({ id: pageId }) => pageId);
+    const from = pageIds.indexOf(currentPageId);
+    const to = from + direction;
+    if (from < 0 || to < 0 || to >= pageIds.length) return;
+    pageIds.splice(from, 1);
+    pageIds.splice(to, 0, currentPageId);
+    changingPagesRef.current = true;
+    setChangingPages(true);
+
+    try {
+      const result = await mobileNeonEditor({ kind: "reorder", documentId: id, pageIds });
+      if (!mounted.current) return;
+      const previous = pagesRef.current;
+      const localPages = new Map(previous.map((page) => [page.id, page]));
+      // Use positions from the response while retaining local edits and current revisions.
+      const reordered = result.pages.map(({ id: pageId, position }) => ({ ...localPages.get(pageId)!, position }));
+      replacePages(() => reordered);
+      setPageIndex((index) => Math.max(0, reordered.findIndex(({ id: pageId }) => pageId === previous[index]?.id)));
+    } catch (error) {
+      if (mounted.current) {
+        Alert.alert("Couldn't move page", error instanceof DbError && error.kind === "conflict" ? error.message : "Please try again.");
+      }
+    } finally {
+      changingPagesRef.current = false;
+      if (mounted.current) setChangingPages(false);
     }
   }
 
@@ -572,8 +615,8 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           {/* Title input */}
           <TextInput
             value={title}
-            editable={!neonEditorPreview}
             onChangeText={handleTitleChange}
+            accessibilityLabel="Document title"
             placeholder="Untitled"
             placeholderTextColor="#3D352D"
             maxLength={120}
@@ -800,6 +843,29 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           })()}
         </ScrollView>
 
+        {neonEditorPreview && pages.length > 1 && (
+          <View style={{ flexDirection: "row", justifyContent: "center", gap: 12, borderTopWidth: 0.5, borderTopColor: "#332C25", backgroundColor: "#14110F" }}>
+            {([-1, 1] as const).map((direction) => {
+              const disabled = changingPages || pageIndex + direction < 0 || pageIndex + direction >= pages.length;
+              return (
+                <Pressable
+                  key={direction}
+                  accessibilityRole="button"
+                  accessibilityLabel={direction === -1 ? "Move page earlier" : "Move page later"}
+                  accessibilityState={{ disabled }}
+                  disabled={disabled}
+                  onPress={() => void movePage(direction)}
+                  style={{ paddingHorizontal: 12, height: 44, justifyContent: "center" }}
+                >
+                  <Text style={{ color: disabled ? "#5C5648" : "#D4A24C", fontSize: 13 }}>
+                    {direction === -1 ? "Move earlier" : "Move later"}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+
         {/* ── Bottom bar ───────────────────────────────────────────────────── */}
         <View
           style={{
@@ -821,6 +887,8 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           {/* Page navigation — dots for ≤7 pages, "N / M" text for more (Fix 9) */}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Previous page"
               onPress={() => setPageIndex((i) => Math.max(0, i - 1))}
               disabled={pageIndex === 0}
               hitSlop={10}
@@ -832,8 +900,15 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
 
             {USE_DOTS ? (
               <View style={{ flexDirection: "row", gap: 5, alignItems: "center" }}>
-                {pages.map((_, i) => (
-                  <Pressable key={i} onPress={() => setPageIndex(i)} hitSlop={6}>
+                {pages.map((page, i) => (
+                  <Pressable
+                    key={page.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Page ${i + 1}`}
+                    accessibilityState={{ selected: i === pageIndex }}
+                    onPress={() => setPageIndex(i)}
+                    hitSlop={6}
+                  >
                     <View
                       style={{
                         width:           i === pageIndex ? 16 : 5,
@@ -852,6 +927,8 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
             )}
 
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Next page"
               onPress={() => setPageIndex((i) => Math.min(pages.length - 1, i + 1))}
               disabled={pageIndex === pages.length - 1}
               hitSlop={10}
@@ -868,18 +945,19 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           </View>
 
           {/* Page actions */}
-          {!neonEditorPreview && <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minWidth: 60, justifyContent: "flex-end" }}>
-            {pages.length > 1 && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minWidth: 60, justifyContent: "flex-end" }}>
+            {!neonEditorPreview && pages.length > 1 && (
               <Pressable onPress={deletePage} hitSlop={10}>
                 <Text style={{ color: "#5C5648", fontSize: 18, lineHeight: 18 }}>−</Text>
               </Pressable>
             )}
-            <Pressable onPress={() => void addPage()} hitSlop={10}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Add page" disabled={changingPages}
+              accessibilityState={{ disabled: changingPages }} onPress={() => void addPage()} hitSlop={10}>
               <Text style={{ color: "#D4A24C", fontSize: 13, fontWeight: "600" }}>
                 + page
               </Text>
             </Pressable>
-          </View>}
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -2,16 +2,27 @@ import type { Document, Page, Profile } from "@manifest/types";
 import type { DocumentCommand } from "./documents";
 import { DbError } from "./errors";
 
+export type NeonDocumentCursor = Pick<Document, "updatedAt" | "id">;
+export type NeonDocumentList = { items: Document[]; nextCursor: NeonDocumentCursor | null };
+
 export type NeonEditorCommand =
   | { kind: "profile" }
+  | { kind: "list"; cursor?: NeonDocumentCursor }
   | Extract<DocumentCommand, { kind: "create" }>
+  | Extract<DocumentCommand, { kind: "append" }>
+  | Extract<DocumentCommand, { kind: "reorder" }>
   | { kind: "open"; documentId: string }
+  | { kind: "rename"; documentId: string; title: string }
   | (Extract<DocumentCommand, { kind: "save" }> & { expectedUpdatedAt: string });
 
 type Results = {
   profile: Profile;
+  list: NeonDocumentList;
   create: { document: Document; page: Page };
   open: { document: Document; pages: Page[] };
+  rename: Document;
+  append: Page;
+  reorder: { pages: Page[] };
   save: Page;
 };
 
@@ -36,7 +47,9 @@ export async function requestNeonEditor<C extends NeonEditorCommand>(
       case 401:
       case 403: throw new DbError("You cannot edit this document.", "forbidden");
       case 404: throw new DbError("Document or page not found.", "not-found");
-      case 409: throw new DbError("This page changed since it was loaded.", "conflict");
+      case 409: throw new DbError(command.kind === "reorder"
+        ? "The document's pages changed. Reopen it before reordering."
+        : "This page changed since it was loaded.", "conflict");
       case 429:
       case 502:
       case 503:
