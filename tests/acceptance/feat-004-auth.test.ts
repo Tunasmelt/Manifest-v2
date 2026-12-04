@@ -9,6 +9,7 @@ import { exportJWK, generateKeyPair, SignJWT, type CryptoKey } from "jose";
 import { Pool } from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { Profile } from "@manifest/types";
+import { accountForRequest } from "../../apps/web/lib/server/auth";
 import { middleware } from "../../apps/web/middleware";
 import { NextRequest } from "../../apps/web/node_modules/next/server.js";
 import { createApiHandler } from "../../functions/neon/api";
@@ -343,4 +344,31 @@ it("[ISS-1] Neon auth, API and profile modules and the web middleware do not imp
     }
   }
   expect(offending).toEqual([]);
+});
+
+it("[ISS-2] web accepts a Neon Auth token whose iss is the Auth origin and rejects the full base URL or another origin as iss", async () => {
+  const authOrigin = new URL(jwksUrl).origin;
+  const baseUrl = `${authOrigin}/neondb/auth`;
+  const saved = { base: process.env.NEON_AUTH_BASE_URL, jwks: process.env.NEON_AUTH_JWKS_URL };
+  const restore = (name: string, value: string | undefined) => {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  };
+  const withBearer = (token: string) =>
+    new Request("http://localhost:3000/studio", { headers: { authorization: `Bearer ${token}` } });
+  try {
+    process.env.NEON_AUTH_BASE_URL = baseUrl;
+    process.env.NEON_AUTH_JWKS_URL = jwksUrl;
+
+    const sub = randomUUID();
+    const account = await accountForRequest(withBearer(await mint({ sub, issuer: authOrigin })));
+    expect(account, "iss is the Auth origin").not.toBeNull();
+    expect(account?.uid).toBe(sub);
+
+    expect(await accountForRequest(withBearer(await mint({ issuer: baseUrl }))), "iss is the full base URL").toBeNull();
+    expect(await accountForRequest(withBearer(await mint({ issuer: "http://127.0.0.1:1" }))), "iss is another origin").toBeNull();
+  } finally {
+    restore("NEON_AUTH_BASE_URL", saved.base);
+    restore("NEON_AUTH_JWKS_URL", saved.jwks);
+  }
 });
