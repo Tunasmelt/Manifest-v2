@@ -153,3 +153,10 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Chrome and the Android emulator canceled and confirmed deletion and reopened the document with two surviving pages. Chrome retained selection and saved a pending edit on a surviving page. Android selected the next surviving page.
 - Solo Harness verified FEAT-022-b1 with four frozen acceptance cases and 38 unit tests. All 171 regression tests passed, along with the web, mobile and Functions typechecks and architecture checks.
 - Verification used local Postgres and the demo Firebase emulators. The preview uses the existing database migrations. Production stays on Firebase Spark.
+
+## FEAT-023 review
+
+- Owners can confirm permanent document deletion from the private Neon preview list. The API deletes the document and its pages together, keeps other documents and writing history, and rejects outdated document revisions.
+- Chrome and the Android emulator canceled and confirmed deletion, refreshed the list, and confirmed that the other document survived. Chrome also surfaced a stale revision and preserved the pagination cursor and typography preset after deleting from the second page.
+- Solo Harness verified FEAT-023-b1 with three frozen acceptance cases and 39 unit tests. All 175 regression tests passed, along with web, mobile and Functions typechecks and architecture checks.
+- Verification used local Postgres and the demo Firebase emulators with the existing migrations. The hosted preview runtime role needs DELETE on manifest_editor.documents before deployment. Production stays on Firebase Spark.

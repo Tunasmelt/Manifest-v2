@@ -264,6 +264,18 @@ async function renameDocument(pool: Pool, uid: string, documentId: string, value
   });
 }
 
+async function deleteDocument(pool: Pool, uid: string, documentId: string, revision: unknown): Promise<{ id: string }> {
+  const expected = validate(DocumentSchema.shape.updatedAt, revision, "Invalid document revision.");
+  return transaction(pool, async (client) => {
+    const document = await lockDocument(client, documentId, uid);
+    if (document.document_updated_at.toISOString() !== expected) {
+      throw new DbError("This document changed. Refresh the list before deleting it.", "conflict");
+    }
+    await client.query("delete from manifest_editor.documents where id = $1", [document.document_id]);
+    return { id: document.document_id };
+  });
+}
+
 async function createDocument(pool: Pool, uid: string, command: Record<string, unknown>) {
   const format = validate(CanvasFormatSchema, command.format, "Invalid document format.");
   const typographyPreset = validate(TypographyPresetSchema, command.typographyPreset, "Invalid typography preset.");
@@ -449,10 +461,11 @@ export function createNeonEditorHandler(pool: Pool, verifyFirebaseToken: VerifyF
     try {
       const command = await readCommand(request);
       if (command.kind === "list") return reply({ data: await listDocuments(pool, actor.uid, command.cursor) });
-      if (command.kind === "rename" || command.kind === "reorder" || command.kind === "deletePage") {
+      if (command.kind === "rename" || command.kind === "reorder" || command.kind === "deletePage" || command.kind === "deleteDocument") {
         const id = validate(DocumentSchema.shape.id, command.documentId, "Invalid document ID.");
         if (command.kind === "reorder") return reply({ data: await reorderPages(pool, actor.uid, id, command.pageIds) });
         if (command.kind === "deletePage") return reply({ data: await deletePage(pool, actor.uid, id, command) });
+        if (command.kind === "deleteDocument") return reply({ data: await deleteDocument(pool, actor.uid, id, command.expectedUpdatedAt) });
         return reply({ data: await renameDocument(pool, actor.uid, id, command.title) });
       }
       if (!["profile", "create", "open", "save", "append"].some((kind) => kind === command.kind)) {

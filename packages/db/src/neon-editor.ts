@@ -12,6 +12,7 @@ export type NeonEditorCommand =
   | Extract<DocumentCommand, { kind: "append" }>
   | Extract<DocumentCommand, { kind: "reorder" }>
   | (Extract<DocumentCommand, { kind: "deletePage" }> & { expectedUpdatedAt: string })
+  | (Extract<DocumentCommand, { kind: "deleteDocument" }> & { expectedUpdatedAt: string })
   | { kind: "open"; documentId: string }
   | { kind: "rename"; documentId: string; title: string }
   | (Extract<DocumentCommand, { kind: "save" }> & { expectedUpdatedAt: string });
@@ -25,6 +26,7 @@ type Results = {
   append: Page;
   reorder: { pages: Page[] };
   deletePage: { pages: Page[] };
+  deleteDocument: { id: string };
   save: Page;
 };
 
@@ -50,7 +52,7 @@ export async function requestNeonEditor<C extends NeonEditorCommand>(
       case 403: throw new DbError("You cannot edit this document.", "forbidden");
       case 404: throw new DbError("Document or page not found.", "not-found");
       case 409: {
-        if (command.kind === "deletePage") {
+        if (command.kind === "deletePage" || command.kind === "deleteDocument") {
           const body = await response.json().catch(() => null) as { error?: unknown } | null;
           throw new DbError(typeof body?.error === "string" ? body.error : message, "conflict");
         }

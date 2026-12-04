@@ -10,6 +10,7 @@ import {
 import { Link, useFocusEffect, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { mobileFirebase } from "@/lib/firebase";
+import { DbError } from "@manifest/db";
 import { sendDocumentCommand } from "@manifest/db/documents";
 import type { NeonDocumentCursor, NeonDocumentList } from "@manifest/db/neon-editor";
 import { useAuth } from "@/lib/auth-context";
@@ -154,6 +155,9 @@ function PreviewDocuments({ ownerId }: { ownerId: string }) {
   const [documents, setDocuments] = useState<NeonDocumentList>({ items: [], nextCursor: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const activeDelete = useRef<string | null>(null);
+  const deleted = useRef(new Set<string>());
   const request = useRef(0);
 
   const load = useCallback(async (cursor?: NeonDocumentCursor) => {
@@ -163,8 +167,8 @@ function PreviewDocuments({ ownerId }: { ownerId: string }) {
     try {
       const { items, nextCursor } = await mobileNeonEditor({ kind: "list", ...(cursor && { cursor }) });
       if (pending !== request.current) return;
-      const owned = items.filter((document) => document.ownerId === ownerId);
       setDocuments((previous) => {
+        const owned = items.filter((document) => document.ownerId === ownerId && !deleted.current.has(document.id));
         if (!cursor) return { items: owned, nextCursor };
         const ids = new Set(previous.items.map((document) => document.id));
         return { items: [...previous.items, ...owned.filter((document) => !ids.has(document.id))], nextCursor };
@@ -182,18 +186,61 @@ function PreviewDocuments({ ownerId }: { ownerId: string }) {
     return () => { request.current++; };
   }, [load]));
 
+  function confirmDelete(document: NeonDocumentList["items"][number]) {
+    if (activeDelete.current) return;
+    Alert.alert(`Delete “${document.title}”?`, "The document and all its pages will be permanently deleted.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          if (activeDelete.current) return;
+          activeDelete.current = document.id;
+          setDeleting(document.id);
+          try {
+            await mobileNeonEditor({
+              kind: "deleteDocument", documentId: document.id, expectedUpdatedAt: document.updatedAt,
+            });
+            deleted.current.add(document.id);
+            setDocuments((previous) => ({
+              ...previous, items: previous.items.filter(({ id }) => id !== document.id),
+            }));
+          } catch (error) {
+            const failure = DbError.from(error);
+            Alert.alert("Couldn't delete the document", failure.kind === "conflict" ? failure.message : "Try again.");
+          } finally {
+            activeDelete.current = null;
+            setDeleting(null);
+          }
+        },
+      },
+    ]);
+  }
+
   return (
     <View className="mt-8 gap-2">
       <Text accessibilityRole="header" className="text-xl font-medium text-ink">Preview documents</Text>
       {documents.items.map((document) => (
-        <Link key={document.id} href={`/editor/${document.id}`} asChild>
-          <Pressable accessibilityRole="link" className="rounded-xl border border-border px-4 py-3">
-            <Text className="font-medium text-ink">{document.title}</Text>
-            <Text className="text-sm text-muted">
-              {document.pageCount} {document.pageCount === 1 ? "page" : "pages"} · {new Date(document.updatedAt).toLocaleString()}
-            </Text>
+        <View key={document.id} className="flex-row items-center gap-2 rounded-xl border border-border pr-2">
+          <Link href={`/editor/${document.id}`} asChild>
+            <Pressable accessibilityRole="link" className="flex-1 rounded-xl px-4 py-3">
+              <Text className="font-medium text-ink">{document.title}</Text>
+              <Text className="text-sm text-muted">
+                {document.pageCount} {document.pageCount === 1 ? "page" : "pages"} · {new Date(document.updatedAt).toLocaleString()}
+              </Text>
+            </Pressable>
+          </Link>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Delete ${document.title}`}
+            accessibilityState={{ disabled: deleting !== null }}
+            disabled={deleting !== null}
+            className="min-h-11 justify-center rounded px-3"
+            onPress={() => confirmDelete(document)}
+          >
+            <Text className="text-accent">{deleting === document.id ? "Deleting…" : "Delete"}</Text>
           </Pressable>
-        </Link>
+        </View>
       ))}
       {loading && <ActivityIndicator accessibilityLabel="Loading preview documents" />}
       {error && <Text accessibilityRole="alert" className="text-sm text-accent">Could not load preview documents.</Text>}

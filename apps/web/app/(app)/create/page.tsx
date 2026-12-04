@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createDocument } from "@/lib/actions/documents";
+import { DeletePreviewDocumentButton } from "@/components/editor/DeletePreviewDocumentButton";
 import { FormatPicker } from "@/components/editor/FormatPicker";
 import { currentAccount } from "@/lib/server/firebase";
 import { isNeonEditorPreview, webNeonEditor } from "@/lib/server/neon-editor";
@@ -78,13 +79,14 @@ export default async function CreatePage({ searchParams }: { searchParams: Promi
             {documents && documents.items.length > 0 && (
               <ul className="space-y-2">
                 {documents.items.map((document) => (
-                  <li key={document.id}>
-                    <Link href={`/editor/${document.id}`} className="block rounded-lg border border-border px-4 py-3 hover:border-accent">
-                      <span className="block font-medium text-ink">{document.title}</span>
+                  <li key={document.id} className="flex items-center gap-2 rounded-lg border border-border pr-2">
+                    <Link href={`/editor/${document.id}`} className="min-w-0 flex-1 rounded-lg px-4 py-3 hover:bg-paper-warm">
+                      <span className="block break-words font-medium text-ink">{document.title}</span>
                       <span className="text-sm text-muted">
                         {document.pageCount} {document.pageCount === 1 ? "page" : "pages"} · <time dateTime={document.updatedAt}>{updateDate.format(new Date(document.updatedAt))} UTC</time>
                       </span>
                     </Link>
+                    <DeletePreviewDocumentButton documentId={document.id} title={document.title} updatedAt={document.updatedAt} />
                   </li>
                 ))}
               </ul>
