@@ -32,6 +32,9 @@ importers:
       firebase-tools:
         specifier: 15.37.0
         version: 15.37.0(@types/node@22.19.17)(bare-buffer@3.7.4)
+      jose:
+        specifier: 6.2.18
+        version: 6.2.18
       pg:
         specifier: 8.22.0
         version: 8.22.0
@@ -238,12 +241,18 @@ importers:
 
   functions:
     dependencies:
+      '@manifest/db':
+        specifier: workspace:*
+        version: link:../packages/db
       firebase-admin:
         specifier: 14.5.1
         version: 14.5.1(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)
       firebase-functions:
         specifier: 7.4.0
         version: 7.4.0(firebase-admin@14.5.1(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7))
+      jose:
+        specifier: 6.2.18
+        version: 6.2.18
       pg:
         specifier: 8.22.0
         version: 8.22.0

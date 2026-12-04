@@ -13,7 +13,9 @@
   "dependencies": {
     "firebase-admin": "14.5.1",
     "firebase-functions": "7.4.0",
-    "pg": "8.22.0"
+    "pg": "8.22.0",
+    "jose": "6.2.18",
+    "@manifest/db": "workspace:*"
   },
   "devDependencies": {
     "@types/pg": "8.20.0",
