@@ -1,17 +1,17 @@
 # Manifest — spec
 
 ## Intent
-Manifest is a platform for writing and sharing notes, stories, novels and designed pages, on web and mobile: Canva meets iA Writer meets Wattpad, with a best-in-class reading experience. A writer designs pages (portrait, landscape, square), moves each document through private → draft → public, and readers read it in an immersive reader. This codebase merges the two earlier Manifest codebases (the broad Supabase app in this repo and the stricter "Manifest v1" rewrite) into one app on Firebase, keeping every feature of both.
+Manifest is a platform for writing and sharing notes, stories, novels and designed pages, on web and mobile: Canva meets iA Writer meets Wattpad, with a best-in-class reading experience. A writer designs pages (portrait, landscape, square), moves each document through private → draft → public, and readers read it in an immersive reader. This codebase merges the two earlier Manifest codebases (the broad Supabase app in this repo and the stricter "Manifest v1" rewrite) into one app, keeping every feature of both. It was built on Firebase and is moving to Neon (ADR-008).
 
 ## Tech stack
 - Monorepo: Turborepo + pnpm workspaces.
-- Web: Next.js 15 (App Router), React 19, Tailwind CSS v4, TipTap editor.
+- Web: Next.js 16 (App Router, ADR-009), React 19, Tailwind CSS v4, TipTap editor.
 - Mobile: Expo SDK 52, Expo Router v4, React Native 0.77, NativeWind v4, React Native Skia for the canvas.
-- Backend: Firebase — Firestore, Firebase Auth (email/password + Google), Cloud Storage, Cloud Functions, Security Rules. Moving to Neon — Postgres, Neon Auth, Object Storage, Functions — feature by feature in Phase 8 (ADR-008).
+- Backend: Firebase — Firestore, Firebase Auth (email/password + Google), Cloud Storage, Cloud Functions, Security Rules. Moving to Neon — Postgres, Neon Auth, Object Storage, Functions — feature by feature in Phase 8 (ADR-008). On Neon so far: the Postgres data layer (FEAT-002), and web sign-in and profiles through Neon Auth and the profile API (FEAT-004). Everything else still runs on Firebase until its Phase 8 step.
 - Shared: `packages/core` (pure logic), `packages/types` (Zod schemas), `packages/db` (Firebase data access + Zustand stores), `packages/ui`, `packages/config`.
 - State: TanStack Query for server state, Zustand for local state.
 - Tests: Vitest, run against the Firebase Emulator Suite (Auth, Firestore, Storage, Functions); `@firebase/rules-unit-testing` for Security Rules. Playwright for end-to-end later.
-- Framework upgrades (Next 16, Expo 54) are out of this spec and need an ADR.
+- Web runs Next 16 (ADR-009). The Expo 54 upgrade is out of this spec and needs an ADR.
 
 ## Terminology
 One meaning per term. Code, tests, tickets and docs use these words and no synonyms. `harness analyze` fails if this table is empty.

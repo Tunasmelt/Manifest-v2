@@ -105,3 +105,31 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 
 - The opt-in web and mobile previews use Firebase accounts and a Neon Function to create, reopen, and save private text documents in Postgres.
 - A save checks the page revision and updates the page, document totals, and writing activity together. The editors retain their draft recovery behavior in the preview.
+
+## 2026-12-04 — FEAT-018–024 Neon editor preview
+- FEAT-018: add, edit and reorder-on-reopen multiple pages in a private preview document.
+- FEAT-019: list and reopen private Neon documents on web and mobile.
+- FEAT-020: name a private preview document.
+- FEAT-021: reorder pages.
+- FEAT-022: delete a page.
+- FEAT-023: permanently delete a document and its pages.
+- FEAT-024: change the typography preset.
+- All run in Postgres through the Neon Function in `functions/neon`, with Firebase accounts until Phase 8 step 3.
+
+## 2026-12-04 — ADR-008: Neon replaces Firebase (Phase 8)
+- Firebase Spark has no Cloud Functions, so production callables answered 404. Decided to move all data, auth, storage and functions to Neon, feature by feature on `neon/integration`, and remove Firebase in FEAT-025.
+
+## 2026-12-04 — FEAT-002 Postgres data layer (Phase 8 step 1)
+- `packages/db/src/sql`: connection pool, transactions, validated row reads, keyset pagination, migration runner with checksums and an advisory lock, and `DbError` mapped from SQLSTATE and socket errors.
+- Tests run on a local Postgres on port 55417 with one disposable database per feature.
+
+## 2026-12-04 — FEAT-004 Neon Auth and Postgres profiles (Phase 8 step 2, web)
+- Neon project `cold-block-07615407` linked with `neon init`; Neon Auth (Managed Better Auth) on branch `main` with email/password and Google.
+- Profile API in `functions/neon` (`GET /v1/me`, `PUT /v1/me/username`, `PUT /v1/me/interests`) with a `manifest.profiles` table; the database enforces username rules and reserved names. `api-entry.ts` is the Neon Function entry.
+- Web sign-up, login, Google, emailed-code password reset, onboarding and the route guard use `@neon/auth`; the Firebase session route, auth callback and `lib/firebase-auth.ts` are gone.
+- ISS-2: real Neon Auth tokens carry the Auth origin as `iss`; web and the API check that origin.
+- Auth error codes map to clear messages ("Wrong email or password.", "An account with this email already exists.").
+- Checked end to end in the browser against Neon `main`. Mobile sign-in (REQ-018) is still on Firebase.
+
+## 2026-12-04 — Web on Next 16 (ADR-009)
+- `apps/web` on Next 16.5 and React 19.2 for `@neon/auth`; ESLint flat config; `next dev` no longer writes `AGENTS.md`.
