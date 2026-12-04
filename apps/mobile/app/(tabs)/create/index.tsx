@@ -1,20 +1,19 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   View,
   Text,
-  TextInput,
   Pressable,
   ActivityIndicator,
   ScrollView,
   Alert,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { Link, useFocusEffect, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { mobileFirebase } from "@/lib/firebase";
 import { sendDocumentCommand } from "@manifest/db/documents";
+import type { NeonDocumentCursor, NeonDocumentList } from "@manifest/db/neon-editor";
 import { useAuth } from "@/lib/auth-context";
 import { mobileNeonEditor, neonEditorPreview } from "@/lib/neon-editor";
-import { DocumentSchema } from "@manifest/types";
 
 type CanvasFormat = "portrait" | "landscape" | "square";
 
@@ -59,7 +58,6 @@ export default function CreateScreen() {
   const router = useRouter();
   const [creating, setCreating] = useState<CanvasFormat | null>(null);
   const [preset, setPreset] = useState<"novel" | "journal" | "magazine">("novel");
-  const [documentId, setDocumentId] = useState("");
 
   async function handleSelect(format: CanvasFormat) {
     if (!user || creating) return;
@@ -81,27 +79,6 @@ export default function CreateScreen() {
   return (
     <SafeAreaView className="flex-1 bg-paper">
       <ScrollView contentContainerClassName="px-6 pt-10 pb-16">
-        {neonEditorPreview && (
-          <View className="gap-2 mb-8">
-            <Text className="text-ink">Neon editor preview</Text>
-            <TextInput
-              accessibilityLabel="Document ID"
-              className="border border-border rounded-lg px-3 py-2 text-ink"
-              value={documentId}
-              onChangeText={setDocumentId}
-              placeholder="Document ID"
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            <Pressable
-              accessibilityRole="button"
-              disabled={!DocumentSchema.shape.id.safeParse(documentId.trim()).success}
-              onPress={() => router.push(`/editor/${documentId.trim()}`)}
-            >
-              <Text className="text-accent">Open document</Text>
-            </Pressable>
-          </View>
-        )}
         <Text className="text-2xl font-medium text-ink mb-1">New document</Text>
         <Text className="text-base text-muted mb-10">
           Choose a format to begin.
@@ -167,7 +144,66 @@ export default function CreateScreen() {
             );
           })}
         </View>
+        {neonEditorPreview && user && <PreviewDocuments key={user.id} ownerId={user.id} />}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function PreviewDocuments({ ownerId }: { ownerId: string }) {
+  const [documents, setDocuments] = useState<NeonDocumentList>({ items: [], nextCursor: null });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const request = useRef(0);
+
+  const load = useCallback(async (cursor?: NeonDocumentCursor) => {
+    const pending = ++request.current;
+    setLoading(true);
+    setError(false);
+    try {
+      const { items, nextCursor } = await mobileNeonEditor({ kind: "list", ...(cursor && { cursor }) });
+      if (pending !== request.current) return;
+      const owned = items.filter((document) => document.ownerId === ownerId);
+      setDocuments((previous) => {
+        if (!cursor) return { items: owned, nextCursor };
+        const ids = new Set(previous.items.map((document) => document.id));
+        return { items: [...previous.items, ...owned.filter((document) => !ids.has(document.id))], nextCursor };
+      });
+    } catch {
+      if (pending === request.current) setError(true);
+    } finally {
+      if (pending === request.current) setLoading(false);
+    }
+  }, [ownerId]);
+
+  useFocusEffect(useCallback(() => {
+    setDocuments({ items: [], nextCursor: null });
+    void load();
+    return () => { request.current++; };
+  }, [load]));
+
+  return (
+    <View className="mt-8 gap-2">
+      <Text accessibilityRole="header" className="text-xl font-medium text-ink">Preview documents</Text>
+      {documents.items.map((document) => (
+        <Link key={document.id} href={`/editor/${document.id}`} asChild>
+          <Pressable accessibilityRole="link" className="rounded-xl border border-border px-4 py-3">
+            <Text className="font-medium text-ink">{document.title}</Text>
+            <Text className="text-sm text-muted">
+              {document.pageCount} {document.pageCount === 1 ? "page" : "pages"} · {new Date(document.updatedAt).toLocaleString()}
+            </Text>
+          </Pressable>
+        </Link>
+      ))}
+      {loading && <ActivityIndicator accessibilityLabel="Loading preview documents" />}
+      {error && <Text accessibilityRole="alert" className="text-sm text-accent">Could not load preview documents.</Text>}
+      {!loading && !error && documents.items.length === 0 && <Text className="text-muted">No preview documents yet.</Text>}
+      {!loading && (error || documents.nextCursor) && (
+        <Pressable accessibilityRole="button" className="self-start p-2"
+          onPress={() => void load(documents.nextCursor ?? undefined)}>
+          <Text className="text-accent">{error ? "Try again" : "Load more documents"}</Text>
+        </Pressable>
+      )}
+    </View>
   );
 }

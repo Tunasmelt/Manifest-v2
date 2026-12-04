@@ -2,8 +2,12 @@ import type { Document, Page, Profile } from "@manifest/types";
 import type { DocumentCommand } from "./documents";
 import { DbError } from "./errors";
 
+export type NeonDocumentCursor = Pick<Document, "updatedAt" | "id">;
+export type NeonDocumentList = { items: Document[]; nextCursor: NeonDocumentCursor | null };
+
 export type NeonEditorCommand =
   | { kind: "profile" }
+  | { kind: "list"; cursor?: NeonDocumentCursor }
   | Extract<DocumentCommand, { kind: "create" }>
   | Extract<DocumentCommand, { kind: "append" }>
   | { kind: "open"; documentId: string }
@@ -11,6 +15,7 @@ export type NeonEditorCommand =
 
 type Results = {
   profile: Profile;
+  list: NeonDocumentList;
   create: { document: Document; page: Page };
   open: { document: Document; pages: Page[] };
   append: Page;

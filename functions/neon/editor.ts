@@ -50,6 +50,10 @@ const STATUS: Record<DbErrorKind, number> = {
   "not-found": 404, forbidden: 403, conflict: 409, network: 503, invalid: 400, unknown: 500,
 };
 const MAX_COMMAND_BYTES = 1024 * 1024;
+const DOCUMENT_LIST_PAGE_SIZE = 20;
+const DocumentListCursorSchema = DocumentSchema.pick({ id: true }).extend({
+  updatedAt: DocumentSchema.shape.updatedAt.refine((value) => !value.startsWith("0000-")),
+});
 
 export function createEditorPool(connectionString: string): Pool {
   const pool = new Pool({ connectionString, max: 5, connectionTimeoutMillis: 5000 });
@@ -201,6 +205,22 @@ function requireOwner(row: DocumentRow | undefined, uid: string): DocumentRow {
 const DOCUMENT_FIELDS = `d.owner_id, d.title, d.format, d.typography_preset, d.word_count, d.page_count,
   d.read_time_minutes, d.created_at as document_created_at, d.updated_at as document_updated_at`;
 
+async function listDocuments(pool: Pool, uid: string, cursorValue: unknown) {
+  const cursor = validate(DocumentListCursorSchema.optional(), cursorValue, "Invalid document list cursor.");
+  const { rows } = await pool.query<DocumentRow>(
+    `select d.id as document_id, ${DOCUMENT_FIELDS}
+     from manifest_editor.documents d
+     where d.owner_id = $1 and ($2::timestamptz is null or (d.updated_at, d.id) < ($2::timestamptz, $3::uuid))
+     order by d.updated_at desc, d.id desc
+     limit $4`,
+    [uid, cursor?.updatedAt ?? null, cursor?.id ?? null, DOCUMENT_LIST_PAGE_SIZE + 1],
+  );
+  const items = rows.slice(0, DOCUMENT_LIST_PAGE_SIZE).map(toDocument);
+  const last = items.at(-1);
+  const nextCursor = rows.length > DOCUMENT_LIST_PAGE_SIZE && last ? { updatedAt: last.updatedAt, id: last.id } : null;
+  return { items, nextCursor };
+}
+
 async function loadDocument(db: Pool | PoolClient, documentId: string, uid: string) {
   // Read document totals and pages in the same statement snapshot. The page row
   // includes position once 002 is applied, while 001 documents can still open.
@@ -337,6 +357,7 @@ export function createNeonEditorHandler(pool: Pool, verifyFirebaseToken: VerifyF
 
     try {
       const command = await readCommand(request);
+      if (command.kind === "list") return reply({ data: await listDocuments(pool, actor.uid, command.cursor) });
       if (!["profile", "create", "open", "save", "append"].some((kind) => kind === command.kind)) {
         throw new DbError("Unknown editor command.", "invalid");
       }

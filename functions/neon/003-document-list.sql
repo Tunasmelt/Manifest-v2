@@ -1,2 +1,2 @@
--- The document list migration starts as a stub for the red baseline.
-select 1;
+create index if not exists editor_documents_owner_updated_idx
+  on manifest_editor.documents (owner_id, updated_at desc, id desc);
