@@ -41,9 +41,9 @@ An author moves a document private → draft → public, can roll back at any ti
 - The web publish actions (`apps/web/lib/actions/publish.ts`, the state route) send these commands through `webNeonEditor` and import no Firebase module. `EditorShell` shows the publish controls (state toggle, schedule picker, rollback) with the publication from `open`.
 
 ## Paths
-- functions/neon/005-publish.sql
-- functions/neon/publish.ts
-- functions/neon/publish-entry.ts
+- functions/neon/005-publish.sql (planned)
+- functions/neon/publish.ts (planned)
+- functions/neon/publish-entry.ts (planned)
 - functions/neon/editor.ts
 - neon.ts
 - apps/web/lib/server/neon-editor.ts
