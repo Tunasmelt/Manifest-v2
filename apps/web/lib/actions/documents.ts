@@ -159,3 +159,16 @@ export async function deleteDocument(documentId: string) {
     return actionError(error);
   }
 }
+
+export async function deletePreviewDocument(documentId: string, expectedUpdatedAt: string) {
+  if (!isNeonEditorPreview()) return { error: "The document preview is unavailable." };
+  const account = await currentAccount();
+  if (!account) return { error: "Sign in to delete this document." };
+  try {
+    await webNeonEditor(account, { kind: "deleteDocument", documentId, expectedUpdatedAt });
+    return { ok: true };
+  } catch (error) {
+    const failure = DbError.from(error);
+    return { error: failure.kind === "unknown" ? "Couldn't delete the document." : failure.message };
+  }
+}
