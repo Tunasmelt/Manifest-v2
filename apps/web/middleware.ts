@@ -13,7 +13,7 @@ function includesPath(path: string, prefix: string) {
 
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  if (pathname === "/api/auth/session") return NextResponse.next();
+  if (includesPath(pathname, "/api/auth")) return NextResponse.next();
   const isOnboarding = includesPath(pathname, "/onboarding");
   const publicInteraction = request.method === "GET" && ["/api/comments", "/api/polls"].includes(pathname);
   const isPublic = pathname === "/" || publicInteraction || publicPaths.some((prefix) => includesPath(pathname, prefix));

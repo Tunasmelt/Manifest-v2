@@ -35,9 +35,11 @@ export async function accountForRequest(request: Request): Promise<NeonAccount |
   const token = sessionToken(request);
   if (!token) return null;
   const jwksUrl = process.env.NEON_AUTH_JWKS_URL;
-  const issuer = process.env.NEON_AUTH_BASE_URL;
-  if (!jwksUrl || !issuer) return null;
+  const baseUrl = process.env.NEON_AUTH_BASE_URL;
+  if (!jwksUrl || !baseUrl) return null;
   try {
+    // Neon Auth tokens carry the Auth host origin as iss, without the base URL path (ISS-2).
+    const issuer = new URL(baseUrl).origin;
     const { payload } = await jwtVerify(token, jwks(jwksUrl), {
       issuer, algorithms: ["EdDSA"], requiredClaims: ["exp", "sub"],
     });

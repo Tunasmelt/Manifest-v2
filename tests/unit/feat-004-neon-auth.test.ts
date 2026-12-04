@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { createTokenVerifier } from "../../functions/neon/auth";
 import { accountForRequest } from "../../apps/web/lib/server/auth";
 import { createApiHandler } from "../../functions/neon/api";
@@ -66,5 +66,47 @@ it("verifies tokens against the remote JWKS and issuer and rejects others as for
     await expect(verify("not-a-token")).rejects.toMatchObject({ kind: "forbidden" });
   } finally {
     await new Promise<void>((done) => server.close(() => done()));
+  }
+});
+
+it("signs a web request out without any network call when it has no Bearer and no session cookie", async () => {
+  process.env.NEON_AUTH_JWKS_URL = "http://127.0.0.1:1/jwks";
+  process.env.NEON_AUTH_BASE_URL = "http://127.0.0.1:1/neondb/auth";
+  const fetchSpy = vi.spyOn(globalThis, "fetch");
+  try {
+    expect(await accountForRequest(new Request("http://localhost:3000/studio", { headers: { cookie: "theme=dark" } }))).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  } finally {
+    fetchSpy.mockRestore();
+    delete process.env.NEON_AUTH_JWKS_URL;
+    delete process.env.NEON_AUTH_BASE_URL;
+  }
+});
+
+it("verifies web tokens against the origin of NEON_AUTH_BASE_URL as issuer", async () => {
+  const pair = await generateKeyPair("EdDSA", { extractable: true });
+  const jwk = { ...(await exportJWK(pair.publicKey)), kid: "web", alg: "EdDSA" };
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify({ keys: [jwk] }));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  process.env.NEON_AUTH_JWKS_URL = `${origin}/jwks`;
+  process.env.NEON_AUTH_BASE_URL = `${origin}/neondb/auth`;
+  const bearer = async (issuer: string) => new Request("http://localhost:3000/studio", {
+    headers: {
+      authorization: `Bearer ${await new SignJWT({}).setProtectedHeader({ alg: "EdDSA", kid: "web" })
+        .setIssuer(issuer).setSubject("u1").setExpirationTime("5m").sign(pair.privateKey)}`,
+    },
+  });
+  try {
+    expect((await accountForRequest(await bearer(origin)))?.uid).toBe("u1");
+    expect(await accountForRequest(await bearer(`${origin}/neondb/auth`))).toBeNull();
+    expect(await accountForRequest(await bearer("http://127.0.0.1:1"))).toBeNull();
+  } finally {
+    await new Promise<void>((done) => server.close(() => done()));
+    delete process.env.NEON_AUTH_JWKS_URL;
+    delete process.env.NEON_AUTH_BASE_URL;
   }
 });
