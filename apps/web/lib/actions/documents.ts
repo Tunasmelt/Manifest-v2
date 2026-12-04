@@ -111,10 +111,17 @@ export async function appendDocumentPage(documentId: string, _position: number):
   }
 }
 
-export async function deletePage(pageId: string, documentId: string) {
+export async function deletePage(
+  pageId: string, documentId: string, expectedUpdatedAt?: string,
+): Promise<{ ok?: boolean; pages?: Page[]; error?: string; kind?: DbErrorKind }> {
   const account = await currentAccount();
   if (!account) return { error: "Unauthenticated" };
   try {
+    if (isNeonEditorPreview()) {
+      if (!expectedUpdatedAt) return { error: "Reopen the document before deleting this page." };
+      const { pages } = await webNeonEditor(account, { kind: "deletePage", documentId, pageId, expectedUpdatedAt });
+      return { ok: true, pages };
+    }
     await documents.deletePage(firebaseDb(), account.uid, documentId, pageId);
     return { ok: true };
   } catch (error) {

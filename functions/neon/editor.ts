@@ -337,6 +337,43 @@ async function reorderPages(pool: Pool, uid: string, documentId: string, value: 
   });
 }
 
+async function deletePage(pool: Pool, uid: string, documentId: string, command: Record<string, unknown>): Promise<{ pages: Page[] }> {
+  const pageId = validate(PageSchema.shape.id, command.pageId, "Invalid page ID.").toLowerCase();
+  const expected = validate(PageSchema.shape.updatedAt, command.expectedUpdatedAt, "Invalid page revision.");
+  return transaction(pool, async (client) => {
+    const document = await lockDocument(client, documentId, uid);
+    const { rows } = await client.query<PageRow>(
+      "select * from manifest_editor.pages where document_id = $1 order by position", [documentId],
+    );
+    const existing = rows.map(toPage);
+    const removed = existing.find((page) => page.id === pageId);
+    if (!removed) throw new DbError("Page not found.", "not-found");
+    if (existing.length === 1) throw new DbError("Keep at least one page in the document.", "conflict");
+    if (removed.updatedAt !== expected) throw new DbError("This page changed. Reopen the document before deleting it.", "conflict");
+
+    await client.query("delete from manifest_editor.pages where id = $1 and document_id = $2", [pageId, documentId]);
+    // Shift later pages out of the way before closing the gap under the unique position index.
+    const offset = existing.length;
+    await client.query(
+      "update manifest_editor.pages set position = position + $3 where document_id = $1 and position > $2",
+      [documentId, removed.position, offset],
+    );
+    await client.query(
+      "update manifest_editor.pages set position = position - $2 - 1 where document_id = $1 and position >= $2",
+      [documentId, offset],
+    );
+
+    const pages = existing.filter((page) => page.id !== pageId).map((page, position) => ({ ...page, position }));
+    const totalWords = pages.reduce((total, page) => total + countWords(page.content.blocks), 0);
+    const updatedAt = new Date(Math.max(Date.now(), document.document_updated_at.getTime() + 1));
+    await client.query(
+      `update manifest_editor.documents set page_count = $1, word_count = $2, read_time_minutes = $3, updated_at = $4
+       where id = $5`, [pages.length, totalWords, estimateReadMinutes(totalWords, document.typography_preset), updatedAt, documentId],
+    );
+    return { pages };
+  });
+}
+
 function writingDay(now: Date, zone: unknown): string {
   if (zone === undefined) return localDateKey(now, "UTC");
   if (typeof zone !== "string" || !zone || zone.length > 100) {
@@ -412,9 +449,10 @@ export function createNeonEditorHandler(pool: Pool, verifyFirebaseToken: VerifyF
     try {
       const command = await readCommand(request);
       if (command.kind === "list") return reply({ data: await listDocuments(pool, actor.uid, command.cursor) });
-      if (command.kind === "rename" || command.kind === "reorder") {
+      if (command.kind === "rename" || command.kind === "reorder" || command.kind === "deletePage") {
         const id = validate(DocumentSchema.shape.id, command.documentId, "Invalid document ID.");
         if (command.kind === "reorder") return reply({ data: await reorderPages(pool, actor.uid, id, command.pageIds) });
+        if (command.kind === "deletePage") return reply({ data: await deletePage(pool, actor.uid, id, command) });
         return reply({ data: await renameDocument(pool, actor.uid, id, command.title) });
       }
       if (!["profile", "create", "open", "save", "append"].some((kind) => kind === command.kind)) {

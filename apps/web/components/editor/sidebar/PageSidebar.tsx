@@ -101,14 +101,32 @@ export function PageSidebar({ format, documentId, preview = false }: Props) {
   }
 
   // ── Remove page ───────────────────────────────────────────────────────────
-  async function handleRemovePage(e: React.MouseEvent, pageId: string) {
-    e.stopPropagation();
-    if (pages.length <= 1) return; // always keep at least one page
+  async function handleRemovePage(pageId: string) {
+    if (pages.length <= 1 || busy.current) return;
+    if (preview && !window.confirm("Delete this page? It will be permanently deleted.")) return;
 
     await changePages(async () => {
-      const result = await deletePage(pageId, documentId);
+      const page = useEditorStore.getState().pages.find((item) => item.id === pageId);
+      if (!page) return "Page not found.";
+      const result = await deletePage(pageId, documentId, page.updatedAt);
       if (result.error) return result.error;
-      removePage(pageId);
+      if (!preview) {
+        removePage(pageId);
+        return;
+      }
+      const remaining = result.pages;
+      if (!remaining?.length) return "Couldn't delete the page. Reopen the document.";
+      useEditorStore.setState((state) => {
+        if (state.documentId !== documentId) return state;
+        const activeId = state.pages[state.activePageIndex]?.id;
+        const localPages = new Map(state.pages.map((page) => [page.id, page]));
+        const activeIndex = remaining.findIndex(({ id }) => id === activeId);
+        return {
+          pages: remaining.map((page) => ({ ...(localPages.get(page.id) ?? page), position: page.position })),
+          activePageIndex: activeIndex < 0 ? Math.min(state.activePageIndex, remaining.length - 1) : activeIndex,
+          selectedBlockId: activeIndex < 0 ? null : state.selectedBlockId,
+        };
+      });
     });
   }
 
@@ -197,7 +215,7 @@ export function PageSidebar({ format, documentId, preview = false }: Props) {
                 <button
                   className="absolute top-1 right-1 w-5 h-5 rounded flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                   style={{ background: "rgba(20,17,15,0.8)", color: "#C4BBA9", fontSize: 10, border: "none", cursor: "pointer" }}
-                  onClick={(e) => handleRemovePage(e, page.id)}
+                  onClick={(e) => { e.stopPropagation(); void handleRemovePage(page.id); }}
                   title="Delete page"
                 >
                   ✕
@@ -214,6 +232,11 @@ export function PageSidebar({ format, documentId, preview = false }: Props) {
                     className="h-7 w-9 rounded text-sm text-[#C4BBA9] hover:bg-[#332C25] disabled:opacity-30"
                     disabled={changingPages || index === pages.length - 1} onClick={() => void movePage(index, index + 1)}>
                     ↓
+                  </button>
+                  <button type="button" aria-label={`Delete page ${index + 1}`}
+                    className="h-7 w-9 rounded text-sm text-[#C4BBA9] hover:bg-[#332C25] disabled:opacity-30"
+                    disabled={changingPages} onClick={() => void handleRemovePage(page.id)}>
+                    ×
                   </button>
                 </div>
               )}
