@@ -15,10 +15,10 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontSize: 11, marginTop: -2 },
       }}
     >
-      <Tabs.Screen name="home" options={{ title: "Home", tabBarIcon: ({ color }) => <TabIcon name="home" color={color} /> }} />
-      <Tabs.Screen name="explore" options={{ title: "Explore", tabBarIcon: ({ color }) => <TabIcon name="explore" color={color} /> }} />
-      <Tabs.Screen name="create" options={{ title: "Create", tabBarIcon: ({ color }) => <TabIcon name="create" color={color} /> }} />
-      <Tabs.Screen name="library" options={{ title: "Library", tabBarIcon: ({ color }) => <TabIcon name="library" color={color} /> }} />
+      <Tabs.Screen name="home/index" options={{ title: "Home", tabBarIcon: ({ color }) => <TabIcon name="home" color={color} /> }} />
+      <Tabs.Screen name="explore/index" options={{ title: "Explore", tabBarIcon: ({ color }) => <TabIcon name="explore" color={color} /> }} />
+      <Tabs.Screen name="create/index" options={{ title: "Create", tabBarIcon: ({ color }) => <TabIcon name="create" color={color} /> }} />
+      <Tabs.Screen name="library/index" options={{ title: "Library", tabBarIcon: ({ color }) => <TabIcon name="library" color={color} /> }} />
       <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ({ color }) => <TabIcon name="profile" color={color} /> }} />
     </Tabs>
   );

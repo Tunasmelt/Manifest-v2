@@ -44,7 +44,7 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 
 - Solo Harness verified source commit `2a704cf` on `feat/feat-009` against `FEAT-009-b1`. All eight frozen cases and 25 unit tests passed. The full suite passed all 97 tests.
 - REQ-040.a passed in Chrome against local Firebase. The public reader saved and restored a highlight, re-anchored it after a page edit, toggled a bookmark, changed paper tone and font size, turned to page three, and restored that position after reload. A signed-out reader could read the public pages.
-- The mobile callable loaded and saved highlights, bookmarks and progress against local Firebase. Both app typechecks, the Functions build, and the Android debug JavaScript export passed. REQ-040.b still needs an on-device check of the reader screen with highlights. The harness stays verified pending that review.
+- The mobile callable loaded and saved highlights, bookmarks and progress against local Firebase. Both app typechecks, the Functions build, and the Android debug JavaScript export passed. See the Android UI follow-up for the REQ-040.b screen review.
 - Verification used only demo Firebase emulators. The live project remains on Spark. The branch is based on `feat/feat-008`.
 
 ## FEAT-010 review
@@ -52,7 +52,7 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Solo Harness verified source commit `5e2a935` on `feat/feat-010` against `FEAT-010-b1`. All nine frozen cases and 26 unit tests passed. The full suite passed all 107 tests.
 - Chrome review against the demo Firebase emulators covered signed-out Explore and search, the signed-in search palette, read-time filtering, ordered collection notes, follow and unfollow counts, and the public-only Following feed.
 - The actual Firestore profile trigger refreshed author summaries and search tokens. The mobile discovery callable passed Explore, search and authenticated Following, including signed-out denial for Following. Both app typechecks, the Functions build and the Android JavaScript export passed. The Functions emulator ran on host Node 26 and the build targets Node 22.
-- REQ-047.a still needs an on-device run of the mobile Explore screen. The harness stays verified pending that review.
+- See the Android UI follow-up for the mobile Explore portion of REQ-047.a.
 - Verification used only the `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-009`. Legacy Supabase paths remain during the migration, with cleanup planned in FEAT-014.
 
 ## FEAT-011 review
@@ -60,7 +60,7 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Solo Harness verified source commit `98a64e1` on `feat/feat-011` against `FEAT-011-b1`. All six frozen cases and 27 unit tests passed. The full suite passed all 114 tests.
 - Chrome used the web editor to create a poll on a draft. After publication the reader changed its vote and restored the correct tally after reload. The comments panel posted and deleted a comment, and the document count followed both writes. Signed-out readers could list public comments and were denied writes.
 - The Firebase client SDK exercised public comments and polls, an authenticated vote, comment deletion, and signed-out write denial through the callable used by mobile. Both app typechecks, the Functions build and the Android JavaScript export passed. The Functions emulator ran on host Node 26 and the build targets Node 22.
-- REQ-052.a still needs an on-device review of the mobile comments sheet and polls. The harness stays verified pending that review.
+- See the Android UI follow-up for the mobile comments and polls portion of REQ-052.a.
 - Verification used only the `demo-manifest` Firebase emulators. The live Firebase project remains on Spark. The branch is based on `feat/feat-010`. Legacy Supabase paths remain during the migration, with cleanup planned in FEAT-014.
 
 ## FEAT-012 review
@@ -114,3 +114,15 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Chrome covered appending with a pending edit, editing both pages, switching pages, reopening in order, checking the persisted totals, and switching between pages with matching mobile block IDs.
 - A locally built APK on the Android emulator signed in through Firebase Auth, appended and selected a second page, autosaved both edits to Postgres, and reopened both pages in order after restarting the app.
 - Apply `functions/neon/002-pages.sql` to the target preview database before deploying the updated Neon editor function. FEAT-018 uses the existing preview opt-in settings. Production stays on Firebase Spark.
+
+## Web UI follow-up
+
+- Restored Tailwind CSS compilation in Next.js. Chrome against the demo Firebase emulators rendered Explore, the public Reader, and the signed-in Dashboard with generated layout and theme utilities.
+- The terms and privacy pages still contain private-beta placeholder copy. Live scheduled publication and production web flows still need verification.
+
+## Android UI follow-up
+
+- The Android emulator used demo Firebase Auth, Firestore and Functions. Explore passed title search, the read-time filter and the Following feed. Library displayed owned and shared documents and opened them in the editor and Reader respectively.
+- Reader displayed the saved highlight on the correct word, saved a bookmark, turned to page two and restored the reading position after reopening. The new highlight control opened the removal confirmation, and the callable confirmed the deletion. The comments sheet loaded an existing comment, posted a new one and confirmed its deletion after reopening. Poll voting updated the displayed counts when casting, switching and withdrawing a vote.
+- Restored NativeWind styling and fixed the Expo Router tab names. Added the app's root route and confirmed a signed-in cold launch reached Home with the session intact on Android.
+- Installed and launched a separate production-configured APK on the Pixel 9 Pro XL. Firebase project `manifest-7fd34` has a Firestore database and responds to Auth configuration requests. The production callable endpoints returned HTTP 404. Production stays on Spark.
