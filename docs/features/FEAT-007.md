@@ -39,16 +39,17 @@ An author moves a document private → draft → public, can roll back at any ti
 - The Neon editor (`POST /editor`) adds commands `{ kind: "publication", documentId, nextState, mood? }`, `{ kind: "schedulePublish", documentId, publishAt }` and `{ kind: "cancelSchedule", documentId }`, each answering `{ data: Publication }`. Its documents carry their stored `contentState`, `scheduledPublishAt`, `publishedAt` and `mood`; `draftToken` only for the owner. Access uses the stored content state, so a signed-in non-owner can `open` a public document and gets 403 once it is rolled back (REQ-027.b); signed-out reads arrive with the reader in FEAT-009.
 - `createScheduledPublishHandler(pool)` in `functions/neon/publish.ts` answers any request with `{ data: { published } }`; `functions/neon/publish-entry.ts` serves it as the Neon Function `publish`. `neon.ts` declares that function and a schedule trigger running it every minute (`* * * * *`), which keeps REQ-028 within 60 seconds. Publishing due drafts is idempotent, so the endpoint needs no caller check.
 - The web publish actions (`apps/web/lib/actions/publish.ts`, the state route) send these commands through `webNeonEditor` and import no Firebase module. `EditorShell` shows the publish controls (state toggle, schedule picker, rollback) with the publication from `open`.
+- Run-checked 2026-12-05: two Neon Auth `main` users against the bundled editor (loopback Postgres) and the bundled `publish` entry. Private to public refused; draft to public with mood; a reader opens the public document without its draft token, cannot save or roll back, and gets 403 after rollback; a scheduled draft stays a draft before its time, the publish function makes it public after it, keeps the first published time, and a rerun publishes nothing; cancel leaves a plain draft (13/13). `neon.ts` passes the `@neon/config` schema. Not deployed: `005-publish.sql` and the `publish` function are not on Neon `main` yet, so live trigger delivery is untested. REQ-030.b still needs a browser review of the web controls.
 
 ## Paths
-- functions/neon/005-publish.sql (planned)
-- functions/neon/publish.ts (planned)
-- functions/neon/publish-entry.ts (planned)
+- functions/neon/005-publish.sql
+- functions/neon/publish.ts
+- functions/neon/publish-entry.ts
 - functions/neon/editor.ts
 - neon.ts
 - apps/web/lib/server/neon-editor.ts
 - apps/web/components/editor/MoodPicker.tsx
-- tests/acceptance/feat-007-neon-publish.test.ts (planned)
+- tests/acceptance/feat-007-neon-publish.test.ts
 - packages/db/src/publish.ts (planned)
 - functions/src/publish.ts (planned)
 - apps/web/lib/actions/publish.ts

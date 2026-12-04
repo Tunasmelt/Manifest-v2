@@ -15,7 +15,7 @@
   5. (done) FEAT-006 Image and avatar upload to Object Storage
   6. (done) FEAT-005 Remaining document and page behaviour: format, image zones, mobile canvas preview
   7. (done, no code change) FEAT-015, FEAT-016 Page recovery against Postgres revisions; web and mobile already replay through the Neon editor since FEAT-017
-  8. FEAT-007 Publish pipeline with a Neon schedule trigger
+  8. (done; deploy and REQ-030.b browser review open) FEAT-007 Publish pipeline with a Neon schedule trigger
   9. FEAT-008 Draft links and collaborators
   10. FEAT-009 Reader, highlights, bookmarks
   11. FEAT-010 Explore with Postgres full-text search, follows, collections
