@@ -146,3 +146,10 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Chrome passed drag and keyboard reordering. The Android emulator passed reordering with the page movement controls. Both kept the moved page selected and reopened the document in the saved order.
 - Solo Harness verified `FEAT-021-b1` with three frozen acceptance cases and 37 unit tests. All 166 regression tests, the web, mobile and Functions typechecks, and architecture checks passed.
 - Verification used local Postgres and the demo Firebase emulators. The feature uses the existing preview opt-in and database migrations. Production stays on Firebase Spark.
+
+## FEAT-022 review
+
+- Owners can confirm deletion of a page in the private Neon editor preview. Deletion compacts page positions and updates document totals while keeping surviving page revisions. The API rejects outdated page revisions and keeps at least one page.
+- Chrome and the Android emulator canceled and confirmed deletion and reopened the document with two surviving pages. Chrome retained selection and saved a pending edit on a surviving page. Android selected the next surviving page.
+- Solo Harness verified FEAT-022-b1 with four frozen acceptance cases and 38 unit tests. All 171 regression tests passed, along with the web, mobile and Functions typechecks and architecture checks.
+- Verification used local Postgres and the demo Firebase emulators. The preview uses the existing database migrations. Production stays on Firebase Spark.
