@@ -139,3 +139,10 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Owners can rename private Neon preview documents from the web and mobile editors. Title changes update the document list while preserving saved pages and their revisions.
 - Solo Harness verified `FEAT-020-b1` with three frozen cases and 36 unit tests. The full regression suite passed all 162 tests. Web, mobile and Functions typechecks and the architecture checks passed.
 - Chrome and the Android emulator each renamed a document, saw the title in the preview list, and reopened it with its original page content. Verification used the demo Firebase emulators and local PostgreSQL. Production stays on Firebase Spark.
+
+## FEAT-021 review
+
+- Owners can reorder pages in the private Neon editor preview. Page positions change atomically, and page content, revisions and document totals are preserved. A stale reorder after an append returns a conflict.
+- Chrome passed drag and keyboard reordering. The Android emulator passed reordering with the page movement controls. Both kept the moved page selected and reopened the document in the saved order.
+- Solo Harness verified `FEAT-021-b1` with three frozen acceptance cases and 37 unit tests. All 166 regression tests, the web, mobile and Functions typechecks, and architecture checks passed.
+- Verification used local Postgres and the demo Firebase emulators. The feature uses the existing preview opt-in and database migrations. Production stays on Firebase Spark.
