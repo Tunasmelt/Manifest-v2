@@ -23,8 +23,8 @@ export function LoginForm({ next }: { next?: string | undefined }) {
           return;
         }
         window.location.assign(onboardingPath("username", next));
-      } catch {
-        setError("Sign-in failed. Please try again.");
+      } catch (thrown) {
+        setError(authErrorText(thrown, "Sign-in failed. Please try again."));
       }
     });
   }

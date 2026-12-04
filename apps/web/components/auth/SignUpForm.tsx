@@ -37,8 +37,8 @@ export function SignUpForm({ next }: { next?: string | undefined }) {
           return;
         }
         window.location.assign(onboardingPath("username", next));
-      } catch {
-        setError("Sign-up failed. Please try again.");
+      } catch (thrown) {
+        setError(authErrorText(thrown, "Sign-up failed. Please try again."));
       }
     });
   }
