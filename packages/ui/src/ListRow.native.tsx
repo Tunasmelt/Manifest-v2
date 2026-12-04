@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { space, uiType } from "@manifest/config/tokens";
-import { typeStyle, ui } from "./theme";
+import { typeStyle, ui, usePressed } from "./theme";
 
 export type ListRowProps = {
   title: string;
@@ -33,6 +33,7 @@ export function ListRow({ title, subtitle, leading, trailing, chevron, onPress, 
       {chevron ? <Text style={{ color: ui.textMuted, fontSize: 20, marginLeft: space[1] }}>›</Text> : null}
     </>
   );
+  const { pressed, onPressIn, onPressOut } = usePressed();
   const rowStyle = {
     minHeight: 56,
     flexDirection: "row" as const,
@@ -46,9 +47,11 @@ export function ListRow({ title, subtitle, leading, trailing, chevron, onPress, 
   return (
     <Pressable
       onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
       accessibilityRole="button"
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
-      style={({ pressed }) => [rowStyle, pressed ? { opacity: 0.7 } : null]}
+      style={[rowStyle, pressed ? { opacity: 0.7 } : null]}
     >
       {body}
     </Pressable>

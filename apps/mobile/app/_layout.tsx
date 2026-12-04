@@ -1,7 +1,7 @@
 import "../global.css";
 import { useEffect } from "react";
 import { Stack, useRouter, useSegments } from "expo-router";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { Fraunces_400Regular_Italic } from "@expo-google-fonts/fraunces/400Regular_Italic";
@@ -52,7 +52,7 @@ function RootNavigator() {
         <Stack.Screen name="read/[id]" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
       </Stack>
       {group !== "read" && (loading || (!neonEditorPreview && user && !profile)) && (
-        <View className="absolute inset-0 items-center justify-center gap-4 bg-canvas">
+        <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center", gap: 16, backgroundColor: palette.dark.bg }]}>
           <Text className="font-display text-[34px] text-content">Manifest</Text>
           <ActivityIndicator color={palette.dark.accent} accessibilityLabel="Loading account" />
           {user && (

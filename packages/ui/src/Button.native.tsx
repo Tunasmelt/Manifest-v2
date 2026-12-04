@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { brand, radius, space, touchTarget, uiType } from "@manifest/config/tokens";
-import { typeStyle, ui } from "./theme";
+import { typeStyle, ui, usePressed } from "./theme";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
@@ -41,20 +41,25 @@ export function Button({
   style,
 }: ButtonProps) {
   const f = fill[variant];
+  const { pressed, onPressIn, onPressOut } = usePressed();
   const inactive = disabled || loading;
   // Small buttons keep a 44 px hit area through hitSlop.
   const slop = Math.max(0, (touchTarget - height[size]) / 2);
   return (
     <Pressable
       onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
       disabled={inactive}
       hitSlop={slop}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: inactive, busy: loading }}
       {...(accessibilityHint ? { accessibilityHint } : {})}
-      style={({ pressed }) => [
-        {
+      style={[{ alignSelf: fullWidth ? "stretch" : "flex-start" }, style]}
+    >
+      <View
+        style={{
           minHeight: height[size],
           paddingHorizontal: size === "sm" ? space[3] : size === "lg" ? space[6] : space[5],
           borderRadius: size === "sm" ? radius.md : radius.lg,
@@ -63,21 +68,19 @@ export function Button({
           borderColor: f.border,
           alignItems: "center",
           justifyContent: "center",
-          alignSelf: fullWidth ? "stretch" : "flex-start",
           opacity: disabled ? 0.4 : 1,
           transform: [{ scale: pressed ? 0.98 : 1 }],
-        },
-        style,
-      ]}
-    >
-      {loading ? (
-        <ActivityIndicator color={f.fg} />
-      ) : (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
-          {icon ? <Text style={{ color: f.fg, fontSize: size === "lg" ? 17 : 15 }}>{icon}</Text> : null}
-          <Text style={[typeStyle(size === "lg" ? uiType.heading : uiType.bodyMedium), { color: f.fg }]}>{label}</Text>
-        </View>
-      )}
+        }}
+      >
+        {loading ? (
+          <ActivityIndicator color={f.fg} />
+        ) : (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+            {icon ? <Text style={{ color: f.fg, fontSize: size === "lg" ? 17 : 15 }}>{icon}</Text> : null}
+            <Text style={[typeStyle(size === "lg" ? uiType.heading : uiType.bodyMedium), { color: f.fg }]}>{label}</Text>
+          </View>
+        )}
+      </View>
     </Pressable>
   );
 }

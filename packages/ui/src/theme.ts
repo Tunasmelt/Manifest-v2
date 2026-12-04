@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Easing, type TextStyle } from "react-native";
 import { motion, palette, type TypeStyle, uiType } from "@manifest/config/tokens";
 
@@ -15,3 +16,12 @@ export const easing = {
   enter: Easing.bezier(...motion.easing.enter),
   exit: Easing.bezier(...motion.easing.exit),
 };
+
+/**
+ * Pressed state for Pressable. NativeWind's interop drops function-valued
+ * `style` on Pressable, so primitives pass a plain style and track press here.
+ */
+export function usePressed() {
+  const [pressed, setPressed] = useState(false);
+  return { pressed, onPressIn: () => setPressed(true), onPressOut: () => setPressed(false) };
+}

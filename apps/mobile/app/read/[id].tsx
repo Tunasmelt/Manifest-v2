@@ -23,7 +23,7 @@ import { openReaderDocument } from "@manifest/db/collaborators";
 import { sendReaderInteraction, type Poll } from "@manifest/db/interactions";
 import { CommentsSheet } from "@/components/reader/CommentsSheet";
 import { readerHighlightRow, sendReaderActivity, type ReaderHighlightRow } from "@manifest/db/highlights";
-import { elevation, motion, palette, paperTones, radius, typeScale } from "@manifest/config/tokens";
+import { elevation, fonts, motion, palette, paperTones, radius, typeScale } from "@manifest/config/tokens";
 import { Button } from "@manifest/ui";
 import { readerBlockText } from "@manifest/types";
 import { mobileFirebase } from "@/lib/firebase";
@@ -717,7 +717,7 @@ function PageView({
 
       <Text numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no"
         className="absolute left-0 right-0 text-center font-mono text-[10px] uppercase tracking-[1.2px]"
-        style={{ bottom: insets.bottom + 84, color: toneConfig.textMuted }}>
+        style={{ bottom: insets.bottom + 52, color: toneConfig.textMuted }}>
         · {pageNumber} · / {title}
       </Text>
 
@@ -748,7 +748,7 @@ function PageView({
               {textBlocks.map((block, index) => (
                 <Pressable key={block.id} accessibilityRole="button" onPress={() => onComment(block.id)}
                   style={{ borderWidth: 1, borderColor: toneConfig.rule, borderRadius: radius.pill, paddingHorizontal: 14, minHeight: 40, justifyContent: "center" }}>
-                  <Text style={{ color: toneConfig.fg }}>{textBlocks.length === 1 ? "Comments" : "Comments · Block " + (index + 1)}</Text>
+                  <Text style={{ color: toneConfig.fg, fontFamily: fonts.sansMedium, fontSize: 14 }}>{textBlocks.length === 1 ? "Comments" : "Comments · Block " + (index + 1)}</Text>
                 </Pressable>
               ))}
             </ScrollView>

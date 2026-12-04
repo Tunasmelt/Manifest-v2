@@ -667,6 +667,8 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
             value={title}
             onChangeText={handleTitleChange}
             accessibilityLabel="Document title"
+            selectionColor={ui.accent}
+            cursorColor={ui.accent}
             placeholder="Untitled"
             placeholderTextColor={ui.textMuted}
             maxLength={120}
@@ -812,6 +814,8 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           <TextInput
             value={currentText}
             onChangeText={handleTextChange}
+            selectionColor={ui.accent}
+            cursorColor={ui.accent}
             placeholder={pageIndex === 0 ? "Begin writing…" : `Page ${pageIndex + 1}`}
             placeholderTextColor={ui.textMuted}
             multiline
