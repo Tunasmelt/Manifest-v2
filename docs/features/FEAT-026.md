@@ -42,7 +42,7 @@ Turn DESIGN.md into design tokens in `packages/config` and shared native primiti
 - apps/mobile/tailwind.config.ts
 - apps/mobile/app/_layout.tsx
 - docs/DESIGN.md
-- tests/acceptance/feat-026-design-tokens.test.ts (planned)
+- tests/acceptance/feat-026-design-tokens.test.ts
 
 ## Open questions
 - none
