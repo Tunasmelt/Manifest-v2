@@ -133,3 +133,9 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Solo Harness verified `FEAT-019-b1` with three frozen cases and 35 unit tests. The full regression suite passed all 158 tests. The web, mobile and Functions typechecks passed.
 - Chrome and the Android emulator each opened a listed document and rendered both saved pages. Both loaded the final document after the first 20. Chrome preserved the typography preset while paging, and Android refreshed the list after returning from the editor.
 - Apply `003-document-list.sql` after the earlier preview migrations to index the list query. Verification used demo Firebase emulators and local PostgreSQL. Production stays on Firebase Spark.
+
+## FEAT-020 review
+
+- Owners can rename private Neon preview documents from the web and mobile editors. Title changes update the document list while preserving saved pages and their revisions.
+- Solo Harness verified `FEAT-020-b1` with three frozen cases and 36 unit tests. The full regression suite passed all 162 tests. Web, mobile and Functions typechecks and the architecture checks passed.
+- Chrome and the Android emulator each renamed a document, saw the title in the preview list, and reopened it with its original page content. Verification used the demo Firebase emulators and local PostgreSQL. Production stays on Firebase Spark.
