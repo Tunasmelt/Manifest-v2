@@ -9,3 +9,8 @@ export function onboardingPath(step: "username" | "interests", next?: string | n
   const destination = sanitiseNext(next);
   return "/onboarding/" + step + "?next=" + encodeURIComponent(destination);
 }
+
+// Absolute same-origin URL Neon Auth returns to after sign-in; onboarding forwards to `next`.
+export function signedInCallbackURL(origin: string, next?: string | null): string {
+  return new URL(onboardingPath("username", next), origin).toString();
+}

@@ -1,42 +1,17 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { claimUsername } from "@/lib/actions/profile";
 
 type Props = { next?: string | undefined };
 
+// Availability is decided by the profile API on submit (409 when taken).
 export function UsernameForm({ next }: Props) {
   const [username, setUsername] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [available, setAvailable] = useState<boolean | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const isValid = /^[a-z0-9_]{3,30}$/.test(username);
-
-  // Live availability hint (debounced 600 ms)
-  useEffect(() => {
-    if (!isValid) {
-      setAvailable(null);
-      return;
-    }
-    setChecking(true);
-    setAvailable(null);
-
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/check-username?username=${encodeURIComponent(username)}`);
-        const { available } = await res.json() as { available: boolean };
-        setAvailable(available);
-      } catch {
-        // silently ignore network errors — server will validate on submit
-      } finally {
-        setChecking(false);
-      }
-    }, 600);
-
-    return () => clearTimeout(timer);
-  }, [username, isValid]);
+  const isValid = /^[a-z0-9_]{3,30}$/.test(username) && !username.startsWith("user_");
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -74,27 +49,8 @@ export function UsernameForm({ next }: Props) {
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
-            className={[
-              "w-full rounded-lg border pl-8 pr-3.5 py-2.5 text-base text-paper bg-ink2 placeholder:text-paper-soft outline-none focus:ring-2 transition-colors",
-              available === true
-                ? "border-sage focus:ring-sage/30 focus:border-sage"
-                : available === false
-                ? "border-ember focus:ring-ember/30 focus:border-ember"
-                : "border-ink4 focus:ring-gold/30 focus:border-gold",
-            ].join(" ")}
+            className="w-full rounded-lg border border-ink4 pl-8 pr-3.5 py-2.5 text-base text-paper bg-ink2 placeholder:text-paper-soft outline-none focus:ring-2 focus:ring-gold/30 focus:border-gold transition-colors"
           />
-          {/* Availability indicator */}
-          {isValid && (
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs">
-              {checking ? (
-                <span className="text-paper-muted">…</span>
-              ) : available === true ? (
-                <span className="text-sage">✓</span>
-              ) : available === false ? (
-                <span className="text-ember">✗</span>
-              ) : null}
-            </span>
-          )}
         </div>
         <p className="text-xs text-paper-muted">
           3–30 characters. Letters, numbers, and underscores only.
@@ -109,7 +65,7 @@ export function UsernameForm({ next }: Props) {
 
       <button
         type="submit"
-        disabled={isPending || !isValid || available === false}
+        disabled={isPending || !isValid}
         className="w-full py-2.5 bg-gold text-ink rounded-lg font-medium hover:bg-gold-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {isPending ? "Claiming…" : "Claim username"}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { currentAccount, getAccountProfile } from "@/lib/server/firebase";
+import { currentAccount, profileForAccount } from "@/lib/server/auth";
 import { onboardingPath, sanitiseNext } from "@/lib/auth-navigation";
 import { UsernameForm }       from "@/components/auth/UsernameForm";
 import { OnboardingProgress } from "@/components/auth/OnboardingProgress";
@@ -14,12 +14,8 @@ export default async function OnboardingUsernamePage({ searchParams }: Props) {
   const user = await currentAccount();
   if (!user) redirect("/login");
 
-  let profile = await getAccountProfile(user.uid);
-  // Firebase Auth and the profile trigger complete asynchronously.
-  for (let attempt = 0; !profile && attempt < 6; attempt++) {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    profile = await getAccountProfile(user.uid);
-  }
+  // The first GET /v1/me creates the profile with a temporary username.
+  const profile = await profileForAccount(user).catch(() => null);
   if (!profile) {
     return (
       <div className="min-h-screen bg-ink flex flex-col items-center justify-center gap-4">
