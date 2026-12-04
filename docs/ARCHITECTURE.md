@@ -8,7 +8,7 @@ Import direction is one-way from apps to db, types, and core. Web and mobile nev
 | --- | --- | --- |
 | COMP-01 | `packages/core` — pure logic: word count, read time, typography preset data, mood vocabulary, content-state transitions, image dimensions, search tokens, highlight anchoring, streaks | zod only; no React, DOM, React Native, Firebase or network |
 | COMP-02 | `packages/types` — Zod schemas and TypeScript types for every Firestore collection | zod, COMP-01 |
-| COMP-03 | `packages/db` — Firebase client factories, data-access functions per collection, `DbError`, Zustand stores | firebase (client SDK), zustand, COMP-01, COMP-02 |
+| COMP-03 | `packages/db` — Firebase client factories, data-access functions per collection, `DbError`, Zustand stores | firebase (client SDK, until FEAT-025), pg (in `src/sql` only), zustand, COMP-01, COMP-02 |
 | COMP-04 | `functions/` — Cloud Functions: profile on sign-up, scheduled publish, document triggers, counters, `openDraft` callable | firebase-admin, firebase-functions, COMP-01, COMP-02, shared request types and errors from COMP-03 |
 | COMP-05 | `firestore.rules`, `storage.rules`, `firestore.indexes.json` — Security Rules and indexes | none |
 | COMP-06 | `apps/web` — Next.js app: routes, server actions, route handlers, components | COMP-01, COMP-02, COMP-03, COMP-07, COMP-08; firebase-admin in server-only files |
