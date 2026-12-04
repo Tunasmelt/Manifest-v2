@@ -30,6 +30,9 @@ Import direction is one-way from apps to db, types, and core. Web and mobile nev
 - `collections/{slug}`, `anthologies/{id}` — ordered entries with document summaries.
 - Storage: `document-images/{uid}/**`, `avatars/{uid}/**`.
 
+## Target backend (ADR-008)
+Phase 8 replaces Firebase with Neon. COMP-03 becomes the Postgres data layer, COMP-04 the Neon Functions HTTP API in `functions/neon` (the only code with database credentials), and COMP-05 API authorisation plus Object Storage bucket policies. Web and mobile call the API with a Neon Auth session; neither connects to Postgres directly. The component table above is updated as each component is ported.
+
 ## Errors
 Data-access functions throw `DbError` with `kind`: `not-found | forbidden | conflict | network | invalid | unknown`, mapped from Firebase error codes. Only `network` is retried. No catch-and-return-fallback-data anywhere (`scripts/check-no-mocks.mjs`).
 

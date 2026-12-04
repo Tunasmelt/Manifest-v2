@@ -7,4 +7,20 @@
 - Phase 5 — Cleanup: FEAT-014
 - Phase 6 — Offline recovery: FEAT-015, FEAT-016
 - Phase 7 — Neon migration: FEAT-017 text editor preview, FEAT-018 multiple preview pages, FEAT-019 private preview document list, FEAT-020 preview document titles, FEAT-021 preview page reordering, FEAT-022 preview page deletion, FEAT-023 preview document deletion, FEAT-024 preview typography
+- Phase 8 — Neon backend (ADR-008). Each step reopens an existing feature with `reopen-red` unless marked new. In order:
+  1. FEAT-002 Postgres data layer: connection pool, `DbError` from SQL errors, keyset pagination, migration runner, local Postgres test foundation
+  2. FEAT-004 Neon Auth on web and mobile; profiles and usernames in Postgres, with reserved usernames enforced by the database
+  3. FEAT-017–024 Neon editor: replace Firebase token checks with Neon Auth sessions and make it the only editor (no preview opt-in)
+  4. FEAT-003 Access control: authorisation on every API route and Object Storage bucket policies, replacing Security Rules
+  5. FEAT-006 Image and avatar upload to Object Storage
+  6. FEAT-005 Remaining document and page behaviour: format, image zones, mobile canvas preview
+  7. FEAT-015, FEAT-016 Page recovery against Postgres revisions
+  8. FEAT-007 Publish pipeline with a Neon schedule trigger
+  9. FEAT-008 Draft links and collaborators
+  10. FEAT-009 Reader, highlights, bookmarks
+  11. FEAT-010 Explore with Postgres full-text search, follows, collections
+  12. FEAT-011 Comments and polls
+  13. FEAT-012 Anthologies
+  14. FEAT-013 Writing sessions, streaks, studio and dashboard
+  15. FEAT-014 and new FEAT-025 Remove Firebase: Firestore, Functions, rules, emulator config and dependencies; architecture checks reject Firebase imports
 - Later (not specified yet): offline navigation, notifications, ePub export, soundscapes, discover-similar, mobile canvas editor steps 2–5, Next 16 / Expo 54 upgrade
