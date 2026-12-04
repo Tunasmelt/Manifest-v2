@@ -161,7 +161,7 @@ it("[REQ-071.b] the editor entry answers 401 to a Manifest-Web assertion, an out
   }
 });
 
-it("[REQ-074.b] the Neon editor entry, web and mobile editor files import no Firebase or Firestore document modules and drop the preview switch", async () => {
+it("[REQ-074.b] [ISS-1] the Neon editor entry, web and mobile editor files import no Firebase or Firestore document modules and drop the preview switch", async () => {
   const files = [
     "functions/neon/index.ts",
     "apps/web/lib/server/neon-editor.ts",
