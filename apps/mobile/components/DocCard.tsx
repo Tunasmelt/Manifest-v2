@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { View, Text, Image, Pressable } from "react-native";
 import { useRouter } from "expo-router";
+import { Avatar } from "@manifest/ui";
 
 export type DocCardItem = {
   id:              string;
@@ -22,109 +23,67 @@ const FORMAT_LABELS = {
   square:    "Square",
 } as const;
 
+/** Thumbnail aspect follows the document's format. */
+const THUMB_SIZE = {
+  portrait:  "h-[68px] w-[50px]",
+  landscape: "h-[44px] w-[62px]",
+  square:    "h-[56px] w-[56px]",
+} as const;
+
 function etr(words: number) {
   return `${Math.max(1, Math.round(words / 200))} min`;
 }
 
 export function DocCard({ item }: { item: DocCardItem }) {
   const router = useRouter();
-  // Fix 1: track per-card image load errors so broken URIs fall back to the
-  // letter initial instead of leaving a blank image area
+  // Track per-card image load errors so broken URIs fall back to the initial.
   const [imgError, setImgError] = useState(false);
 
   const initial = item.title.trim()[0]?.toUpperCase() ?? "?";
   const author  = item.profiles;
   const showCover = !!item.cover_image_url && !imgError;
+  const authorName = author ? author.display_name.trim() || author.username : null;
 
   return (
     <Pressable
       onPress={() => router.push(`/read/${item.id}`)}
-      className="flex-row items-center gap-3 bg-paper border border-border rounded-2xl p-3 active:bg-paper-warm"
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}${authorName ? `, by ${authorName}` : ""}, ${etr(item.word_count)} read`}
+      className="flex-row items-center gap-4 border-b border-line py-4 active:opacity-70"
     >
-      {/* Thumb */}
-      <View className="w-12 h-14 rounded-xl bg-paper-sepia border border-border/60 items-center justify-center overflow-hidden flex-shrink-0">
-        {showCover ? (
-          <Image
-            source={{ uri: item.cover_image_url! }}
-            className="w-full h-full"
-            resizeMode="cover"
-            onError={() => setImgError(true)}
-          />
-        ) : (
-          <Text className="text-lg font-medium text-ink/30">{initial}</Text>
-        )}
-      </View>
-
-      {/* Info */}
-      <View className="flex-1 min-w-0">
-        <Text className="text-sm font-medium text-ink" numberOfLines={2} style={{ lineHeight: 18 }}>
-          {item.title}
-        </Text>
-
-        {/* Author */}
-        {author && (
-          <AuthorRow author={author} />
-        )}
-
-        {/* Badges */}
-        <View className="flex-row items-center gap-2 mt-1.5">
-          <View className="px-1.5 py-0.5 bg-border/60 rounded-full">
-            <Text style={{ fontSize: 10, color: "#6B6B6B" }}>
-              {FORMAT_LABELS[item.format]}
-            </Text>
-          </View>
-          <Text style={{ fontSize: 10, color: "#6B6B6B" }}>
-            {etr(item.word_count)}
-          </Text>
-          {item.page_count > 1 && (
-            <Text style={{ fontSize: 10, color: "#9B9590" }}>
-              · {item.page_count}p
-            </Text>
+      {/* Page-shaped thumbnail */}
+      <View className="w-[62px] items-center">
+        <View className={`${THUMB_SIZE[item.format]} items-center justify-center overflow-hidden rounded-sm border border-line bg-tone-sepia`}>
+          {showCover ? (
+            <Image
+              source={{ uri: item.cover_image_url! }}
+              className="h-full w-full"
+              resizeMode="cover"
+              onError={() => setImgError(true)}
+            />
+          ) : (
+            <Text className="font-display text-[22px] text-tone-sepia-muted">{initial}</Text>
           )}
         </View>
       </View>
 
-      <Text className="text-muted text-base flex-shrink-0">›</Text>
+      <View className="min-w-0 flex-1">
+        {author && authorName ? (
+          <View className="mb-1.5 flex-row items-center gap-2">
+            <Avatar name={authorName} uri={author.avatar_url} size={18} />
+            <Text className="flex-1 font-sans text-[12px] text-content-muted" numberOfLines={1}>
+              {authorName}
+            </Text>
+          </View>
+        ) : null}
+        <Text className="font-display text-[18px] leading-[23px] text-content" numberOfLines={2}>
+          {item.title}
+        </Text>
+        <Text className="mt-1.5 font-mono text-[10px] uppercase tracking-[1px] text-content-muted">
+          {FORMAT_LABELS[item.format]} · {etr(item.word_count)}
+          {item.page_count > 1 ? ` · ${item.page_count} pages` : ""}
+        </Text>
+      </View>
     </Pressable>
-  );
-}
-
-// Separated so avatar image errors don't unmount the whole card
-function AuthorRow({
-  author,
-}: {
-  author: NonNullable<DocCardItem["profiles"]>;
-}) {
-  const [avatarError, setAvatarError] = useState(false);
-  const showAvatar = !!author.avatar_url && !avatarError;
-  const nameInitial = (
-    author.display_name.trim()[0] ??
-    author.username[0] ??
-    "?"
-  ).toUpperCase();
-
-  return (
-    <View className="flex-row items-center gap-1 mt-1">
-      {showAvatar ? (
-        <Image
-          source={{ uri: author.avatar_url! }}
-          style={{ width: 14, height: 14, borderRadius: 7 }}
-          onError={() => setAvatarError(true)}
-        />
-      ) : (
-        <View
-          style={{
-            width: 14, height: 14, borderRadius: 7,
-            backgroundColor: "#E5E5E0",
-            alignItems: "center", justifyContent: "center",
-          }}
-        >
-          <Text style={{ fontSize: 7, color: "#6B6B6B" }}>{nameInitial}</Text>
-        </View>
-      )}
-      <Text className="text-xs text-muted" numberOfLines={1} style={{ flex: 1 }}>
-        {author.display_name.trim() || author.username}
-      </Text>
-    </View>
   );
 }
