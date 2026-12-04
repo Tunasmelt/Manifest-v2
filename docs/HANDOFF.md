@@ -167,3 +167,38 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Chrome and the Android emulator changed presets and reopened with Magazine selected. The saved page remained intact in both previews.
 - Solo Harness verified FEAT-024-b1 with three frozen acceptance cases and 40 unit tests. All 179 regression tests passed, along with the web, mobile and Functions typechecks and architecture checks.
 - Verification used local Postgres and the demo Firebase emulators with the existing migrations. Production stays on Firebase Spark.
+
+<!-- auto:start -->
+Updated: 2026-12-04T18:41:00.857Z
+Branch: feat/feat-004-neon · HEAD 4c5f91d
+Last commits:
+- 4c5f91d feat: mobile email/password sign-in on Neon Auth (FEAT-004 REQ-018.a, ISS-3)
+- fb13f02 test: freeze FEAT-004 ISS-3 mobile auth imports (baseline b4)
+- 652e597 docs: FEAT-004 ISS-3 mobile sign-in on Neon Auth (email/password); Google on mobile is an open question
+Features:
+- FEAT-001: accepted (baseline FEAT-001-b1)
+- FEAT-002: verified (baseline FEAT-002-b2)
+- FEAT-003: accepted (baseline FEAT-003-b1)
+- FEAT-004: red-running (baseline FEAT-004-b4)
+- FEAT-005: verified (baseline FEAT-005-b1)
+- FEAT-006: accepted (baseline FEAT-006-b1)
+- FEAT-007: accepted (baseline FEAT-007-b1)
+- FEAT-008: accepted (baseline FEAT-008-b1)
+- FEAT-009: verified (baseline FEAT-009-b1)
+- FEAT-010: verified (baseline FEAT-010-b1)
+- FEAT-011: verified (baseline FEAT-011-b1)
+- FEAT-012: accepted (baseline FEAT-012-b1)
+- FEAT-013: verified (baseline FEAT-013-b1)
+- FEAT-014: verified (baseline FEAT-014-b1)
+- FEAT-015: accepted (baseline FEAT-015-b1)
+- FEAT-016: accepted (baseline FEAT-016-b1)
+- FEAT-017: verified (baseline FEAT-017-b1)
+- FEAT-018: accepted (baseline FEAT-018-b1)
+- FEAT-019: accepted (baseline FEAT-019-b1)
+- FEAT-020: accepted (baseline FEAT-020-b1)
+- FEAT-021: accepted (baseline FEAT-021-b1)
+- FEAT-022: accepted (baseline FEAT-022-b1)
+- FEAT-023: accepted (baseline FEAT-023-b1)
+- FEAT-024: accepted (baseline FEAT-024-b1)
+Active run: FEAT-004-feature-dev-11 (failed-return)
+<!-- auto:end -->
