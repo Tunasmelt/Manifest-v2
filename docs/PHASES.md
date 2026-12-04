@@ -11,7 +11,7 @@
   1. (done) FEAT-002 Postgres data layer: connection pool, `DbError` from SQL errors, keyset pagination, migration runner, local Postgres test foundation
   2. (done; REQ-018.a device run open) FEAT-004 Neon Auth on web and mobile; profiles and usernames in Postgres, with reserved usernames enforced by the database
   3. (done) FEAT-017–024 Neon editor: replace Firebase token checks with Neon Auth sessions and make it the only editor (no preview opt-in)
-  4. FEAT-003 Access control: authorisation on every API route and Object Storage bucket policies, replacing Security Rules
+  4. (done for ported data) FEAT-003 Access control: authorisation on every API route and Object Storage bucket policies, replacing Security Rules
   5. FEAT-006 Image and avatar upload to Object Storage
   6. FEAT-005 Remaining document and page behaviour: format, image zones, mobile canvas preview
   7. FEAT-015, FEAT-016 Page recovery against Postgres revisions

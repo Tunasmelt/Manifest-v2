@@ -143,3 +143,8 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - ISS-1: the editor entry `functions/neon/index.ts` verifies Neon Auth access tokens (Auth origin as issuer); the Firebase verifier, the `Manifest-Web` assertion and `MANIFEST_NEON_WEB_SECRET` are gone.
 - The Neon editor is the only editor: web forwards the session's access token, mobile sends `accessToken()`; the preview switch and Firebase document, page and publish calls in the editor screens are removed. Publishing, sharing, image zones and polls stay hidden until their Phase 8 steps.
 - FEAT-018–024 frozen suites pass unchanged. Web checked end to end against Neon Auth `main` with a local editor entry: create, list, open, signed-out redirect, `Manifest-Web` rejected.
+
+## 2026-12-04 — FEAT-003 Neon access policy (Phase 8 step 4)
+- ISS-1: `functions/neon/access.ts` is the one access policy for the Neon API: `documentAccess` (owner, viewer, commenter, editor, public read), `documentChangeAllowed` (fixed owner, owner-only collaborators and content state, no private to public without draft), `ownRecordAccess`, `writingSessionChangeAllowed` and `storageUploadAllowed` (own folder, images only, up to 10 MiB).
+- The Neon editor decides document access through it (read to open, manage to delete, write otherwise). Collaborators and public reads take effect when those records move to Postgres (steps 8–10); uploads use it in FEAT-006 (step 5).
+- Security Rules stay in force for data still on Firebase until FEAT-025; their tests are carried.
