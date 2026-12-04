@@ -20,10 +20,11 @@ const PRESETS: Preset[] = [
 
 type Props = {
   value:    TypographyPreset;
+  disabled?: boolean;
   onChange: (preset: TypographyPreset) => void;
 };
 
-export function TypographyToggle({ value, onChange }: Props) {
+export function TypographyToggle({ value, disabled = false, onChange }: Props) {
   return (
     <div
       className="flex items-center rounded-lg p-0.5 gap-0.5 shrink-0"
@@ -32,15 +33,18 @@ export function TypographyToggle({ value, onChange }: Props) {
       {PRESETS.map((p) => (
         <button
           key={p.id}
+          type="button"
+          aria-pressed={value === p.id}
+          disabled={disabled}
           onClick={() => onChange(p.id)}
           title={p.hint}
-          className="px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
+          className="px-2.5 py-1 rounded-md text-xs font-medium transition-colors disabled:opacity-60"
           style={{
             fontFamily:  "var(--font-sans)",
             background:  value === p.id ? "#26211C" : "transparent",
             color:       value === p.id ? "#F2EDE3" : "#8A8275",
             border:      value === p.id ? "1px solid #332C25" : "1px solid transparent",
-            cursor:      "pointer",
+            cursor:      disabled ? "default" : "pointer",
           }}
         >
           {p.label}

@@ -195,12 +195,22 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
       const nextTitle = pendingTitle.current;
       const nextPreset = pendingPreset.current;
 
-      if (neonEditorPreview && nextTitle !== undefined) {
-        const renamed = await mobileNeonEditor({ kind: "rename", documentId: id, title: nextTitle });
+      let metadataFailure: PromiseRejectedResult | undefined;
+      if (neonEditorPreview && (nextTitle !== undefined || nextPreset !== undefined)) {
+        const [renamed, typography] = await Promise.allSettled([
+          nextTitle === undefined ? undefined : mobileNeonEditor({ kind: "rename", documentId: id, title: nextTitle }),
+          nextPreset === undefined ? undefined : mobileNeonEditor({ kind: "typography", documentId: id, typographyPreset: nextPreset }),
+        ]);
         if (!mounted.current) return false;
-        if (pendingTitle.current === nextTitle) {
+        if (renamed.status === "rejected") metadataFailure = renamed;
+        else if (renamed.value && pendingTitle.current === nextTitle) {
           pendingTitle.current = undefined;
-          setTitle(renamed.title);
+          setTitle(renamed.value.title);
+        }
+        if (typography.status === "rejected") metadataFailure ??= typography;
+        else if (typography.value && pendingPreset.current === nextPreset) {
+          pendingPreset.current = undefined;
+          setPreset(typography.value.typographyPreset);
         }
       } else if (!neonEditorPreview && (nextTitle !== undefined || nextPreset !== undefined)) {
         await sendDocumentCommand(functions, {
@@ -244,6 +254,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
         }
         persistDrafts();
       }
+      if (metadataFailure) throw metadataFailure.reason;
       const clean = !pendingTexts.current.size && pendingTitle.current === undefined && pendingPreset.current === undefined;
       const onlyConflicts = ![...pendingTexts.current.keys()].some((pageId) => !conflicts.current.has(pageId));
       setSaveStatus(clean ? "saved" : onlyConflicts && conflicts.current.size ? "conflict" : "unsaved");
@@ -365,6 +376,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   }
 
   function handlePresetChange(preset: Preset) {
+    if (neonEditorPreview && isGoingBackRef.current) return;
     setPreset(preset);
     pendingPreset.current = preset;
     scheduleSave();
@@ -748,7 +760,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
         )}
 
         {/* ── Typography preset strip ──────────────────────────────────────── */}
-        {!neonEditorPreview && <View
+        <View
           style={{
             flexDirection:     "row",
             paddingHorizontal: 16,
@@ -761,7 +773,10 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           {PRESETS.map((p) => (
             <Pressable
               key={p.id}
-              onPress={() => void handlePresetChange(p.id)}
+              accessibilityRole="button"
+              accessibilityLabel={p.label}
+              accessibilityState={{ selected: preset === p.id }}
+              onPress={() => handlePresetChange(p.id)}
               style={{
                 paddingHorizontal: 12,
                 paddingVertical:   5,
@@ -782,7 +797,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
               </Text>
             </Pressable>
           ))}
-        </View>}
+        </View>
 
         {/* ── Writing area ─────────────────────────────────────────────────── */}
         <ScrollView

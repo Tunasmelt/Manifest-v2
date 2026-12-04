@@ -58,7 +58,11 @@ export async function updateTypographyPreset(
   const account = await currentAccount();
   if (!account) return { error: "Unauthenticated" };
   try {
-    await documents.updateDocumentMetadata(firebaseDb(), account.uid, documentId, { typographyPreset: preset });
+    if (isNeonEditorPreview()) {
+      await webNeonEditor(account, { kind: "typography", documentId, typographyPreset: preset });
+    } else {
+      await documents.updateDocumentMetadata(firebaseDb(), account.uid, documentId, { typographyPreset: preset });
+    }
     return { ok: true };
   } catch (error) {
     return actionError(error);

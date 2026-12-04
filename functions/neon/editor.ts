@@ -264,6 +264,22 @@ async function renameDocument(pool: Pool, uid: string, documentId: string, value
   });
 }
 
+async function updateTypography(pool: Pool, uid: string, documentId: string, value: unknown): Promise<Document> {
+  const preset = validate(TypographyPresetSchema, value, "Invalid typography preset.");
+  return transaction(pool, async (client) => {
+    const document = await lockDocument(client, documentId, uid);
+    if (document.typography_preset === preset) return toDocument(document);
+
+    const updatedAt = new Date(Math.max(Date.now(), document.document_updated_at.getTime() + 1));
+    const minutes = estimateReadMinutes(document.word_count, preset);
+    await client.query(
+      "update manifest_editor.documents set typography_preset = $1, read_time_minutes = $2, updated_at = $3 where id = $4",
+      [preset, minutes, updatedAt, documentId],
+    );
+    return toDocument({ ...document, typography_preset: preset, read_time_minutes: minutes, document_updated_at: updatedAt });
+  });
+}
+
 async function deleteDocument(pool: Pool, uid: string, documentId: string, revision: unknown): Promise<{ id: string }> {
   const expected = validate(DocumentSchema.shape.updatedAt, revision, "Invalid document revision.");
   return transaction(pool, async (client) => {
@@ -461,11 +477,13 @@ export function createNeonEditorHandler(pool: Pool, verifyFirebaseToken: VerifyF
     try {
       const command = await readCommand(request);
       if (command.kind === "list") return reply({ data: await listDocuments(pool, actor.uid, command.cursor) });
-      if (command.kind === "rename" || command.kind === "reorder" || command.kind === "deletePage" || command.kind === "deleteDocument") {
+      if (command.kind === "rename" || command.kind === "reorder" || command.kind === "deletePage" ||
+          command.kind === "deleteDocument" || command.kind === "typography") {
         const id = validate(DocumentSchema.shape.id, command.documentId, "Invalid document ID.");
         if (command.kind === "reorder") return reply({ data: await reorderPages(pool, actor.uid, id, command.pageIds) });
         if (command.kind === "deletePage") return reply({ data: await deletePage(pool, actor.uid, id, command) });
         if (command.kind === "deleteDocument") return reply({ data: await deleteDocument(pool, actor.uid, id, command.expectedUpdatedAt) });
+        if (command.kind === "typography") return reply({ data: await updateTypography(pool, actor.uid, id, command.typographyPreset) });
         return reply({ data: await renameDocument(pool, actor.uid, id, command.title) });
       }
       if (!["profile", "create", "open", "save", "append"].some((kind) => kind === command.kind)) {

@@ -1,4 +1,4 @@
-import type { Document, Page, Profile } from "@manifest/types";
+import type { Document, Page, Profile, TypographyPreset } from "@manifest/types";
 import type { DocumentCommand } from "./documents";
 import { DbError } from "./errors";
 
@@ -15,6 +15,7 @@ export type NeonEditorCommand =
   | (Extract<DocumentCommand, { kind: "deleteDocument" }> & { expectedUpdatedAt: string })
   | { kind: "open"; documentId: string }
   | { kind: "rename"; documentId: string; title: string }
+  | { kind: "typography"; documentId: string; typographyPreset: TypographyPreset }
   | (Extract<DocumentCommand, { kind: "save" }> & { expectedUpdatedAt: string });
 
 type Results = {
@@ -23,6 +24,7 @@ type Results = {
   create: { document: Document; page: Page };
   open: { document: Document; pages: Page[] };
   rename: Document;
+  typography: Document;
   append: Page;
   reorder: { pages: Page[] };
   deletePage: { pages: Page[] };
