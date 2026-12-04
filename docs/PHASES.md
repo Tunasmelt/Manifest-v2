@@ -14,7 +14,7 @@
   4. (done for ported data) FEAT-003 Access control: authorisation on every API route and Object Storage bucket policies, replacing Security Rules
   5. (done) FEAT-006 Image and avatar upload to Object Storage
   6. (done) FEAT-005 Remaining document and page behaviour: format, image zones, mobile canvas preview
-  7. FEAT-015, FEAT-016 Page recovery against Postgres revisions
+  7. (done, no code change) FEAT-015, FEAT-016 Page recovery against Postgres revisions; web and mobile already replay through the Neon editor since FEAT-017
   8. FEAT-007 Publish pipeline with a Neon schedule trigger
   9. FEAT-008 Draft links and collaborators
   10. FEAT-009 Reader, highlights, bookmarks
@@ -22,5 +22,5 @@
   12. FEAT-011 Comments and polls
   13. FEAT-012 Anthologies
   14. FEAT-013 Writing sessions, streaks, studio and dashboard
-  15. FEAT-014 and new FEAT-025 Remove Firebase: Firestore, Functions, rules, emulator config and dependencies; architecture checks reject Firebase imports
+  15. FEAT-014 and new FEAT-025 Remove Firebase: Firestore, Functions, rules, emulator config and dependencies; architecture checks reject Firebase imports. Port the carried Firebase tests of FEAT-005, FEAT-015 and FEAT-016 to the Neon editor first
 - Later (not specified yet): offline navigation, notifications, ePub export, soundscapes, discover-similar, mobile canvas editor steps 2–5, Expo 54 upgrade (Next 16 done under ADR-009)

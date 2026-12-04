@@ -160,3 +160,7 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - ISS-1: the web editor drops the former preview switch and its dead Firebase branches; the canvas offers text, image zone, quote and highlight blocks. Publishing, collaborators, focus mode and polls stay hidden until their steps.
 - The mobile canvas preview opens through the Neon editor; mobile text saves keep non-text blocks.
 - REQ-019 to REQ-022 run in the Neon editor (FEAT-017 to FEAT-024); a document's format is fixed at creation. The Firebase document tests stay as carried checks until FEAT-025.
+
+## 2026-12-05 — FEAT-015, FEAT-016 page recovery on Neon (Phase 8 step 7)
+- No code change: since FEAT-017 the web and mobile editors save, and replay recovered drafts, through the Neon editor's revision check (FEAT-017 REQ-073 and EC-1).
+- Their frozen Firebase tests stay as carried checks; FEAT-025 ports them, with FEAT-005's, before removing `functions/src`.

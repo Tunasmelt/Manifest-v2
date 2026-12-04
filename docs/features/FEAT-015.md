@@ -27,6 +27,11 @@ An author can recover unsaved page edits after reopening the editor in the same 
 
 ## Issues
 
+## Neon (ADR-008, Phase 8 step 7)
+- Since FEAT-017 ISS-1 the web editor saves through the Neon editor, so recovered drafts replay through its revision check (`save` with `expectedUpdatedAt`: a match saves, a stale revision gets 409 and the draft stays; FEAT-017 REQ-073.a, REQ-073.b and EC-1 cover the server side on Postgres). `apps/web/hooks/use-autosave.ts` and `apps/web/lib/editor-drafts.ts` need no change.
+- Run-checked 2026-12-05: the real draft helpers against the Neon editor (loopback Postgres, Neon Auth `main` token) restore a ready draft, save it, read a lost acknowledgement as saved, clear it, and get 409 with conflict status for a stale revision; mobile sync keeps a quote block.
+- The frozen tests here still replay through `functions/src/documents.ts` on the Firebase emulators. A Neon rewrite would pass at red, so they stay as carried checks and FEAT-025 ports them to the Neon editor when it removes `functions/src`.
+
 ## Paths
 - apps/web/lib/editor-drafts.ts (planned)
 - apps/web/hooks/use-autosave.ts

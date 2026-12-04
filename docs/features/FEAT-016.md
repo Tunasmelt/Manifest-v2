@@ -26,6 +26,11 @@ An author can reopen the mobile editor after an interrupted save, recover their 
 
 ## Issues
 
+## Neon (ADR-008, Phase 8 step 7)
+- Since FEAT-017 ISS-1 the mobile editor saves through `mobileNeonEditor`, with drafts scoped to `neon:` + user ID, so restored text syncs through the Neon editor's revision check (FEAT-017 REQ-073.a, REQ-073.b and EC-1 on Postgres). `apps/mobile/lib/editor-drafts.ts` needs no change.
+- Run-checked 2026-12-05: the real draft helpers against the Neon editor (loopback Postgres, Neon Auth `main` token) restore a ready draft, save it, read a lost acknowledgement as saved, clear it, and get 409 with conflict status for a stale revision; mobile sync keeps a quote block.
+- The frozen tests here still sync through `functions/src/documents.ts` on the Firebase emulators. A Neon rewrite would pass at red, so they stay as carried checks and FEAT-025 ports them to the Neon editor when it removes `functions/src`.
+
 ## Paths
 - apps/mobile/lib/editor-drafts.ts (planned)
 - apps/mobile/app/editor/[id].tsx
