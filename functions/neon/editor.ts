@@ -4,11 +4,12 @@ import { countWords, estimateReadMinutes } from "../../packages/core/src";
 import { localDateKey } from "../../packages/core/src/streaks";
 import { DbError, type DbErrorKind } from "../../packages/db/src/errors";
 import {
-  CanvasContentSchema, CanvasFormatSchema, DocumentSchema, PageSchema, TypographyPresetSchema,
-  type CanvasContent, type CanvasFormat, type Document, type Page, type TypographyPreset,
+  CanvasContentSchema, CanvasFormatSchema, ContentStateSchema, DocumentSchema, PageSchema, TypographyPresetSchema,
+  type CanvasContent, type CanvasFormat, type ContentState, type Document, type Page, type TypographyPreset,
 } from "../../packages/types/src/document";
 import type { Profile } from "../../packages/types/src/profile";
 import { documentAccess, storageUploadAllowed, type DocumentAccess } from "./access";
+import { cancelDocumentPublish, scheduleDocumentPublish, transitionDocument } from "./publish";
 import { IMAGE_EXTENSIONS, readImageBody, sniffImage, splitStoragePath, type ObjectStore } from "./storage";
 
 const IMAGE_BUCKET = "document-images";
@@ -47,6 +48,8 @@ interface DocumentRow {
   read_time_minutes: number;
   document_created_at: Date;
   document_updated_at: Date;
+  /** The whole document row as JSON, so publication columns (005) are read when present. */
+  stored?: Record<string, unknown> | null;
 }
 
 interface PageRow {
@@ -176,11 +179,30 @@ async function ensureProfile(pool: Pool, { uid, name }: Actor): Promise<Profile>
   };
 }
 
-function toDocument(row: DocumentRow): Document {
+// Documents stored before 005-publish.sql have no content state and stay private.
+function storedState(row: DocumentRow): ContentState {
+  const state = ContentStateSchema.safeParse(row.stored?.content_state);
+  return state.success ? state.data : "private";
+}
+
+function storedTime(value: unknown): string | undefined {
+  return typeof value === "string" && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : undefined;
+}
+
+function toDocument(row: DocumentRow, uid: string): Document {
+  const stored = row.stored ?? {};
+  const scheduledPublishAt = storedTime(stored.scheduled_publish_at);
+  const publishedAt = storedTime(stored.published_at);
+  const manages = documentAccess({ ownerId: row.owner_id, contentState: storedState(row) }, uid).manage;
+  const draftToken = manages && typeof stored.draft_token === "string" ? stored.draft_token : undefined;
   return {
     id: row.document_id, ownerId: row.owner_id, title: row.title, format: row.format, typographyPreset: row.typography_preset,
-    contentState: "private", wordCount: row.word_count, pageCount: row.page_count, readTimeMinutes: row.read_time_minutes,
+    contentState: storedState(row), wordCount: row.word_count, pageCount: row.page_count, readTimeMinutes: row.read_time_minutes,
     createdAt: row.document_created_at.toISOString(), updatedAt: row.document_updated_at.toISOString(),
+    ...(draftToken !== undefined && { draftToken }),
+    ...(scheduledPublishAt !== undefined && { scheduledPublishAt }),
+    ...(publishedAt !== undefined && { publishedAt }),
+    ...(typeof stored.mood === "string" && { mood: stored.mood }),
   };
 }
 
@@ -193,18 +215,18 @@ function toPage(row: PageRow): Page {
 
 type AccessNeed = keyof DocumentAccess;
 
-// Until collaborators and content state move to Postgres (Phase 8 steps 8-9),
-// every editor document is private with no collaborators.
+// Access uses the stored content state (FEAT-007). Until collaborators move to Postgres
+// (Phase 8 step 9), editor documents have no collaborators.
 function requireAccess(row: DocumentRow | undefined, uid: string, need: AccessNeed = "write"): DocumentRow {
   if (!row) throw new DbError("Document not found.", "not-found");
-  if (!documentAccess({ ownerId: row.owner_id, contentState: "private" }, uid)[need]) {
+  if (!documentAccess({ ownerId: row.owner_id, contentState: storedState(row) }, uid)[need]) {
     throw new DbError("You cannot edit this document.", "forbidden");
   }
   return row;
 }
 
 const DOCUMENT_FIELDS = `d.owner_id, d.title, d.format, d.typography_preset, d.word_count, d.page_count,
-  d.read_time_minutes, d.created_at as document_created_at, d.updated_at as document_updated_at`;
+  d.read_time_minutes, d.created_at as document_created_at, d.updated_at as document_updated_at, to_jsonb(d) as stored`;
 
 async function listDocuments(pool: Pool, uid: string, cursorValue: unknown) {
   const cursor = validate(DocumentListCursorSchema.optional(), cursorValue, "Invalid document list cursor.");
@@ -216,7 +238,7 @@ async function listDocuments(pool: Pool, uid: string, cursorValue: unknown) {
      limit $4`,
     [uid, cursor?.updatedAt ?? null, cursor?.id ?? null, DOCUMENT_LIST_PAGE_SIZE + 1],
   );
-  const items = rows.slice(0, DOCUMENT_LIST_PAGE_SIZE).map(toDocument);
+  const items = rows.slice(0, DOCUMENT_LIST_PAGE_SIZE).map((row) => toDocument(row, uid));
   const last = items.at(-1);
   const nextCursor = rows.length > DOCUMENT_LIST_PAGE_SIZE && last ? { updatedAt: last.updatedAt, id: last.id } : null;
   return { items, nextCursor };
@@ -230,7 +252,7 @@ async function loadDocument(db: Pool | PoolClient, documentId: string, uid: stri
      from manifest_editor.documents d join manifest_editor.pages p on p.document_id = d.id
      where d.id = $1`, [documentId],
   );
-  const document = toDocument(requireAccess(rows[0], uid, "read"));
+  const document = toDocument(requireAccess(rows[0], uid, "read"), uid);
   const pages = rows.map(toPage).sort((left, right) => left.position - right.position);
   return { document, pages };
 }
@@ -251,14 +273,14 @@ async function renameDocument(pool: Pool, uid: string, documentId: string, value
   const title = editorTitle(value);
   return transaction(pool, async (client) => {
     const document = await lockDocument(client, documentId, uid);
-    if (document.title === title) return toDocument(document);
+    if (document.title === title) return toDocument(document, uid);
 
     const updatedAt = new Date(Math.max(Date.now(), document.document_updated_at.getTime() + 1));
     await client.query(
       "update manifest_editor.documents set title = $1, updated_at = $2 where id = $3",
       [title, updatedAt, documentId],
     );
-    return toDocument({ ...document, title, document_updated_at: updatedAt });
+    return toDocument({ ...document, title, document_updated_at: updatedAt }, uid);
   });
 }
 
@@ -266,7 +288,7 @@ async function updateTypography(pool: Pool, uid: string, documentId: string, val
   const preset = validate(TypographyPresetSchema, value, "Invalid typography preset.");
   return transaction(pool, async (client) => {
     const document = await lockDocument(client, documentId, uid);
-    if (document.typography_preset === preset) return toDocument(document);
+    if (document.typography_preset === preset) return toDocument(document, uid);
 
     const updatedAt = new Date(Math.max(Date.now(), document.document_updated_at.getTime() + 1));
     const minutes = estimateReadMinutes(document.word_count, preset);
@@ -274,7 +296,7 @@ async function updateTypography(pool: Pool, uid: string, documentId: string, val
       "update manifest_editor.documents set typography_preset = $1, read_time_minutes = $2, updated_at = $3 where id = $4",
       [preset, minutes, updatedAt, documentId],
     );
-    return toDocument({ ...document, typography_preset: preset, read_time_minutes: minutes, document_updated_at: updatedAt });
+    return toDocument({ ...document, typography_preset: preset, read_time_minutes: minutes, document_updated_at: updatedAt }, uid);
   });
 }
 
@@ -561,12 +583,13 @@ async function uploadImage(pool: Pool, store: ObjectStore, uid: string, request:
 }
 
 async function readImage(pool: Pool, store: ObjectStore, uid: string, storagePath: string): Promise<Response> {
-  const { rows } = await pool.query<{ content_type: string; owner_id: string }>(
-    `select i.content_type, d.owner_id from manifest_editor.images i
+  const { rows } = await pool.query<{ content_type: string; owner_id: string; content_state: string | null }>(
+    `select i.content_type, d.owner_id, to_jsonb(d) ->> 'content_state' as content_state from manifest_editor.images i
      join manifest_editor.documents d on d.id = i.document_id where i.storage_path = $1`, [storagePath],
   );
   if (!rows[0]) throw new DbError("Image not found.", "not-found");
-  if (!documentAccess({ ownerId: rows[0].owner_id, contentState: "private" }, uid).read) {
+  const state = ContentStateSchema.safeParse(rows[0].content_state);
+  if (!documentAccess({ ownerId: rows[0].owner_id, contentState: state.success ? state.data : "private" }, uid).read) {
     throw new DbError("You cannot read this image.", "forbidden");
   }
   const location = splitStoragePath(storagePath);
@@ -637,6 +660,15 @@ export function createNeonEditorHandler(pool: Pool, verify: VerifyToken, options
     try {
       const command = await readCommand(request);
       if (command.kind === "list") return reply({ data: await listDocuments(pool, actor.uid, command.cursor) });
+      if (command.kind === "publication" || command.kind === "schedulePublish" || command.kind === "cancelSchedule") {
+        const id = validate(DocumentSchema.shape.id, command.documentId, "Invalid document ID.");
+        if (command.kind === "schedulePublish") {
+          return reply({ data: await scheduleDocumentPublish(pool, actor.uid, id, command.publishAt as string) });
+        }
+        if (command.kind === "cancelSchedule") return reply({ data: await cancelDocumentPublish(pool, actor.uid, id) });
+        const mood = command.mood as string | null | undefined;
+        return reply({ data: await transitionDocument(pool, actor.uid, id, command.nextState as ContentState, undefined, mood) });
+      }
       if (command.kind === "rename" || command.kind === "reorder" || command.kind === "deletePage" ||
           command.kind === "deleteDocument" || command.kind === "typography") {
         const id = validate(DocumentSchema.shape.id, command.documentId, "Invalid document ID.");

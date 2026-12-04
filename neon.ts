@@ -8,6 +8,13 @@ export default defineConfig({
     "document-images": { access: "private" },
     avatars: { access: "public_read" },
   },
+  // FEAT-007 (ADR-008): scheduled publish runs every minute, so a due draft is public within 60 seconds.
+  functions: {
+    publish: { name: "Scheduled publish", source: "./functions/neon/publish-entry.ts" },
+  },
+  triggers: {
+    publisheveryminute: { type: "schedule", function: "publish", cron: "* * * * *" },
+  },
   // Branch policy: per-branch tuning
   branch: (branch) => {
     if (branch.isDefault) {

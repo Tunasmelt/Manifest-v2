@@ -7,6 +7,7 @@ import { DbError } from "../../../../../../packages/db/src/errors";
 
 // FEAT-005/FEAT-017: the editor opens documents through the Neon editor only. The full canvas
 // (text, image zone, quote, highlight) is on; EditorShell keeps later Phase 8 features hidden.
+// FEAT-007: publishing is on, through the Neon editor's publication commands.
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -35,6 +36,12 @@ export default async function EditorPage({ params }: Props) {
         typography_preset: document.typographyPreset,
       }}
       initialPages={pages}
+      publication={document.ownerId === account.uid ? {
+        contentState: document.contentState,
+        draftToken: document.draftToken ?? null,
+        scheduledPublishAt: document.scheduledPublishAt ?? null,
+        publishedAt: document.publishedAt ?? null,
+      } : null}
     />
   );
 }

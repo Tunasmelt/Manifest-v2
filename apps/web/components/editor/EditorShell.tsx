@@ -10,10 +10,20 @@ import { TypographyToggle } from "@/components/editor/TypographyToggle";
 import { FormatBadge } from "@/components/editor/FormatBadge";
 import { Canvas } from "@/components/editor/canvas/Canvas";
 import { PageSidebar } from "@/components/editor/sidebar/PageSidebar";
-import type { CanvasContent } from "@manifest/types";
+import { ContentStateToggle } from "@/components/editor/ContentStateToggle";
+import { SchedulePublishButton } from "@/components/editor/SchedulePublishButton";
+import type { CanvasContent, ContentState } from "@manifest/types";
 
-// FEAT-005 (ADR-008): the editor reads and writes through the Neon editor only. Publishing,
-// collaborators, focus mode and polls stay hidden here until their Phase 8 steps.
+// FEAT-005 (ADR-008): the editor reads and writes through the Neon editor only. FEAT-007: the owner
+// sees the publish controls (state toggle, schedule picker, rollback). Collaborators, focus mode
+// and polls stay hidden here until their Phase 8 steps.
+
+export type Publication = {
+  contentState: ContentState;
+  draftToken: string | null;
+  scheduledPublishAt: string | null;
+  publishedAt: string | null;
+};
 
 type Document = Pick<DocumentView, "id" | "title" | "format" | "typography_preset">;
 type Page = { id: string; position: number; content: unknown; updatedAt?: string };
@@ -23,9 +33,12 @@ type Props = {
   document: Document;
   viewerUid: string;
   initialPages: Page[];
+  /** The owner's publication from `open`; null hides the publish controls. */
+  publication: Publication | null;
 };
 
-export function EditorShell({ document: doc, viewerUid, initialPages }: Props) {
+export function EditorShell({ document: doc, viewerUid, initialPages, publication: initialPublication }: Props) {
+  const [publication, setPublication] = useState<Publication | null>(initialPublication);
   const [title, setTitle] = useState(doc.title);
   const savedTitle = useRef<string | null>(doc.title);
   const latestTitle = useRef(doc.title);
@@ -189,6 +202,27 @@ export function EditorShell({ document: doc, viewerUid, initialPages }: Props) {
         <TypographyToggle value={typographyPreset} disabled={presetSaving} onChange={handlePresetChange} />
 
         <Divider />
+
+        {/* Publish controls — state toggle with rollback, and the schedule picker */}
+        {publication && (
+          <>
+            <SchedulePublishButton
+              key={`${publication.contentState}:${publication.scheduledPublishAt ?? ""}`}
+              documentId={doc.id}
+              scheduledAt={publication.scheduledPublishAt}
+              contentState={publication.contentState}
+              onPublicationChange={setPublication}
+            />
+            <ContentStateToggle
+              documentId={doc.id}
+              state={publication.contentState}
+              draftToken={publication.draftToken}
+              scheduledAt={publication.scheduledPublishAt}
+              onPublicationChange={setPublication}
+            />
+            <Divider />
+          </>
+        )}
 
         {/* Save indicator */}
         <SaveIndicator status={saveStatus === "saved" ? metadataStatus : saveStatus} />
