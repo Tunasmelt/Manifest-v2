@@ -444,12 +444,14 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
     if (isAddingPageRef.current) return;
     isAddingPageRef.current = true;
     try {
-      const page = await sendDocumentCommand(mobileFirebase().functions, { kind: "append", documentId: id });
+      const command = { kind: "append", documentId: id } as const;
+      const page = await (neonEditorPreview ? mobileNeonEditor(command) : sendDocumentCommand(mobileFirebase().functions, command));
+      if (!mounted.current) return;
       replacePages((current) => [...current, page]);
       setEditedTexts((previous) => ({ ...previous, [page.id]: "" }));
       setPageIndex(pagesRef.current.length - 1);
     } catch {
-      Alert.alert("Error", "Couldn't add page. Please try again.");
+      if (mounted.current) Alert.alert("Error", "Couldn't add page. Please try again.");
     } finally {
       isAddingPageRef.current = false;
     }
@@ -821,6 +823,8 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           {/* Page navigation — dots for ≤7 pages, "N / M" text for more (Fix 9) */}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Previous page"
               onPress={() => setPageIndex((i) => Math.max(0, i - 1))}
               disabled={pageIndex === 0}
               hitSlop={10}
@@ -832,8 +836,15 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
 
             {USE_DOTS ? (
               <View style={{ flexDirection: "row", gap: 5, alignItems: "center" }}>
-                {pages.map((_, i) => (
-                  <Pressable key={i} onPress={() => setPageIndex(i)} hitSlop={6}>
+                {pages.map((page, i) => (
+                  <Pressable
+                    key={page.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Page ${i + 1}`}
+                    accessibilityState={{ selected: i === pageIndex }}
+                    onPress={() => setPageIndex(i)}
+                    hitSlop={6}
+                  >
                     <View
                       style={{
                         width:           i === pageIndex ? 16 : 5,
@@ -852,6 +863,8 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
             )}
 
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Next page"
               onPress={() => setPageIndex((i) => Math.min(pages.length - 1, i + 1))}
               disabled={pageIndex === pages.length - 1}
               hitSlop={10}
@@ -868,18 +881,18 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           </View>
 
           {/* Page actions */}
-          {!neonEditorPreview && <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minWidth: 60, justifyContent: "flex-end" }}>
-            {pages.length > 1 && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minWidth: 60, justifyContent: "flex-end" }}>
+            {!neonEditorPreview && pages.length > 1 && (
               <Pressable onPress={deletePage} hitSlop={10}>
                 <Text style={{ color: "#5C5648", fontSize: 18, lineHeight: 18 }}>−</Text>
               </Pressable>
             )}
-            <Pressable onPress={() => void addPage()} hitSlop={10}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Add page" onPress={() => void addPage()} hitSlop={10}>
               <Text style={{ color: "#D4A24C", fontSize: 13, fontWeight: "600" }}>
                 + page
               </Text>
             </Pressable>
-          </View>}
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

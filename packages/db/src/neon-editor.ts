@@ -5,6 +5,7 @@ import { DbError } from "./errors";
 export type NeonEditorCommand =
   | { kind: "profile" }
   | Extract<DocumentCommand, { kind: "create" }>
+  | Extract<DocumentCommand, { kind: "append" }>
   | { kind: "open"; documentId: string }
   | (Extract<DocumentCommand, { kind: "save" }> & { expectedUpdatedAt: string });
 
@@ -12,6 +13,7 @@ type Results = {
   profile: Profile;
   create: { document: Document; page: Page };
   open: { document: Document; pages: Page[] };
+  append: Page;
   save: Page;
 };
 

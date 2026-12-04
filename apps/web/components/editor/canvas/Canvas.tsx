@@ -311,10 +311,11 @@ export function Canvas({ format, typographyPreset, documentId, textOnly = false 
               onClick={handleCanvasClick}
             >
               {blocks.map((block) => {
+                const blockKey = `${activePage!.id}:${block.id}`;
                 if (block.type === "text") {
                   return (
                     <TextBlock
-                      key={block.id}
+                      key={blockKey}
                       block={block}
                       pageId={activePage!.id}
                       canvasRef={canvasRef}
@@ -326,7 +327,7 @@ export function Canvas({ format, typographyPreset, documentId, textOnly = false 
                 if (block.type === "image") {
                   return (
                     <ImageZoneBlock
-                      key={block.id}
+                      key={blockKey}
                       block={block}
                       pageId={activePage!.id}
                       documentId={documentId}
@@ -338,7 +339,7 @@ export function Canvas({ format, typographyPreset, documentId, textOnly = false 
                 if (block.type === "quote") {
                   return (
                     <QuoteBlock
-                      key={block.id}
+                      key={blockKey}
                       block={block}
                       pageId={activePage!.id}
                       canvasRef={canvasRef}
@@ -349,7 +350,7 @@ export function Canvas({ format, typographyPreset, documentId, textOnly = false 
                 if (block.type === "highlight") {
                   return (
                     <HighlightBlock
-                      key={block.id}
+                      key={blockKey}
                       block={block}
                       pageId={activePage!.id}
                       canvasRef={canvasRef}

@@ -253,7 +253,7 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
 
       {/* ══ Body: page sidebar + canvas + polls panel ═══════════════════════ */}
       <div className="flex flex-1 overflow-hidden">
-        {!preview && <PageSidebar format={doc.format} documentId={doc.id} />}
+        <PageSidebar format={doc.format} documentId={doc.id} appendOnly={preview} />
         <div className="flex-1 overflow-hidden">
           <Canvas
             format={doc.format}

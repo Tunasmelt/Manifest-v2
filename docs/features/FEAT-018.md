@@ -29,14 +29,15 @@ An author can add a page to a private preview document, edit it, and reopen the 
 ## Issues
 
 ## Paths
-- functions/neon/002-pages.sql (planned)
+- functions/neon/002-pages.sql
 - functions/neon/editor.ts
 - packages/db/src/neon-editor.ts
 - apps/web/lib/actions/documents.ts
 - apps/web/components/editor/EditorShell.tsx
+- apps/web/components/editor/canvas/Canvas.tsx
 - apps/web/components/editor/sidebar/PageSidebar.tsx
 - apps/mobile/app/editor/[id].tsx
-- tests/acceptance/feat-018-neon-pages.test.ts (planned)
+- tests/acceptance/feat-018-neon-pages.test.ts
 
 ## Open questions
 - none

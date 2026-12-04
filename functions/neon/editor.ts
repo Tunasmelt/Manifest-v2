@@ -21,8 +21,8 @@ interface ProfileRow {
   created_at: Date;
 }
 
-interface EditorRow {
-  id: string;
+interface DocumentRow {
+  document_id: string;
   owner_id: string;
   title: string;
   format: CanvasFormat;
@@ -30,12 +30,17 @@ interface EditorRow {
   word_count: number;
   page_count: number;
   read_time_minutes: number;
+  document_created_at: Date;
+  document_updated_at: Date;
+}
+
+interface PageRow {
+  id: string;
+  document_id: string;
+  position?: number;
+  content: CanvasContent;
   created_at: Date;
   updated_at: Date;
-  page_id: string;
-  content: CanvasContent;
-  page_created_at: Date;
-  page_updated_at: Date;
 }
 
 type Schema<T> = { safeParse(value: unknown): { success: true; data: T } | { success: false } };
@@ -172,32 +177,49 @@ async function ensureProfile(pool: Pool, { uid, name }: Actor): Promise<Profile>
   };
 }
 
-function documentAndPage(row: EditorRow): { document: Document; page: Page } {
+function toDocument(row: DocumentRow): Document {
   return {
-    document: {
-      id: row.id, ownerId: row.owner_id, title: row.title, format: row.format, typographyPreset: row.typography_preset,
-      contentState: "private", wordCount: row.word_count, pageCount: row.page_count, readTimeMinutes: row.read_time_minutes,
-      createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(),
-    },
-    page: {
-      id: row.page_id, documentId: row.id, position: 0, content: row.content,
-      createdAt: row.page_created_at.toISOString(), updatedAt: row.page_updated_at.toISOString(),
-    },
+    id: row.document_id, ownerId: row.owner_id, title: row.title, format: row.format, typographyPreset: row.typography_preset,
+    contentState: "private", wordCount: row.word_count, pageCount: row.page_count, readTimeMinutes: row.read_time_minutes,
+    createdAt: row.document_created_at.toISOString(), updatedAt: row.document_updated_at.toISOString(),
   };
 }
 
-async function loadDocument(db: Pool | PoolClient, documentId: string, uid: string, lock = false) {
-  const { rows } = await db.query<EditorRow>(
-    `select d.id, d.owner_id, d.title, d.format, d.typography_preset, d.word_count, d.page_count,
-       d.read_time_minutes, d.created_at, d.updated_at, p.id as page_id, p.content,
-       p.created_at as page_created_at, p.updated_at as page_updated_at
-     from manifest_editor.documents d join manifest_editor.pages p on p.document_id = d.id
-     where d.id = $1${lock ? " for update of d, p" : ""}`, [documentId],
-  );
-  const row = rows[0];
+function toPage(row: PageRow): Page {
+  return {
+    id: row.id, documentId: row.document_id, position: row.position ?? 0, content: row.content,
+    createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(),
+  };
+}
+
+function requireOwner(row: DocumentRow | undefined, uid: string): DocumentRow {
   if (!row) throw new DbError("Document not found.", "not-found");
   if (row.owner_id !== uid) throw new DbError("You cannot edit this document.", "forbidden");
-  return documentAndPage(row);
+  return row;
+}
+
+const DOCUMENT_FIELDS = `d.owner_id, d.title, d.format, d.typography_preset, d.word_count, d.page_count,
+  d.read_time_minutes, d.created_at as document_created_at, d.updated_at as document_updated_at`;
+
+async function loadDocument(db: Pool | PoolClient, documentId: string, uid: string) {
+  // Read document totals and pages in the same statement snapshot. The page row
+  // includes position once 002 is applied, while 001 documents can still open.
+  const { rows } = await db.query<DocumentRow & PageRow>(
+    `select p.*, ${DOCUMENT_FIELDS}
+     from manifest_editor.documents d join manifest_editor.pages p on p.document_id = d.id
+     where d.id = $1`, [documentId],
+  );
+  const document = toDocument(requireOwner(rows[0], uid));
+  const pages = rows.map(toPage).sort((left, right) => left.position - right.position);
+  return { document, pages };
+}
+
+async function lockDocument(client: PoolClient, documentId: string, uid: string): Promise<DocumentRow> {
+  const { rows } = await client.query<DocumentRow>(
+    `select d.id as document_id, ${DOCUMENT_FIELDS} from manifest_editor.documents d where d.id = $1 for update`,
+    [documentId],
+  );
+  return requireOwner(rows[0], uid);
 }
 
 async function createDocument(pool: Pool, uid: string, command: Record<string, unknown>) {
@@ -219,7 +241,25 @@ async function createDocument(pool: Pool, uid: string, command: Record<string, u
       "insert into manifest_editor.pages (id, document_id, created_at, updated_at) values ($1, $2, $3, $3)",
       [pageId, id, now],
     );
-    return loadDocument(client, id, uid);
+    const { document, pages } = await loadDocument(client, id, uid);
+    return { document, page: pages[0] };
+  });
+}
+
+async function appendPage(pool: Pool, uid: string, documentId: string): Promise<Page> {
+  return transaction(pool, async (client) => {
+    const document = await lockDocument(client, documentId, uid);
+    const now = new Date(Math.max(Date.now(), document.document_updated_at.getTime() + 1));
+    const { rows } = await client.query<PageRow>(
+      `insert into manifest_editor.pages (id, document_id, position, created_at, updated_at)
+       values ($1, $2, $3, $4, $4) returning *`,
+      [randomUUID(), documentId, document.page_count, now],
+    );
+    await client.query(
+      "update manifest_editor.documents set page_count = page_count + 1, updated_at = $1 where id = $2",
+      [now, documentId],
+    );
+    return toPage(rows[0]);
   });
 }
 
@@ -250,20 +290,25 @@ async function savePage(pool: Pool, uid: string, command: Record<string, unknown
   const day = writingDay(now, command.timeZone);
 
   return transaction(pool, async (client) => {
-    const { document, page } = await loadDocument(client, documentId, uid, true);
-    if (page.id !== pageId) throw new DbError("Page not found.", "not-found");
+    const document = await lockDocument(client, documentId, uid);
+    const { rows } = await client.query<PageRow>(
+      "select * from manifest_editor.pages where id = $1 and document_id = $2", [pageId, documentId],
+    );
+    if (!rows[0]) throw new DbError("Page not found.", "not-found");
+    const page = toPage(rows[0]);
     if (expected !== page.updatedAt) throw new DbError("This page changed since it was loaded.", "conflict");
 
     const oldWords = countWords(page.content.blocks);
     const words = countWords(content.blocks);
-    const updatedAt = new Date(Math.max(now.getTime(), Date.parse(page.updatedAt) + 1, Date.parse(document.updatedAt) + 1));
+    const totalWords = document.word_count + words - oldWords;
+    const updatedAt = new Date(Math.max(now.getTime(), rows[0].updated_at.getTime() + 1, document.document_updated_at.getTime() + 1));
     await client.query(
       "update manifest_editor.pages set content = $1, updated_at = $2 where id = $3",
       [JSON.stringify(content), updatedAt, pageId],
     );
     await client.query(
-      `update manifest_editor.documents set word_count = $1, page_count = 1, read_time_minutes = $2, updated_at = $3
-       where id = $4`, [words, estimateReadMinutes(words, document.typographyPreset), updatedAt, documentId],
+      `update manifest_editor.documents set word_count = $1, read_time_minutes = $2, updated_at = $3
+       where id = $4`, [totalWords, estimateReadMinutes(totalWords, document.typography_preset), updatedAt, documentId],
     );
     if (words > oldWords) {
       await client.query(
@@ -292,7 +337,7 @@ export function createNeonEditorHandler(pool: Pool, verifyFirebaseToken: VerifyF
 
     try {
       const command = await readCommand(request);
-      if (!["profile", "create", "open", "save"].some((kind) => kind === command.kind)) {
+      if (!["profile", "create", "open", "save", "append"].some((kind) => kind === command.kind)) {
         throw new DbError("Unknown editor command.", "invalid");
       }
       const profile = await ensureProfile(pool, actor);
@@ -301,8 +346,8 @@ export function createNeonEditorHandler(pool: Pool, verifyFirebaseToken: VerifyF
       if (command.kind === "save") return reply({ data: await savePage(pool, actor.uid, command) });
 
       const id = validate(DocumentSchema.shape.id, command.documentId, "Invalid document ID.");
-      const { document, page } = await loadDocument(pool, id, actor.uid);
-      return reply({ data: { document, pages: [page] } });
+      if (command.kind === "append") return reply({ data: await appendPage(pool, actor.uid, id) });
+      return reply({ data: await loadDocument(pool, id, actor.uid) });
     } catch (error) {
       if (error instanceof DbError) return reply({ error: error.message, kind: error.kind }, STATUS[error.kind]);
       const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";

@@ -17,13 +17,15 @@ const ASPECT: Record<Format, string> = {
 type Props = {
   format: Format;
   documentId: string;
+  appendOnly?: boolean;
 };
 
-export function PageSidebar({ format, documentId }: Props) {
+export function PageSidebar({ format, documentId, appendOnly = false }: Props) {
   const {
     pages,
     activePageIndex,
     setActivePageIndex,
+    setSelectedBlockId,
     addPage,
     removePage,
     reorderPages,
@@ -69,7 +71,12 @@ export function PageSidebar({ format, documentId }: Props) {
     await changePages(async () => {
       const result = await appendDocumentPage(documentId, pages.length);
       if (!result.page) return result.error ?? "Couldn't add page.";
-      addPage(result.page);
+      const { documentId: openDocument, pages: openPages } = useEditorStore.getState();
+      const page = result.page;
+      if (openDocument === documentId && !openPages.some(({ id }) => id === page.id)) {
+        addPage(page);
+        setSelectedBlockId(null);
+      }
     });
   }
 
@@ -124,17 +131,16 @@ export function PageSidebar({ format, documentId }: Props) {
           return (
             <div
               key={page.id}
-              draggable
-              onDragStart={(e) => handleDragStart(e, index)}
-              onDragOver={(e) => handleDragOver(e, index)}
-              onDrop={handleDrop}
-              onDragEnd={() => setDragIndex(null)}
+              draggable={!appendOnly}
+              onDragStart={appendOnly ? undefined : (e) => handleDragStart(e, index)}
+              onDragOver={appendOnly ? undefined : (e) => handleDragOver(e, index)}
+              onDrop={appendOnly ? undefined : handleDrop}
+              onDragEnd={appendOnly ? undefined : () => setDragIndex(null)}
               className="group relative rounded cursor-pointer select-none transition-all"
               style={{
                 outline:  isActive ? "1.5px solid #D4A24C" : "1px solid #332C25",
                 opacity:  isDragging ? 0.4 : 1,
               }}
-              onClick={() => setActivePageIndex(index)}
             >
               {/* Thumbnail frame */}
               <div
@@ -158,8 +164,16 @@ export function PageSidebar({ format, documentId }: Props) {
                 {index + 1}
               </div>
 
+              <button
+                type="button"
+                className="absolute inset-0 rounded"
+                aria-label={`Page ${index + 1}`}
+                aria-current={isActive ? "page" : undefined}
+                onClick={() => setActivePageIndex(index)}
+              />
+
               {/* Delete button */}
-              {pages.length > 1 && (
+              {!appendOnly && pages.length > 1 && (
                 <button
                   className="absolute top-1 right-1 w-5 h-5 rounded flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                   style={{ background: "rgba(20,17,15,0.8)", color: "#C4BBA9", fontSize: 10, border: "none", cursor: "pointer" }}

@@ -98,7 +98,10 @@ export async function appendDocumentPage(documentId: string, _position: number):
   const account = await currentAccount();
   if (!account) return { error: "Unauthenticated" };
   try {
-    return { page: await documents.appendPage(firebaseDb(), account.uid, documentId) };
+    const page = await (isNeonEditorPreview()
+      ? webNeonEditor(account, { kind: "append", documentId })
+      : documents.appendPage(firebaseDb(), account.uid, documentId));
+    return { page };
   } catch (error) {
     return actionError(error);
   }
