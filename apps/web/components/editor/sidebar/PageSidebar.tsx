@@ -17,10 +17,10 @@ const ASPECT: Record<Format, string> = {
 type Props = {
   format: Format;
   documentId: string;
-  appendOnly?: boolean;
+  preview?: boolean;
 };
 
-export function PageSidebar({ format, documentId, appendOnly = false }: Props) {
+export function PageSidebar({ format, documentId, preview = false }: Props) {
   const {
     pages,
     activePageIndex,
@@ -35,10 +35,12 @@ export function PageSidebar({ format, documentId, appendOnly = false }: Props) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const dragOverRef = useRef<number | null>(null);
   const busy = useRef(false);
+  const [changingPages, setChangingPages] = useState(false);
   const [error, setError] = useState<string>();
 
   function handleDragStart(e: React.DragEvent, index: number) {
     setDragIndex(index);
+    dragOverRef.current = null;
     e.dataTransfer.effectAllowed = "move";
   }
 
@@ -53,8 +55,11 @@ export function PageSidebar({ format, documentId, appendOnly = false }: Props) {
     setDragIndex(null);
     dragOverRef.current = null;
 
-    if (from === null || to === null || from === to) return;
+    if (from !== null && to !== null) await movePage(from, to);
+  }
 
+  async function movePage(from: number, to: number) {
+    if (from === to || to < 0 || to >= pages.length) return;
     const orderedIds = pages.map((page) => page.id);
     const [moved] = orderedIds.splice(from, 1);
     if (!moved) return;
@@ -62,7 +67,22 @@ export function PageSidebar({ format, documentId, appendOnly = false }: Props) {
     await changePages(async () => {
       const result = await reorderPagePositions(documentId, orderedIds);
       if (result.error) return result.error;
-      reorderPages(from, to);
+      if (!preview) {
+        reorderPages(from, to);
+        return;
+      }
+      const pageIds = result.pageIds;
+      if (!pageIds) return "Couldn't move pages. Try again.";
+      useEditorStore.setState((state) => {
+        if (state.documentId !== documentId) return state;
+        const activeId = state.pages[state.activePageIndex]?.id;
+        const localPages = new Map(state.pages.map((page) => [page.id, page]));
+        // Keep current edits and revisions, including saves that completed while moving pages.
+        return {
+          pages: pageIds.map((id, position) => ({ ...localPages.get(id)!, position })),
+          activePageIndex: Math.max(0, pageIds.findIndex((id) => id === activeId)),
+        };
+      });
     });
   }
 
@@ -95,6 +115,7 @@ export function PageSidebar({ format, documentId, appendOnly = false }: Props) {
   async function changePages(change: () => Promise<string | void>) {
     if (busy.current) return;
     busy.current = true;
+    setChangingPages(true);
     setError(undefined);
     try {
       const message = await change();
@@ -103,6 +124,7 @@ export function PageSidebar({ format, documentId, appendOnly = false }: Props) {
       setError("Couldn't update pages. Try again.");
     } finally {
       busy.current = false;
+      setChangingPages(false);
     }
   }
 
@@ -131,11 +153,11 @@ export function PageSidebar({ format, documentId, appendOnly = false }: Props) {
           return (
             <div
               key={page.id}
-              draggable={!appendOnly}
-              onDragStart={appendOnly ? undefined : (e) => handleDragStart(e, index)}
-              onDragOver={appendOnly ? undefined : (e) => handleDragOver(e, index)}
-              onDrop={appendOnly ? undefined : handleDrop}
-              onDragEnd={appendOnly ? undefined : () => setDragIndex(null)}
+              draggable={!changingPages}
+              onDragStart={(e) => handleDragStart(e, index)}
+              onDragOver={(e) => handleDragOver(e, index)}
+              onDrop={handleDrop}
+              onDragEnd={() => setDragIndex(null)}
               className="group relative rounded cursor-pointer select-none transition-all"
               style={{
                 outline:  isActive ? "1.5px solid #D4A24C" : "1px solid #332C25",
@@ -144,6 +166,7 @@ export function PageSidebar({ format, documentId, appendOnly = false }: Props) {
             >
               <button
                 type="button"
+                className="relative"
                 aria-label={`Page ${index + 1}`}
                 aria-current={isActive ? "page" : undefined}
                 onClick={() => setActivePageIndex(index)}
@@ -170,7 +193,7 @@ export function PageSidebar({ format, documentId, appendOnly = false }: Props) {
               </button>
 
               {/* Delete button */}
-              {!appendOnly && pages.length > 1 && (
+              {!preview && pages.length > 1 && (
                 <button
                   className="absolute top-1 right-1 w-5 h-5 rounded flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                   style={{ background: "rgba(20,17,15,0.8)", color: "#C4BBA9", fontSize: 10, border: "none", cursor: "pointer" }}
@@ -179,6 +202,20 @@ export function PageSidebar({ format, documentId, appendOnly = false }: Props) {
                 >
                   ✕
                 </button>
+              )}
+              {preview && pages.length > 1 && (
+                <div className="flex justify-center gap-2 py-1">
+                  <button type="button" aria-label={`Move page ${index + 1} earlier`}
+                    className="h-7 w-9 rounded text-sm text-[#C4BBA9] hover:bg-[#332C25] disabled:opacity-30"
+                    disabled={changingPages || index === 0} onClick={() => void movePage(index, index - 1)}>
+                    ↑
+                  </button>
+                  <button type="button" aria-label={`Move page ${index + 1} later`}
+                    className="h-7 w-9 rounded text-sm text-[#C4BBA9] hover:bg-[#332C25] disabled:opacity-30"
+                    disabled={changingPages || index === pages.length - 1} onClick={() => void movePage(index, index + 1)}>
+                    ↓
+                  </button>
+                </div>
               )}
             </div>
           );
@@ -191,6 +228,7 @@ export function PageSidebar({ format, documentId, appendOnly = false }: Props) {
       <div className="p-2 shrink-0" style={{ borderTop: "1px solid #332C25" }}>
         <button
           onClick={handleAddPage}
+          disabled={preview && changingPages}
           className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg transition-colors"
           style={{
             fontFamily: "var(--font-mono)",

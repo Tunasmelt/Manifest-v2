@@ -124,11 +124,15 @@ export async function deletePage(pageId: string, documentId: string) {
 
 export async function reorderPagePositions(
   documentId: string,
-  orderedPageIds: string[]
-) {
+  orderedPageIds: string[],
+): Promise<{ ok?: boolean; pageIds?: string[]; error?: string; kind?: DbErrorKind }> {
   const account = await currentAccount();
   if (!account) return { error: "Unauthenticated" };
   try {
+    if (isNeonEditorPreview()) {
+      const { pages } = await webNeonEditor(account, { kind: "reorder", documentId, pageIds: orderedPageIds });
+      return { ok: true, pageIds: pages.map(({ id }) => id) };
+    }
     await documents.reorderPages(firebaseDb(), account.uid, documentId, orderedPageIds);
     return { ok: true };
   } catch (error) {

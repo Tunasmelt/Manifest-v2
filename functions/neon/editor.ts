@@ -52,6 +52,8 @@ const STATUS: Record<DbErrorKind, number> = {
 const MAX_COMMAND_BYTES = 1024 * 1024;
 const DOCUMENT_LIST_PAGE_SIZE = 20;
 const EditorTitleSchema = DocumentSchema.shape.title.max(200).refine((value) => !value.includes("\u0000"));
+const PageOrderSchema = PageSchema.shape.id.transform((id) => id.toLowerCase()).array().nonempty()
+  .refine((ids) => new Set(ids).size === ids.length);
 const DocumentListCursorSchema = DocumentSchema.pick({ id: true }).extend({
   updatedAt: DocumentSchema.shape.updatedAt.refine((value) => !value.startsWith("0000-")),
 });
@@ -301,6 +303,40 @@ async function appendPage(pool: Pool, uid: string, documentId: string): Promise<
   });
 }
 
+async function reorderPages(pool: Pool, uid: string, documentId: string, value: unknown): Promise<{ pages: Page[] }> {
+  const pageIds = validate(PageOrderSchema, value, "Invalid page order.");
+  return transaction(pool, async (client) => {
+    const document = await lockDocument(client, documentId, uid);
+    const { rows } = await client.query<PageRow>(
+      "select * from manifest_editor.pages where document_id = $1 order by position", [documentId],
+    );
+    const pages = rows.map(toPage);
+    const pagesById = new Map(pages.map((page) => [page.id, page]));
+    if (pageIds.length !== rows.length || pageIds.some((id) => !pagesById.has(id))) {
+      throw new DbError("The document's pages changed. Reopen it before reordering.", "conflict");
+    }
+    if (rows.every((row, position) => row.id === pageIds[position])) {
+      return { pages };
+    }
+
+    // Move every page above both sets of positions before writing the final order.
+    const offset = Math.max(pages.length, pages[pages.length - 1].position + 1);
+    await client.query(
+      "update manifest_editor.pages set position = position + $2 where document_id = $1", [documentId, offset],
+    );
+    await client.query(
+      `update manifest_editor.pages as page set position = (ordered.ordinality - 1)::integer
+       from unnest($2::uuid[]) with ordinality as ordered(id, ordinality)
+       where page.document_id = $1 and page.id = ordered.id`, [documentId, pageIds],
+    );
+    const updatedAt = new Date(Math.max(Date.now(), document.document_updated_at.getTime() + 1));
+    await client.query(
+      "update manifest_editor.documents set updated_at = $1 where id = $2", [updatedAt, documentId],
+    );
+    return { pages: pageIds.map((id, position) => ({ ...pagesById.get(id)!, position })) };
+  });
+}
+
 function writingDay(now: Date, zone: unknown): string {
   if (zone === undefined) return localDateKey(now, "UTC");
   if (typeof zone !== "string" || !zone || zone.length > 100) {
@@ -376,8 +412,9 @@ export function createNeonEditorHandler(pool: Pool, verifyFirebaseToken: VerifyF
     try {
       const command = await readCommand(request);
       if (command.kind === "list") return reply({ data: await listDocuments(pool, actor.uid, command.cursor) });
-      if (command.kind === "rename") {
+      if (command.kind === "rename" || command.kind === "reorder") {
         const id = validate(DocumentSchema.shape.id, command.documentId, "Invalid document ID.");
+        if (command.kind === "reorder") return reply({ data: await reorderPages(pool, actor.uid, id, command.pageIds) });
         return reply({ data: await renameDocument(pool, actor.uid, id, command.title) });
       }
       if (!["profile", "create", "open", "save", "append"].some((kind) => kind === command.kind)) {
