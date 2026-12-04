@@ -23,7 +23,8 @@ import { openReaderDocument } from "@manifest/db/collaborators";
 import { sendReaderInteraction, type Poll } from "@manifest/db/interactions";
 import { CommentsSheet } from "@/components/reader/CommentsSheet";
 import { readerHighlightRow, sendReaderActivity, type ReaderHighlightRow } from "@manifest/db/highlights";
-import { readerPaperTones } from "@manifest/config/theme";
+import { elevation, fonts, motion, palette, paperTones, radius, typeScale } from "@manifest/config/tokens";
+import { Button } from "@manifest/ui";
 import { readerBlockText } from "@manifest/types";
 import { mobileFirebase } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
@@ -36,7 +37,16 @@ type HighlightColor = HighlightRow["color"];
 
 // ── Paper tones ──────────────────────────────────────────────────────────────
 
-const TONES = readerPaperTones;
+// Paper tones from the tokens; `fg` keeps the reader's existing name for body text.
+const TONES = {
+  cream:    { ...paperTones.cream, fg: paperTones.cream.text },
+  sepia:    { ...paperTones.sepia, fg: paperTones.sepia.text },
+  paper:    { ...paperTones.paper, fg: paperTones.paper.text },
+  night:    { ...paperTones.night, fg: paperTones.night.text },
+  truedark: { ...paperTones.truedark, fg: paperTones.truedark.text },
+};
+const READER_BODY = typeScale.novel.body;
+const READER_LINE = READER_BODY.lineHeight / READER_BODY.fontSize; // 1.75
 type ToneKey = keyof typeof TONES;
 
 const TONE_KEYS = Object.keys(TONES) as ToneKey[];
@@ -162,14 +172,14 @@ export default function MobileReaderScreen() {
   const showChromeTemporarily = useCallback(() => {
     setShowChrome(true);
     if (chromeTimer.current) clearTimeout(chromeTimer.current);
-    chromeTimer.current = setTimeout(() => setShowChrome(false), 3500);
+    chromeTimer.current = setTimeout(() => setShowChrome(false), motion.duration.readerIdle);
   }, []);
 
   useEffect(() => { showChromeTemporarily(); }, [showChromeTemporarily]);
 
   const chromeOpacity = useSharedValue(1);
   useEffect(() => {
-    chromeOpacity.value = withTiming(showChrome ? 1 : 0, { duration: 300, easing: Easing.ease });
+    chromeOpacity.value = withTiming(showChrome ? 1 : 0, { duration: motion.duration.readerChrome, easing: Easing.bezier(...motion.easing.standard) });
   }, [showChrome, chromeOpacity]);
 
   const animatedChromeStyle = useAnimatedStyle(() => ({ opacity: chromeOpacity.value }));
@@ -295,54 +305,60 @@ export default function MobileReaderScreen() {
   // ── Render states ──────────────────────────────────────────────────────────
   if (loading) {
     return (
-      <View style={{ flex: 1, backgroundColor: "#14110F", alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator color="#D4A24C" size="large" />
+      <View className="flex-1 items-center justify-center" style={{ backgroundColor: toneConfig.bg }}>
+        <ActivityIndicator color={toneConfig.accent} size="large" accessibilityLabel="Loading document" />
       </View>
     );
   }
 
   if (error || !doc) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: "#14110F", alignItems: "center", justifyContent: "center", padding: 24 }}>
-        <Text style={{ color: "#F2EDE3", fontSize: 18, textAlign: "center", marginBottom: 16 }}>
+      <SafeAreaView className="flex-1 items-center justify-center gap-5 bg-canvas p-6">
+        <Text className="text-center font-display text-[22px] leading-[28px] text-content">
           {error ?? "Document not found."}
         </Text>
-        <Pressable onPress={() => router.back()} style={{ paddingHorizontal: 20, paddingVertical: 10, backgroundColor: "#D4A24C", borderRadius: 8 }}>
-          <Text style={{ color: "#14110F", fontWeight: "600" }}>Go back</Text>
-        </Pressable>
+        <Button label="Go back" onPress={() => router.back()} />
       </SafeAreaView>
     );
   }
 
-  return (
-    <View style={{ flex: 1, backgroundColor: "#14110F" }}>
-      <StatusBar barStyle={tone === "night" || tone === "truedark" ? "light-content" : "dark-content"} />
+  const dark = tone === "night" || tone === "truedark";
+  const chromeBg = dark ? "rgba(20,17,15,0.94)" : "rgba(248,241,224,0.96)";
+  const chromeLine = dark ? palette.dark.border : toneConfig.rule;
 
-      {/* ══ Top chrome ════════════════════════════════════════════════════ */}
+  return (
+    <View className="flex-1" style={{ backgroundColor: toneConfig.bg }}>
+      <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
+
+      {/* ══ Top bar: back, centred italic title, page count, bookmark ═══════ */}
       <Animated.View
+        pointerEvents={showChrome ? "auto" : "none"}
         style={[animatedChromeStyle, {
           position: "absolute", top: 0, left: 0, right: 0, zIndex: 30,
-          paddingTop: insets.top + 8, paddingBottom: 12, paddingHorizontal: 20,
+          paddingTop: insets.top + 4, paddingBottom: 4, paddingHorizontal: 8,
           flexDirection: "row", alignItems: "center",
-          backgroundColor: "rgba(20,17,15,0.92)",
-          borderBottomWidth: 0.5, borderBottomColor: "#332C25",
+          backgroundColor: chromeBg,
+          borderBottomWidth: 1, borderBottomColor: chromeLine,
         }]}
       >
-        <Pressable onPress={() => router.back()} hitSlop={12} style={{ marginRight: 12 }}>
-          <Text style={{ color: "#C4BBA9", fontSize: 22, lineHeight: 22 }}>←</Text>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close reader"
+          className="min-h-touch min-w-touch items-center justify-center">
+          <Text style={{ color: toneConfig.text, fontSize: 22 }}>←</Text>
         </Pressable>
-        <Text numberOfLines={1} style={{ flex: 1, color: "#8A8275", fontSize: 13, fontStyle: "italic", textAlign: "center" }}>
+        <Text numberOfLines={1} className="flex-1 text-center font-display-italic text-[16px]" style={{ color: toneConfig.text }}>
           {doc.title}
         </Text>
-        <Text style={{ color: "#5C5648", fontSize: 12, minWidth: 40, textAlign: "right" }}>
+        <Text className="min-w-[44px] text-right font-mono text-[11px]" style={{ color: toneConfig.textMuted }}>
           {totalPages ? currentPage + 1 : 0}/{totalPages}
         </Text>
-        {canSave && (
+        {canSave ? (
           <Pressable accessibilityRole="button" accessibilityLabel={bookmarked ? "Remove bookmark" : "Bookmark"}
-            disabled={bookmarkPending} onPress={() => void toggleBookmark()} style={{ marginLeft: 12 }}>
-            <Text style={{ color: "#D4A24C", fontSize: 18 }}>{bookmarked ? "★" : "☆"}</Text>
+            accessibilityState={{ selected: bookmarked, disabled: bookmarkPending }}
+            disabled={bookmarkPending} onPress={() => void toggleBookmark()}
+            className="min-h-touch min-w-touch items-center justify-center">
+            <Text style={{ color: toneConfig.accent, fontSize: 20 }}>{bookmarked ? "★" : "☆"}</Text>
           </Pressable>
-        )}
+        ) : <View className="w-2" />}
       </Animated.View>
 
       {/* ══ Pages ═════════════════════════════════════════════════════════ */}
@@ -375,10 +391,12 @@ export default function MobileReaderScreen() {
             pollError={pollError && index === currentPage}
             onVote={canSave && !pendingPoll ? vote : undefined}
             isAuthenticated={canSave}
+            pageNumber={index + 1}
+            title={doc.title}
           />
         )}
         getItemLayout={(_, index) => ({ length: SCREEN_W, offset: SCREEN_W * index, index })}
-        contentContainerStyle={{ backgroundColor: "#14110F" }}
+        contentContainerStyle={{ backgroundColor: toneConfig.bg }}
       />
 
       {commentTarget && id && (
@@ -389,51 +407,61 @@ export default function MobileReaderScreen() {
         />
       )}
 
-      {/* ══ Bottom chrome ═════════════════════════════════════════════════ */}
+      {/* ══ Bottom floating pill: paper tones, size, read time ══════════════ */}
       <Animated.View
+        pointerEvents={showChrome ? "box-none" : "none"}
         style={[animatedChromeStyle, {
-          position: "absolute", bottom: 0, left: 0, right: 0, zIndex: 30,
-          paddingBottom: insets.bottom + 10, paddingTop: 14, paddingHorizontal: 20,
-          backgroundColor: "rgba(20,17,15,0.92)",
-          borderTopWidth: 0.5, borderTopColor: "#332C25",
-          gap: 16,
+          position: "absolute", bottom: insets.bottom + 14, left: 16, right: 16, zIndex: 30,
+          flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+          paddingHorizontal: 8, minHeight: 56,
+          backgroundColor: palette.dark.surfaceRaised,
+          borderRadius: radius.pill, borderWidth: 1, borderColor: palette.dark.borderStrong,
+          shadowColor: elevation.high.shadowColor, shadowOpacity: elevation.high.shadowOpacity,
+          shadowRadius: elevation.high.shadowRadius, shadowOffset: { width: 0, height: elevation.high.shadowOffsetY },
+          elevation: elevation.high.elevation,
         }]}
       >
-        <View style={{ height: 2, backgroundColor: "#1C1815", borderRadius: 99, marginBottom: 4 }}>
-          <View style={{ width: `${progress * 100}%`, height: "100%", backgroundColor: "#D4A24C", borderRadius: 99 }} />
-        </View>
-
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-            {TONE_KEYS.map((key) => (
-              <Pressable
-                key={key}
-                accessibilityRole="button"
-                accessibilityLabel={TONES[key].label}
-                onPress={() => setTone(key)}
+        <View className="flex-row items-center" accessibilityRole="radiogroup" accessibilityLabel="Paper tone">
+          {TONE_KEYS.map((key) => (
+            <Pressable
+              key={key}
+              accessibilityRole="radio"
+              accessibilityLabel={TONES[key].label}
+              accessibilityState={{ checked: key === tone }}
+              onPress={() => { setTone(key); showChromeTemporarily(); }}
+              className="h-11 w-9 items-center justify-center"
+            >
+              <View
                 style={{
-                  width: 18, height: 18, borderRadius: 99,
+                  width: 22, height: 22, borderRadius: 11,
                   backgroundColor: TONES[key].bg,
                   borderWidth: key === tone ? 2 : 1,
-                  borderColor: key === tone ? "#D4A24C" : "rgba(255,255,255,0.15)",
+                  borderColor: key === tone ? palette.dark.accent : palette.dark.borderStrong,
                 }}
               />
-            ))}
-          </View>
-
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <Pressable onPress={() => setFontSize((s) => Math.max(12, s - 1))} hitSlop={8}>
-              <Text style={{ color: "#8A8275", fontSize: 13, fontWeight: "600" }}>A−</Text>
             </Pressable>
-            <Text style={{ color: "#C4BBA9", fontSize: 12, minWidth: 32, textAlign: "center" }}>{fontSize}</Text>
-            <Pressable onPress={() => setFontSize((s) => Math.min(28, s + 1))} hitSlop={8}>
-              <Text style={{ color: "#8A8275", fontSize: 16, fontWeight: "600" }}>A+</Text>
-            </Pressable>
-          </View>
-
-          <Text style={{ color: "#5C5648", fontSize: 11 }}>{etr} min left</Text>
+          ))}
         </View>
+
+        <View className="flex-row items-center">
+          <Pressable onPress={() => { setFontSize((s) => Math.max(12, s - 1)); showChromeTemporarily(); }}
+            accessibilityRole="button" accessibilityLabel="Smaller text" className="h-11 w-10 items-center justify-center">
+            <Text className="font-display text-[14px] text-content-2">A</Text>
+          </Pressable>
+          <Text className="min-w-[24px] text-center font-mono text-[12px] text-content">{fontSize}</Text>
+          <Pressable onPress={() => { setFontSize((s) => Math.min(28, s + 1)); showChromeTemporarily(); }}
+            accessibilityRole="button" accessibilityLabel="Larger text" className="h-11 w-10 items-center justify-center">
+            <Text className="font-display text-[20px] text-content-2">A</Text>
+          </Pressable>
+        </View>
+
+        <Text className="pr-3 font-mono text-[11px] text-content-muted">◷ {etr}m</Text>
       </Animated.View>
+
+      {/* 2 px gold progress strip at the bottom edge (DESIGN.md FEAT-009) */}
+      <View pointerEvents="none" className="absolute bottom-0 left-0 right-0 h-[2px]" style={{ backgroundColor: chromeLine }}>
+        <View className="h-full bg-gold" style={{ width: `${progress * 100}%` }} />
+      </View>
     </View>
   );
 }
@@ -457,6 +485,8 @@ function PageView({
   pollError,
   onVote,
   isAuthenticated,
+  pageNumber,
+  title,
 }: {
   page:              Page;
   toneConfig:        typeof TONES[ToneKey];
@@ -472,6 +502,8 @@ function PageView({
   pollError: boolean;
   onVote: ((poll: Poll, optionId: string) => void) | undefined;
   isAuthenticated:   boolean;
+  pageNumber:        number;
+  title:             string;
 }) {
   const content    = page.content as { blocks?: { type: string; content?: string; id: string }[] } | null;
   const textBlocks = content?.blocks?.filter((b) => b.type === "text") ?? [];
@@ -552,12 +584,12 @@ function PageView({
             alignItems:      "center",
             justifyContent:  "center",
             gap:             8,
-            backgroundColor: "rgba(20,17,15,0.95)",
+            backgroundColor: palette.dark.surfaceRaised,
             borderRadius:    28,
             paddingHorizontal: 14,
             paddingVertical:   8,
             borderWidth:     0.5,
-            borderColor:     "#332C25",
+            borderColor:     palette.dark.borderStrong,
             shadowColor:     "#000",
             shadowOffset:    { width: 0, height: 4 },
             shadowOpacity:   0.4,
@@ -567,18 +599,21 @@ function PageView({
         >
           {tappedHighlight ? (
             <>
-              <Text style={{ color: "#8A8275", fontSize: 12, marginRight: 4 }}>Remove?</Text>
-              <Pressable onPress={handleDeleteTapped} style={{ paddingHorizontal: 12, paddingVertical: 5, backgroundColor: "#C75A3A", borderRadius: 14 }}>
-                <Text style={{ color: "#F2EDE3", fontSize: 12, fontWeight: "600" }}>Delete</Text>
+              <Text className="mr-1 font-sans text-[13px] text-content-2">Remove?</Text>
+              <Pressable onPress={handleDeleteTapped} accessibilityRole="button" className="h-9 justify-center rounded-pill bg-danger-fill px-4">
+                <Text className="font-sans-medium text-[13px] text-on-danger">Delete</Text>
               </Pressable>
-              <Pressable onPress={() => { setTappedHighlight(null); setShowPicker(false); }} style={{ paddingHorizontal: 10, paddingVertical: 5 }}>
-                <Text style={{ color: "#5C5648", fontSize: 12 }}>Cancel</Text>
+              <Pressable onPress={() => { setTappedHighlight(null); setShowPicker(false); }} accessibilityRole="button" className="h-9 justify-center px-3">
+                <Text className="font-sans-medium text-[13px] text-content-2">Cancel</Text>
               </Pressable>
             </>
           ) : (
             HIGHLIGHT_COLORS.map((hc) => (
               <Pressable
                 key={hc.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Highlight ${hc.label.toLowerCase()}`}
+                hitSlop={8}
                 onPress={() => handleHighlightColor(hc.id)}
                 style={{
                   width:           28,
@@ -586,7 +621,7 @@ function PageView({
                   borderRadius:    99,
                   backgroundColor: hc.bg,
                   borderWidth:     1.5,
-                  borderColor:     "rgba(255,255,255,0.3)",
+                  borderColor:     palette.dark.borderStrong,
                 }}
               />
             ))
@@ -610,11 +645,12 @@ function PageView({
               onSelectionChange={handleSelectionChange}
               style={{
                 color:             toneConfig.fg,
+                fontFamily:        READER_BODY.fontFamily,
                 fontSize,
-                lineHeight:        fontSize * 1.7,
-                paddingHorizontal: 32,
+                lineHeight:        fontSize * READER_LINE,
+                paddingHorizontal: 28,
                 paddingTop:        insets.top + 72,
-                paddingBottom:     insets.bottom + 100,
+                paddingBottom:     insets.bottom + 112,
                 textAlignVertical: "top",
               }}
             />
@@ -624,13 +660,13 @@ function PageView({
               {/* Rendered text with coloured highlight segments */}
               <View
                 style={{
-                  paddingHorizontal: 32,
+                  paddingHorizontal: 28,
                   paddingTop:        insets.top + 72,
-                  paddingBottom:     insets.bottom + 100,
+                  paddingBottom:     insets.bottom + 112,
                 }}
                 pointerEvents="none"
               >
-                <Text style={{ color: toneConfig.fg, fontSize, lineHeight: fontSize * 1.7 }}>
+                <Text style={{ color: toneConfig.fg, fontFamily: READER_BODY.fontFamily, fontSize, lineHeight: fontSize * READER_LINE }}>
                   {segments.map((seg, i) => (
                     <Text
                       key={i}
@@ -658,11 +694,12 @@ function PageView({
                     left:              0,
                     right:             0,
                     bottom:            0,
-                    paddingHorizontal: 32,
+                    paddingHorizontal: 28,
                     paddingTop:        insets.top + 72,
-                    paddingBottom:     insets.bottom + 100,
+                    paddingBottom:     insets.bottom + 112,
+                    fontFamily:        READER_BODY.fontFamily,
                     fontSize,
-                    lineHeight:        fontSize * 1.7,
+                    lineHeight:        fontSize * READER_LINE,
                     color:             "transparent",
                     backgroundColor:   "transparent",
                     textAlignVertical: "top",
@@ -672,11 +709,17 @@ function PageView({
             </View>
           )
         ) : (
-          <Text style={{ color: toneConfig.fg, opacity: 0.3, fontSize: 14, textAlign: "center", marginTop: 60, paddingHorizontal: 32 }}>
+          <Text className="mt-[120px] px-8 text-center font-display-italic text-[18px]" style={{ color: toneConfig.textMuted }}>
             Empty page
           </Text>
         )}
       </Pressable>
+
+      <Text numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no"
+        className="absolute left-0 right-0 text-center font-mono text-[10px] uppercase tracking-[1.2px]"
+        style={{ bottom: insets.bottom + 52, color: toneConfig.textMuted }}>
+        · {pageNumber} · / {title}
+      </Text>
 
       {(polls.length > 0 || pollError || (onComment && textBlocks.length > 0) || (isAuthenticated && highlights.length > 0)) && (
         <View style={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 76, gap: 8 }}>
@@ -685,13 +728,13 @@ function PageView({
             <ScrollView style={{ maxHeight: 170 }} contentContainerStyle={{ gap: 12 }}>
               {polls.map(poll => (
                 <View key={poll.id} style={{ borderTopWidth: 1, borderColor: toneConfig.fg + "44", paddingTop: 8, gap: 4 }}>
-                  <Text style={{ color: toneConfig.fg, fontWeight: "600" }}>{poll.question}</Text>
+                  <Text className="font-display text-[17px]" style={{ color: toneConfig.fg }}>{poll.question}</Text>
                   {poll.options.map(option => {
                     const selected = option.id === poll.myVotedOption;
                     return (
                       <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected, disabled: !onVote }}
                         disabled={!onVote} onPress={() => onVote?.(poll, option.id)}
-                        style={{ padding: 8, borderWidth: 1, borderRadius: 6, borderColor: selected ? toneConfig.fg : toneConfig.fg + "44" }}>
+                        style={{ padding: 8, borderWidth: 1, borderRadius: radius.md, minHeight: 44, justifyContent: "center", borderColor: selected ? toneConfig.accent : toneConfig.fg + "44" }}>
                         <Text style={{ color: toneConfig.fg }}>{option.label} · {option.votes}</Text>
                       </Pressable>
                     );
@@ -704,8 +747,8 @@ function PageView({
             <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>
               {textBlocks.map((block, index) => (
                 <Pressable key={block.id} accessibilityRole="button" onPress={() => onComment(block.id)}
-                  style={{ borderWidth: 1, borderColor: toneConfig.fg + "44", borderRadius: 6, padding: 8 }}>
-                  <Text style={{ color: toneConfig.fg }}>{textBlocks.length === 1 ? "Comments" : "Comments · Block " + (index + 1)}</Text>
+                  style={{ borderWidth: 1, borderColor: toneConfig.rule, borderRadius: radius.pill, paddingHorizontal: 14, minHeight: 40, justifyContent: "center" }}>
+                  <Text style={{ color: toneConfig.fg, fontFamily: fonts.sansMedium, fontSize: 14 }}>{textBlocks.length === 1 ? "Comments" : "Comments · Block " + (index + 1)}</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -718,7 +761,7 @@ function PageView({
                   accessibilityRole="button"
                   accessibilityLabel={`Manage highlight “${highlight.selected_text}”`}
                   onPress={() => { setTappedHighlight(highlight); setShowPicker(true); }}
-                  style={{ maxWidth: screenWidth - 48, borderWidth: 1, borderColor: toneConfig.fg + "44", borderRadius: 6, padding: 8 }}
+                  style={{ maxWidth: screenWidth - 48, borderWidth: 1, borderColor: toneConfig.rule, borderRadius: radius.pill, paddingHorizontal: 14, minHeight: 40, justifyContent: "center" }}
                 >
                   <Text numberOfLines={1} style={{ color: toneConfig.fg }}>
                     Highlight “{highlight.selected_text}”

@@ -11,11 +11,12 @@ import {
   Text,
   ScrollView,
   Pressable,
-  ActivityIndicator,
   RefreshControl,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Link, useFocusEffect } from "expo-router";
+import { Link, useFocusEffect, useRouter } from "expo-router";
+import { palette } from "@manifest/config/tokens";
+import { Button, Card, EmptyState, SkeletonCard } from "@manifest/ui";
 import { useAuth } from "@/lib/auth-context";
 import { DocCard, type DocCardItem } from "@/components/DocCard";
 import { ArchiveCard, type ArchiveDoc } from "@/components/home/ArchiveCard";
@@ -177,6 +178,7 @@ function buildBars(sessions: SessionRow[], goal: number): BarDay[] {
 
 export default function HomeScreen() {
   const { user, profile } = useAuth();
+  const router = useRouter();
 
   // ── Featured feed ─────────────────────────────────────────────────────────
   const [featured,   setFeatured]   = useState<DocCardItem[]>([]);
@@ -265,7 +267,7 @@ export default function HomeScreen() {
     : null;
 
   return (
-    <SafeAreaView className="flex-1 bg-paper" edges={["top"]}>
+    <SafeAreaView className="flex-1 bg-canvas" edges={["top"]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 48 }}
@@ -273,19 +275,25 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void load(true)}
-            tintColor="#D4A24C"
+            tintColor={palette.dark.accent}
+            colors={[palette.dark.accent]}
+            progressBackgroundColor={palette.dark.surfaceRaised}
           />
         }
       >
-        {/* ── Hero greeting ─────────────────────────────────────────────── */}
-        <View className="px-5 pt-6 pb-5">
+        {/* ── Masthead ─────────────────────────────────────────────────── */}
+        <View className="px-5 pb-6 pt-6">
+          <Text className="font-mono text-[11px] uppercase tracking-[1.5px] text-content-muted">
+            {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+          </Text>
           {firstName ? (
             <>
-              <Text className="text-xl font-medium text-ink">
-                {greeting}, {firstName} ✦
+              <Text className="mt-2 font-display text-[32px] leading-[38px] text-content" accessibilityRole="header">
+                {greeting},{"\n"}
+                <Text className="font-display-italic text-gold">{firstName}</Text>
               </Text>
               {showsActivity && (
-                <Text className="text-sm text-muted mt-1">
+                <Text className="mt-2 font-sans text-[14px] text-content-2">
                   {ownCounts.total === 0
                     ? "Start your first document."
                     : `${ownCounts.total} document${ownCounts.total === 1 ? "" : "s"} · ${ownCounts.public} published`}
@@ -294,32 +302,20 @@ export default function HomeScreen() {
             </>
           ) : (
             <>
-              <Text className="text-2xl font-medium text-ink">Manifest</Text>
-              <Text className="text-sm text-muted mt-1">Your writing, beautifully read.</Text>
+              <Text className="mt-2 font-display text-[36px] leading-[42px] text-content" accessibilityRole="header">Manifest</Text>
+              <Text className="mt-1 font-sans text-[14px] text-content-2">Your writing, beautifully read.</Text>
             </>
           )}
         </View>
 
-        {/* ── CTA row ───────────────────────────────────────────────────── */}
-        <View className="flex-row gap-2 px-5 mb-6">
+        {/* ── Call to action ───────────────────────────────────────────── */}
+        <View className="mb-6 flex-row gap-3 px-5">
           {user ? (
-            <Link href="/(tabs)/create" asChild>
-              <Pressable className="flex-1 bg-accent rounded-xl py-3 items-center active:opacity-80">
-                <Text className="text-paper font-semibold text-sm">+ New document</Text>
-              </Pressable>
-            </Link>
+            <Button label="New document" icon="+" onPress={() => router.push("/(tabs)/create")} fullWidth style={{ flex: 1 }} />
           ) : (
             <>
-              <Link href="/(auth)/signup" asChild>
-                <Pressable className="flex-1 bg-accent rounded-xl py-3 items-center active:opacity-80">
-                  <Text className="text-paper font-semibold text-sm">Get started</Text>
-                </Pressable>
-              </Link>
-              <Link href="/(auth)/login" asChild>
-                <Pressable className="flex-1 border border-border rounded-xl py-3 items-center active:bg-paper-warm">
-                  <Text className="text-ink font-medium text-sm">Sign in</Text>
-                </Pressable>
-              </Link>
+              <Button label="Get started" onPress={() => router.push("/(auth)/signup")} style={{ flex: 1 }} />
+              <Button label="Sign in" variant="secondary" onPress={() => router.push("/(auth)/login")} style={{ flex: 1 }} />
             </>
           )}
         </View>
@@ -345,32 +341,25 @@ export default function HomeScreen() {
 
         {/* ── Recently published ────────────────────────────────────────── */}
         <View className="px-5">
-          <View className="flex-row items-center justify-between mb-3">
-            <Text
-              className="text-xs font-medium uppercase text-muted"
-              style={{ letterSpacing: 1 }}
-            >
-              Recently published
-            </Text>
+          <View className="mb-1 flex-row items-center justify-between border-b border-line pb-3">
+            <Text className="font-mono text-[11px] uppercase tracking-[1.5px] text-content-muted">Recently published</Text>
             <Link href="/(tabs)/explore" asChild>
-              <Pressable hitSlop={8}>
-                <Text className="text-xs text-accent font-medium">See all →</Text>
+              <Pressable hitSlop={12} accessibilityRole="link" className="min-h-touch justify-center">
+                <Text className="font-sans-medium text-[13px] text-gold-text">See all →</Text>
               </Pressable>
             </Link>
           </View>
 
           {loading ? (
-            <View className="py-12 items-center">
-              <ActivityIndicator color="#2D9C8A" />
+            <View className="gap-3 pt-3">
+              <SkeletonCard />
+              <SkeletonCard />
+              <SkeletonCard />
             </View>
           ) : featured.length === 0 ? (
-            <View className="py-12 items-center">
-              <Text className="text-muted text-sm text-center">
-                No public documents yet.{"\n"}Be the first to publish!
-              </Text>
-            </View>
+            <EmptyState kicker="Explore" title="No public documents yet" body="Be the first to publish." />
           ) : (
-            <View style={{ gap: 8 }}>
+            <View>
               {featured.map((item) => (
                 <DocCard key={item.id} item={item} />
               ))}
@@ -380,16 +369,14 @@ export default function HomeScreen() {
 
         {/* ── Library prompt (not signed in) ────────────────────────────── */}
         {!user && (
-          <View className="mx-5 mt-8 bg-paper-warm border border-border rounded-2xl p-5">
-            <Text className="text-sm font-medium text-ink mb-1">Save your favourites</Text>
-            <Text className="text-xs text-muted mb-4">
-              Sign in to bookmark documents and build your personal reading library.
-            </Text>
-            <Link href="/(auth)/login" asChild>
-              <Pressable className="border border-border rounded-xl py-2.5 items-center">
-                <Text className="text-sm font-medium text-ink">Sign in</Text>
-              </Pressable>
-            </Link>
+          <View className="mx-5 mt-8">
+            <Card tone="raised">
+              <Text className="font-display text-[20px] text-content">Save your favourites</Text>
+              <Text className="mb-4 mt-1 font-sans text-[14px] leading-[21px] text-content-2">
+                Sign in to bookmark documents and build your personal reading library.
+              </Text>
+              <Button label="Sign in" variant="secondary" onPress={() => router.push("/(auth)/login")} />
+            </Card>
           </View>
         )}
       </ScrollView>

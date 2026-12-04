@@ -7,7 +7,11 @@ import {
   ScrollView,
   Alert,
 } from "react-native";
-import { Link, useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { brand, elevation, typeScale } from "@manifest/config/tokens";
+import { Button, Skeleton } from "@manifest/ui";
+import { ScreenTitle } from "@/components/ui/Chip";
+import { DocumentRow, SectionHeader, relativeTime } from "@/components/library/DocumentRow";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { mobileFirebase } from "@/lib/firebase";
 import { DbError } from "@manifest/db";
@@ -54,6 +58,20 @@ const FORMATS: FormatOption[] = [
   },
 ];
 
+const PRESETS = [
+  { id: "novel", label: "Novel" },
+  { id: "journal", label: "Journal" },
+  { id: "magazine", label: "Magazine" },
+] as const;
+
+const shadow = {
+  shadowColor: elevation.mid.shadowColor,
+  shadowOpacity: elevation.mid.shadowOpacity,
+  shadowRadius: elevation.mid.shadowRadius,
+  shadowOffset: { width: 0, height: elevation.mid.shadowOffsetY },
+  elevation: elevation.mid.elevation,
+};
+
 export default function CreateScreen() {
   const { user } = useAuth();
   const router = useRouter();
@@ -78,69 +96,73 @@ export default function CreateScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-paper">
-      <ScrollView contentContainerClassName="px-6 pt-10 pb-16">
-        <Text className="text-2xl font-medium text-ink mb-1">New document</Text>
-        <Text className="text-base text-muted mb-10">
-          Choose a format to begin.
-        </Text>
+    <SafeAreaView className="flex-1 bg-canvas" edges={["top"]}>
+      <ScrollView contentContainerClassName="px-5 pb-16 pt-6">
+        <ScreenTitle kicker="Write" title="New document">
+          <Text className="mt-1 font-sans text-[15px] text-content-2">Pick a typography preset, then a format to begin.</Text>
+        </ScreenTitle>
 
-        <Text className="text-sm text-muted mb-2">Typography</Text>
-        <View className="flex-row gap-2 mb-6">
-          {(["novel", "journal", "magazine"] as const).map((value) => (
-            <Pressable
-              key={value}
-              disabled={creating !== null}
-              onPress={() => setPreset(value)}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: value === preset }}
-              className={`border rounded-lg px-3 py-2 ${value === preset ? "border-accent" : "border-border"}`}
-            >
-              <Text className="text-ink capitalize">{value}</Text>
-            </Pressable>
-          ))}
+        <SectionHeader label="Typography preset" />
+        <View className="mt-4 flex-row gap-3" accessibilityRole="radiogroup">
+          {PRESETS.map(({ id, label }) => {
+            const selected = id === preset;
+            return (
+              <Pressable
+                key={id}
+                disabled={creating !== null}
+                onPress={() => setPreset(id)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected, disabled: creating !== null }}
+                accessibilityLabel={`${label} typography`}
+                className={`flex-1 items-center rounded-lg border px-2 pb-3 pt-4 ${selected ? "border-gold bg-state-scheduled-bg" : "border-line bg-surface"}`}
+              >
+                <Text style={{ fontFamily: typeScale[id].display.fontFamily }} className={`text-[30px] leading-[36px] ${selected ? "text-gold" : "text-content"}`}>
+                  Aa
+                </Text>
+                <Text className={`mt-2 font-sans-medium text-[13px] ${selected ? "text-gold" : "text-content"}`}>{label}</Text>
+                <Text className="mt-0.5 font-mono text-[10px] text-content-muted">
+                  {typeScale[id].body.fontSize}px · 1.75
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
-        <View className="gap-4">
+
+        <SectionHeader label="Format" />
+        <View className="mt-4 gap-3">
           {FORMATS.map((fmt) => {
             const isLoading = creating === fmt.id;
-
             return (
               <Pressable
                 key={fmt.id}
                 onPress={() => handleSelect(fmt.id)}
                 disabled={creating !== null}
-                className={[
-                  "flex-row items-center gap-5 p-5 border rounded-2xl",
-                  "border-border bg-paper",
-                  creating === null ? "active:bg-paper-warm" : "opacity-60",
-                ].join(" ")}
+                accessibilityRole="button"
+                accessibilityLabel={`Create a ${fmt.label.toLowerCase()} document. ${fmt.description}`}
+                accessibilityState={{ busy: isLoading, disabled: creating !== null }}
+                className={`flex-row items-center gap-5 rounded-lg border bg-surface p-4 ${isLoading ? "border-gold" : "border-line"} ${creating !== null && !isLoading ? "opacity-50" : ""}`}
               >
-                {/* Page preview */}
-                <View
-                  className="bg-paper-sepia border border-border/60 rounded items-center justify-center flex-shrink-0"
-                  style={{ width: fmt.previewW, height: fmt.previewH }}
-                >
-                  {isLoading ? (
-                    <ActivityIndicator size="small" color="#2D9C8A" />
-                  ) : (
-                    <View className="gap-1 items-center px-2">
-                      <View className="h-1 bg-muted/20 rounded-full" style={{ width: fmt.previewW * 0.6 }} />
-                      <View className="h-1 bg-muted/15 rounded-full" style={{ width: fmt.previewW * 0.5 }} />
-                      <View className="h-1 bg-muted/10 rounded-full" style={{ width: fmt.previewW * 0.55 }} />
-                    </View>
-                  )}
+                <View className="h-[96px] w-[124px] items-center justify-center rounded-md bg-raised">
+                  <View
+                    className="items-center justify-center rounded-[3px] bg-page"
+                    style={{ width: fmt.previewW * 0.85, height: fmt.previewH * 0.85, ...shadow }}
+                  >
+                    {isLoading ? (
+                      <ActivityIndicator size="small" color={brand.oxblood} />
+                    ) : (
+                      <View className="w-full gap-1 px-2">
+                        <View className="h-[3px] w-2/3 rounded-pill bg-[#14110F]/40" />
+                        <View className="h-[2px] w-full rounded-pill bg-[#14110F]/15" />
+                        <View className="h-[2px] w-5/6 rounded-pill bg-[#14110F]/15" />
+                      </View>
+                    )}
+                  </View>
                 </View>
-
-                {/* Labels */}
                 <View className="flex-1">
-                  <Text className="text-base font-medium text-ink">{fmt.label}</Text>
-                  <Text className="text-sm text-muted mt-0.5">{fmt.description}</Text>
+                  <Text className="font-display text-[20px] text-content">{fmt.label}</Text>
+                  <Text className="mt-1 font-sans text-[13px] leading-[19px] text-content-muted">{fmt.description}</Text>
                 </View>
-
-                {/* Chevron */}
-                {!isLoading && (
-                  <Text className="text-muted text-lg">›</Text>
-                )}
+                <Text className="text-[20px] text-content-muted">›</Text>
               </Pressable>
             );
           })}
@@ -152,6 +174,7 @@ export default function CreateScreen() {
 }
 
 function PreviewDocuments({ ownerId }: { ownerId: string }) {
+  const router = useRouter();
   const [documents, setDocuments] = useState<NeonDocumentList>({ items: [], nextCursor: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -218,38 +241,50 @@ function PreviewDocuments({ ownerId }: { ownerId: string }) {
   }
 
   return (
-    <View className="mt-8 gap-2">
-      <Text accessibilityRole="header" className="text-xl font-medium text-ink">Preview documents</Text>
+    <View className="mt-2">
+      <SectionHeader label="Preview documents" {...(!loading ? { count: documents.items.length } : {})} />
       {documents.items.map((document) => (
-        <View key={document.id} className="flex-row items-center gap-2 rounded-xl border border-border pr-2">
-          <Link href={`/editor/${document.id}`} asChild>
-            <Pressable accessibilityRole="link" className="flex-1 rounded-xl px-4 py-3">
-              <Text className="font-medium text-ink">{document.title}</Text>
-              <Text className="text-sm text-muted">
-                {document.pageCount} {document.pageCount === 1 ? "page" : "pages"} · {new Date(document.updatedAt).toLocaleString()}
-              </Text>
-            </Pressable>
-          </Link>
+        <View key={document.id} className="flex-row items-center">
+          <View className="flex-1">
+            <DocumentRow
+              title={document.title}
+              format={document.format}
+              meta={`${document.pageCount} ${document.pageCount === 1 ? "page" : "pages"} · ${relativeTime(document.updatedAt)}`}
+              onPress={() => router.push(`/editor/${document.id}`)}
+            />
+          </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Delete ${document.title}`}
             accessibilityState={{ disabled: deleting !== null }}
             disabled={deleting !== null}
-            className="min-h-11 justify-center rounded px-3"
+            className="min-h-touch min-w-touch items-center justify-center self-stretch border-b border-line pl-2"
             onPress={() => confirmDelete(document)}
           >
-            <Text className="text-accent">{deleting === document.id ? "Deleting…" : "Delete"}</Text>
+            <Text className={`font-sans-medium text-[13px] ${deleting === document.id ? "text-content-muted" : "text-danger"}`}>
+              {deleting === document.id ? "Deleting…" : "Delete"}
+            </Text>
           </Pressable>
         </View>
       ))}
-      {loading && <ActivityIndicator accessibilityLabel="Loading preview documents" />}
-      {error && <Text accessibilityRole="alert" className="text-sm text-accent">Could not load preview documents.</Text>}
-      {!loading && !error && documents.items.length === 0 && <Text className="text-muted">No preview documents yet.</Text>}
+      {loading && (
+        <View className="gap-3 pt-3" accessibilityLabel="Loading preview documents">
+          <Skeleton height={56} rounded="md" />
+          <Skeleton height={56} rounded="md" />
+        </View>
+      )}
+      {error && (
+        <Text accessibilityRole="alert" className="pt-4 font-sans text-[14px] text-danger">
+          Could not load preview documents.
+        </Text>
+      )}
+      {!loading && !error && documents.items.length === 0 && (
+        <Text className="pt-4 font-sans text-[14px] text-content-muted">No preview documents yet.</Text>
+      )}
       {!loading && (error || documents.nextCursor) && (
-        <Pressable accessibilityRole="button" className="self-start p-2"
-          onPress={() => void load(documents.nextCursor ?? undefined)}>
-          <Text className="text-accent">{error ? "Try again" : "Load more documents"}</Text>
-        </Pressable>
+        <View className="items-start pt-3">
+          <Button label={error ? "Try again" : "Load more documents"} variant="ghost" size="sm" onPress={() => void load(documents.nextCursor ?? undefined)} />
+        </View>
       )}
     </View>
   );

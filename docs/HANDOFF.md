@@ -160,3 +160,10 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Chrome and the Android emulator canceled and confirmed deletion, refreshed the list, and confirmed that the other document survived. Chrome also surfaced a stale revision and preserved the pagination cursor and typography preset after deleting from the second page.
 - Solo Harness verified FEAT-023-b1 with three frozen acceptance cases and 39 unit tests. All 175 regression tests passed, along with web, mobile and Functions typechecks and architecture checks.
 - Verification used local Postgres and the demo Firebase emulators with the existing migrations. The hosted preview runtime role needs DELETE on manifest_editor.documents before deployment. Production stays on Firebase Spark.
+
+## FEAT-024 review
+
+- Owners can change typography on existing private Neon preview documents on web and mobile. Preset changes recalculate read time without changing page content, page revisions, word count or writing history.
+- Chrome and the Android emulator changed presets and reopened with Magazine selected. The saved page remained intact in both previews.
+- Solo Harness verified FEAT-024-b1 with three frozen acceptance cases and 40 unit tests. All 179 regression tests passed, along with the web, mobile and Functions typechecks and architecture checks.
+- Verification used local Postgres and the demo Firebase emulators with the existing migrations. Production stays on Firebase Spark.

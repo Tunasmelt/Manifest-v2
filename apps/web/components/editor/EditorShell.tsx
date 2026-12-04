@@ -39,6 +39,8 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
   const [metadataError, setMetadataError] = useState(false);
   const previewTitle = useRef(doc.title);
   const titleSave = useRef<Promise<boolean> | null>(null);
+  const presetSave = useRef<Promise<boolean> | null>(null);
+  const [presetSaving, setPresetSaving] = useState(false);
   const isReturning = useRef(false);
   const [titleStatus, setTitleStatus] = useState<SaveStatus>("saved");
   const [publication, setPublication] = useState<Publication>({
@@ -144,15 +146,34 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
     return () => window.removeEventListener("keydown", onKey);
   }, [preview]);
 
-  async function handlePresetChange(preset: TypographyPreset) {
+  async function savePreset(preset: TypographyPreset) {
     try {
       const result = await updateTypographyPreset(doc.id, preset);
       setMetadataError(Boolean(result.error));
-      if (!result.error) setTypographyPreset(preset);
+      if (result.error) return false;
+      setTypographyPreset(preset);
+      return true;
     } catch {
       setMetadataError(true);
+      return false;
     }
   }
+
+  function handlePresetChange(preset: TypographyPreset) {
+    if (!preview) {
+      void savePreset(preset);
+      return;
+    }
+    if (presetSave.current || isReturning.current) return;
+    setMetadataError(false);
+    setPresetSaving(true);
+    presetSave.current = savePreset(preset).finally(() => {
+      presetSave.current = null;
+      setPresetSaving(false);
+    });
+  }
+
+  const metadataStatus = metadataError ? "error" : titleStatus === "saved" && presetSaving ? "saving" : titleStatus;
 
   return (
     <div
@@ -178,7 +199,8 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
             if (isReturning.current) return;
             isReturning.current = true;
             try {
-              if (await savePreviewTitle()) window.location.assign("/create");
+              const [titleSaved, presetSaved] = await Promise.all([savePreviewTitle(), presetSave.current ?? true]);
+              if (titleSaved && presetSaved) window.location.assign("/create");
             } finally {
               isReturning.current = false;
             }
@@ -224,12 +246,12 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
         />
 
         {/* Typography preset toggle */}
-        {!preview && <TypographyToggle value={typographyPreset} onChange={handlePresetChange} />}
+        <TypographyToggle value={typographyPreset} disabled={presetSaving} onChange={handlePresetChange} />
 
         <Divider />
 
         {/* Save indicator */}
-        <SaveIndicator status={saveStatus === "saved" ? (preview ? titleStatus : metadataError ? "error" : "saved") : saveStatus} />
+        <SaveIndicator status={saveStatus === "saved" ? metadataStatus : saveStatus} />
 
         <Divider />
 
