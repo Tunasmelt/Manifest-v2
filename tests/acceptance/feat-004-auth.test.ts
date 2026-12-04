@@ -1,230 +1,346 @@
-import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { DbError } from "@manifest/db";
-import { claimUsername, readProfile, saveProfileInterests } from "@manifest/db/profiles";
-import { deleteApp as deleteAdminApp, initializeApp as initializeAdminApp, type App } from "firebase-admin/app";
-import { getAuth as getAdminAuth, type Auth as AdminAuth } from "firebase-admin/auth";
-import { getFirestore as getAdminFirestore, type Firestore as AdminFirestore } from "firebase-admin/firestore";
-import { deleteApp, initializeApp, type FirebaseApp } from "firebase/app";
-import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from "firebase/auth";
-import type { Firestore } from "firebase/firestore";
-import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
-import { POST } from "../../apps/web/app/api/auth/session/route";
+import { randomBytes, randomUUID } from "node:crypto";
+import { readdir, readFile, stat } from "node:fs/promises";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { dirname, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { applyMigrations, DbError } from "@manifest/db/sql";
+import { exportJWK, generateKeyPair, SignJWT, type CryptoKey } from "jose";
+import { Pool } from "pg";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import type { Profile } from "@manifest/types";
 import { middleware } from "../../apps/web/middleware";
 import { NextRequest } from "../../apps/web/node_modules/next/server.js";
-import { provisionProfile } from "../../functions/src/auth";
+import { createApiHandler } from "../../functions/neon/api";
+import { createTokenVerifier } from "../../functions/neon/auth";
 
-const authProjectId = "demo-manifest";
-const profileProjectId = "demo-manifest-feat004";
-const authEmulator = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099";
-const firestoreEmulator = process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
-const origin = "http://localhost:3000";
-const password = "local-emulator-test-only";
+const databaseName = "manifest_feat004_test";
+const defaultDatabaseUrl = `postgresql://manifest_test:manifest_test@127.0.0.1:55417/${databaseName}`;
+const loopback = ["localhost", "127.0.0.1"];
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const migrationsDir = resolve(repoRoot, "functions/neon/migrations");
+const kid = "feat004-run-key";
+const temporaryUsername = /^user_[0-9a-f]{24}$/;
+const runTag = randomBytes(3).toString("hex");
 
-let environment: RulesTestEnvironment;
-let profileAdminApp: App;
-let authAdminApp: App;
-let authClientApp: FirebaseApp;
-let adminAuth: AdminAuth;
-let adminDb: AdminFirestore;
-const authUsers = new Set<string>();
+let pool: Pool;
+let jwksServer: Server;
+let issuer: string;
+let jwksUrl: string;
+let signingKey: CryptoKey;
+let outsiderKey: CryptoKey;
+let verify: (token: string) => Promise<{ uid: string; name?: string }>;
+let handler: (request: Request) => Promise<Response>;
 
-function localEndpoint(address: string) {
-  const url = new URL("http://" + address);
-  if (!["localhost", "127.0.0.1"].includes(url.hostname) || !url.port) {
-    throw new Error("Auth acceptance tests require local emulator endpoints");
+async function migrationNames() {
+  return (await readdir(migrationsDir)).filter((name) => name.endsWith(".sql"));
+}
+
+async function resetDatabase() {
+  await pool.query("drop schema if exists manifest cascade");
+  const { rows } = await pool.query<{ table: string | null }>("select to_regclass('manifest_meta.migrations')::text as table");
+  if (rows[0]?.table) {
+    await pool.query("delete from manifest_meta.migrations where name = any($1::text[])", [await migrationNames()]);
   }
-  return { host: url.hostname, port: Number(url.port) };
 }
 
 beforeAll(async () => {
-  localEndpoint(authEmulator);
-  vi.stubEnv("FIREBASE_AUTH_EMULATOR_HOST", authEmulator);
-  vi.stubEnv("FIRESTORE_EMULATOR_HOST", firestoreEmulator);
-  vi.stubEnv("GCLOUD_PROJECT", authProjectId);
-  vi.stubEnv("FIREBASE_PROJECT_ID", authProjectId);
-  vi.stubEnv("NEXT_PUBLIC_FIREBASE_PROJECT_ID", authProjectId);
-
-  environment = await initializeTestEnvironment({
-    projectId: profileProjectId,
-    firestore: {
-      ...localEndpoint(firestoreEmulator),
-      rules: await readFile(new URL("../../firestore.rules", import.meta.url), "utf8"),
-    },
-  });
-  profileAdminApp = initializeAdminApp({ projectId: profileProjectId }, "feat004-profile-admin");
-  authAdminApp = initializeAdminApp({ projectId: authProjectId }, "feat004-auth-admin");
-  authClientApp = initializeApp({ projectId: authProjectId, apiKey: "demo-key" }, "feat004-auth-client");
-  adminDb = getAdminFirestore(profileAdminApp);
-  adminAuth = getAdminAuth(authAdminApp);
-  connectAuthEmulator(getAuth(authClientApp), "http://" + authEmulator, { disableWarnings: true });
-});
-
-afterEach(async () => {
-  await environment?.clearFirestore();
-  if (authUsers.size) {
-    await adminAuth.deleteUsers([...authUsers]);
-    authUsers.clear();
+  const databaseUrl = new URL(process.env.MANIFEST_FEAT004_TEST_DATABASE_URL ?? defaultDatabaseUrl);
+  if (!["postgres:", "postgresql:"].includes(databaseUrl.protocol) ||
+      !loopback.includes(databaseUrl.hostname) || databaseUrl.pathname !== `/${databaseName}` ||
+      databaseUrl.search || databaseUrl.hash) {
+    throw new Error("Auth acceptance tests require the dedicated loopback Postgres test database.");
   }
+
+  const pair = await generateKeyPair("EdDSA", { extractable: true });
+  signingKey = pair.privateKey;
+  outsiderKey = (await generateKeyPair("EdDSA", { extractable: true })).privateKey;
+  const publicJwk = { ...(await exportJWK(pair.publicKey)), kid, alg: "EdDSA", use: "sig" };
+  jwksServer = createServer((request, response) => {
+    if (request.url === "/.well-known/jwks.json") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ keys: [publicJwk] }));
+      return;
+    }
+    response.writeHead(404);
+    response.end();
+  });
+  await new Promise<void>((done) => jwksServer.listen(0, "127.0.0.1", done));
+  const base = `http://127.0.0.1:${(jwksServer.address() as AddressInfo).port}`;
+  issuer = `${base}/neon-auth`;
+  jwksUrl = `${base}/.well-known/jwks.json`;
+
+  pool = new Pool({ connectionString: databaseUrl.toString(), max: 10 });
+  await resetDatabase();
+  await applyMigrations(pool, migrationsDir);
+
+  verify = createTokenVerifier({ jwksUrl, issuer });
+  handler = createApiHandler({ pool, verify });
 });
 
 afterAll(async () => {
-  if (authClientApp) await deleteApp(authClientApp);
-  if (authAdminApp) await deleteAdminApp(authAdminApp);
-  if (profileAdminApp) await deleteAdminApp(profileAdminApp);
-  await environment?.cleanup();
-  vi.unstubAllEnvs();
+  try {
+    if (pool) await resetDatabase();
+  } finally {
+    await Promise.all([
+      pool?.end(),
+      jwksServer && new Promise<void>((done) => jwksServer.close(() => done())),
+    ]);
+  }
 });
 
-function profileFor(uid: string, username: string) {
-  return {
-    id: uid,
-    username,
-    displayName: "Sample Writer",
-    createdAt: "2026-01-01T00:00:00.000Z",
-    interests: null,
-  };
+interface TokenOptions {
+  sub?: string;
+  name?: string;
+  issuer?: string;
+  expiresAt?: number;
+  key?: CryptoKey;
 }
 
-async function seedProfile(uid: string, username: string): Promise<Firestore> {
-  const batch = adminDb.batch();
-  batch.set(adminDb.doc("users/" + uid), profileFor(uid, username));
-  batch.set(adminDb.doc("usernames/" + username), { uid });
-  await batch.commit();
-  return environment.authenticatedContext(uid).firestore() as unknown as Firestore;
+function mint(options: TokenOptions = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  const claims = options.name === undefined ? {} : { name: options.name };
+  return new SignJWT(claims)
+    .setProtectedHeader({ alg: "EdDSA", kid })
+    .setIssuer(options.issuer ?? issuer)
+    .setSubject(options.sub ?? randomUUID())
+    .setIssuedAt(now - 5)
+    .setExpirationTime(options.expiresAt ?? now + 600)
+    .sign(options.key ?? signingKey);
 }
 
-async function createAuthUser() {
-  const user = await adminAuth.createUser({
-    email: randomUUID() + "@example.test",
-    password,
-    displayName: "Emulator Writer",
-  });
-  authUsers.add(user.uid);
-  return user;
-}
-
-async function exchangeSession() {
-  const user = await createAuthUser();
-  const credential = await signInWithEmailAndPassword(getAuth(authClientApp), user.email!, password);
-  const token = await credential.user.getIdToken();
-  const response = await POST(new Request(origin + "/api/auth/session", {
-    method: "POST",
-    headers: { origin, authorization: "Bearer " + token },
+async function call(method: string, path: string, token?: string, body?: unknown) {
+  const headers = new Headers();
+  if (token) headers.set("authorization", `Bearer ${token}`);
+  if (body !== undefined) headers.set("content-type", "application/json");
+  return handler(new Request(`http://localhost${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
   }));
-  return { response, uid: user.uid };
 }
 
-async function outcome(operation: () => Promise<unknown>) {
-  try {
-    await operation();
-    return { ok: true };
-  } catch (error) {
-    return {
-      ok: false,
-      kind: error instanceof DbError ? error.kind : undefined,
-      detail: error instanceof Error ? error.message : String(error),
-    };
+async function profileOf(response: Response): Promise<Profile> {
+  const payload = await response.json() as { data?: Profile };
+  expect(response.status, JSON.stringify(payload)).toBe(200);
+  expect(payload.data).toBeDefined();
+  return payload.data!;
+}
+
+async function newUser(name?: string) {
+  const sub = randomUUID();
+  const token = await mint({ sub, name });
+  const profile = await profileOf(await call("GET", "/v1/me", token));
+  return { sub, token, profile };
+}
+
+async function rowCount(sql: string, params: unknown[]) {
+  const { rows } = await pool.query<{ count: string }>(sql, params);
+  return Number(rows[0].count);
+}
+
+function claimable(prefix: string) {
+  return `${prefix}_${runTag}`;
+}
+
+it("[REQ-097.a] a token signed by a JWKS key with the configured issuer and unexpired exp is accepted and identifies the user by sub", async () => {
+  const sub = randomUUID();
+  const token = await mint({ sub, name: "Ada Writer" });
+  expect(await verify(token)).toMatchObject({ uid: sub, name: "Ada Writer" });
+  const profile = await profileOf(await call("GET", "/v1/me", token));
+  expect(profile.id).toBe(sub);
+});
+
+it("[REQ-097.b] missing, expired, other-issuer and outside-JWKS tokens each get 401 and create no profile", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const cases: { label: string; sub: string; token?: string }[] = [];
+  const missing = randomUUID();
+  cases.push({ label: "missing", sub: missing });
+  for (const [label, options] of [
+    ["expired", { expiresAt: now - 120 }],
+    ["other issuer", { issuer: "http://127.0.0.1:1/other-auth" }],
+    ["outside JWKS", { key: outsiderKey }],
+  ] as const) {
+    const sub = randomUUID();
+    cases.push({ label, sub, token: await mint({ sub, ...options }) });
   }
-}
 
-function expectLoginRedirect(response: Response) {
+  for (const entry of cases) {
+    const response = await call("GET", "/v1/me", entry.token);
+    const body = await response.json() as { error?: unknown };
+    expect(response.status, entry.label).toBe(401);
+    expect(typeof body.error, entry.label).toBe("string");
+    expect(await rowCount("select count(*) from manifest.profiles where id = $1", [entry.sub]), entry.label).toBe(0);
+  }
+  for (const entry of cases.filter((item) => item.token)) {
+    await expect(verify(entry.token!), entry.label).rejects.toMatchObject({ kind: "forbidden" });
+  }
+});
+
+it("[REQ-015.a] the first GET /v1/me creates a profile with a temporary username and display name; a repeat returns the same profile", async () => {
+  const named = await newUser("Ada Writer");
+  expect(named.profile).toMatchObject({ id: named.sub, displayName: "Ada Writer" });
+  expect(named.profile.username).toMatch(temporaryUsername);
+  expect(await profileOf(await call("GET", "/v1/me", named.token))).toEqual(named.profile);
+  expect(await rowCount("select count(*) from manifest.profiles where id = $1", [named.sub])).toBe(1);
+
+  const unnamed = await newUser();
+  expect(unnamed.profile).toMatchObject({ id: unnamed.sub, displayName: "New writer" });
+  expect(unnamed.profile.username).toMatch(temporaryUsername);
+  expect(unnamed.profile.username).not.toBe(named.profile.username);
+});
+
+it("[REQ-016.a] claiming a free username replaces the temporary username and frees the temporary one", async () => {
+  const user = await newUser("Ada Writer");
+  const temporary = user.profile.username;
+  const chosen = claimable("ada");
+  const claimed = await profileOf(await call("PUT", "/v1/me/username", user.token, { username: chosen }));
+  expect(claimed).toMatchObject({ id: user.sub, username: chosen });
+  expect((await profileOf(await call("GET", "/v1/me", user.token))).username).toBe(chosen);
+  expect(await rowCount("select count(*) from manifest.profiles where username = $1", [temporary])).toBe(0);
+});
+
+it("[REQ-016.b] claiming a username another profile holds returns 409 and leaves both profiles unchanged", async () => {
+  const holder = await newUser("Holder");
+  const taken = claimable("taken");
+  await profileOf(await call("PUT", "/v1/me/username", holder.token, { username: taken }));
+  const claimant = await newUser("Claimant");
+
+  const response = await call("PUT", "/v1/me/username", claimant.token, { username: taken });
+  expect(response.status).toBe(409);
+  expect(await profileOf(await call("GET", "/v1/me", claimant.token))).toEqual(claimant.profile);
+  expect((await profileOf(await call("GET", "/v1/me", holder.token))).username).toBe(taken);
+});
+
+it("[REQ-016.c] the database rejects reserved, non-temporary user_ and malformed usernames written with direct SQL", async () => {
+  async function insert(username: string) {
+    try {
+      await pool.query(
+        "insert into manifest.profiles (id, username, display_name, created_at) values ($1, $2, $3, now())",
+        [randomUUID(), username, "Direct writer"]);
+      return { ok: true as const };
+    } catch (error) {
+      const failure = DbError.from(error);
+      return { ok: false as const, code: failure.code, kind: failure.kind, detail: failure.message };
+    }
+  }
+
+  for (const username of ["admin", "editor", "user_bob", "ab", "Bad-Name", "a".repeat(31)]) {
+    expect(await insert(username), username).toMatchObject({ ok: false, code: "23514", kind: "invalid" });
+  }
+  expect(await insert("user_" + randomBytes(12).toString("hex"))).toEqual({ ok: true });
+});
+
+it("[REQ-016.d] PUT /v1/me/interests saves interests without duplicates and GET /v1/me reads them back", async () => {
+  const user = await newUser("Reader");
+  const response = await call("PUT", "/v1/me/interests", user.token, { interests: ["fiction", "poetry", "fiction"] });
+  expect(response.status).toBe(200);
+  const interests = (await profileOf(await call("GET", "/v1/me", user.token))).interests;
+  expect([...(interests ?? [])].sort()).toEqual(["fiction", "poetry"]);
+});
+
+it("[REQ-017.b] a signed-out app request is redirected with the original path and query", async () => {
+  const origin = "http://localhost:3000";
+  const response = await middleware(new NextRequest(`${origin}/studio?tab=drafts&order=recent`));
   expect(response.status).toBeGreaterThanOrEqual(300);
   expect(response.status).toBeLessThan(400);
   const location = new URL(response.headers.get("location") ?? "/", origin);
   expect(location.origin).toBe(origin);
   expect(location.pathname).toBe("/login");
   expect(location.searchParams.get("next")).toBe("/studio?tab=drafts&order=recent");
-}
-
-it("[REQ-015.a] provisions a profile and temporary username for a new Auth user", async () => {
-  const user = await createAuthUser();
-  const created = await outcome(() => provisionProfile(user, adminDb));
-  expect(created).toEqual({ ok: true });
-  const profile = await adminDb.doc("users/" + user.uid).get();
-  expect(profile.data()).toMatchObject({
-    id: user.uid,
-    username: expect.stringMatching(/^user_[a-z0-9_]+$/),
-    displayName: "Emulator Writer",
-  });
-  const username = profile.get("username") as string;
-  expect((await adminDb.doc("usernames/" + username).get()).data()).toEqual({ uid: user.uid });
-  await provisionProfile(user, adminDb);
-  expect((await adminDb.doc("users/" + user.uid).get()).get("username")).toBe(username);
 });
 
-it("[REQ-016.a] a username claim sets the profile and releases the temporary reservation", async () => {
-  const db = await seedProfile("alice", "user_alice");
-  expect(await outcome(() => claimUsername(db, "alice", "alice_writes"))).toEqual({ ok: true });
-  expect((await readProfile(db, "alice")).username).toBe("alice_writes");
-  expect((await adminDb.doc("usernames/alice_writes").get()).data()).toEqual({ uid: "alice" });
-  expect((await adminDb.doc("usernames/user_alice").get()).exists).toBe(false);
+it("[EC-1] two users claiming the same username at once: exactly one succeeds and the other gets 409", async () => {
+  const [first, second] = await Promise.all([newUser("First"), newUser("Second")]);
+  const contested = claimable("shared");
+  const responses = await Promise.all([first, second].map((user) =>
+    call("PUT", "/v1/me/username", user.token, { username: contested })));
+  expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+  const holders = await pool.query<{ id: string }>("select id from manifest.profiles where username = $1", [contested]);
+  expect(holders.rows).toHaveLength(1);
+  const loser = holders.rows[0].id === first.sub ? second : first;
+  expect((await profileOf(await call("GET", "/v1/me", loser.token))).username).toBe(loser.profile.username);
 });
 
-it("[REQ-016.b] a taken username reports a conflict and preserves both profiles", async () => {
-  const db = await seedProfile("alice", "user_alice");
-  await seedProfile("bob", "writers_club");
-  expect(await outcome(() => claimUsername(db, "alice", "writers_club"))).toMatchObject({
-    ok: false,
-    kind: "conflict",
-  });
-  expect((await adminDb.doc("users/alice").get()).get("username")).toBe("user_alice");
-  expect((await adminDb.doc("usernames/writers_club").get()).data()).toEqual({ uid: "bob" });
-  expect((await adminDb.doc("usernames/user_alice").get()).data()).toEqual({ uid: "alice" });
+it("[EC-2] concurrent first requests from one user create exactly one profile", async () => {
+  const sub = randomUUID();
+  const token = await mint({ sub, name: "Racer" });
+  const profiles = await Promise.all(Array.from({ length: 6 }, async () => profileOf(await call("GET", "/v1/me", token))));
+  expect(new Set(profiles.map((profile) => profile.username)).size).toBe(1);
+  expect(await rowCount("select count(*) from manifest.profiles where id = $1", [sub])).toBe(1);
 });
 
-it("[REQ-016.c] saved interests are read back on the profile", async () => {
-  const db = await seedProfile("alice", "alice_writes");
-  const interests = ["fiction", "poetry"];
-  expect(await outcome(() => saveProfileInterests(db, "alice", interests))).toEqual({ ok: true });
-  expect(await readProfile(db, "alice")).toMatchObject({ interests });
+it("[EC-3] a profile that already has a claimed username cannot claim another (409)", async () => {
+  const user = await newUser("Settled");
+  const first = claimable("first");
+  await profileOf(await call("PUT", "/v1/me/username", user.token, { username: first }));
+  const response = await call("PUT", "/v1/me/username", user.token, { username: claimable("second") });
+  expect(response.status).toBe(409);
+  expect((await profileOf(await call("GET", "/v1/me", user.token))).username).toBe(first);
 });
 
-it("[REQ-017.a] an emulator ID token is exchanged for an HTTP-only session cookie", async () => {
-  const { response, uid } = await exchangeSession();
-  expect(response.ok).toBe(true);
-  const header = response.headers.get("set-cookie") ?? "";
-  expect(header).toMatch(/(?:^|,\s*)__session=[^;]+/);
-  expect(header).toMatch(/(?:^|;\s*)HttpOnly(?:;|$)/i);
-  const cookie = header.match(/(?:^|,\s*)__session=([^;]+)/)?.[1] ?? "";
-  expect(await adminAuth.verifySessionCookie(decodeURIComponent(cookie))).toMatchObject({ uid });
-});
+it("[ISS-1] Neon auth, API and profile modules and the web middleware do not import Firebase", async () => {
+  const patterns = [
+    /\b(?:import|export)\s[^;]*?\bfrom\s*["']([^"']+)["']/g,
+    /\bimport\s*["']([^"']+)["']/g,
+    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
+    /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
+  ];
+  const serverDir = resolve(repoRoot, "apps/web/lib/server");
+  const firebaseModule = resolve(serverDir, "firebase");
 
-it("[REQ-017.b] a signed-out app request is redirected with the original path and query", async () => {
-  const request = new NextRequest(origin + "/studio?tab=drafts&order=recent");
-  expectLoginRedirect(await middleware(request));
-});
-
-it("[EC-1] concurrent claims have one winner and preserve the losing profile", async () => {
-  const dbs = await Promise.all([seedProfile("alice", "user_alice"), seedProfile("bob", "user_bob")]);
-  const claims = await Promise.all(
-    ["alice", "bob"].map((uid, index) => outcome(() => claimUsername(dbs[index], uid, "shared_pen"))),
-  );
-  expect(claims.filter((claim) => claim.ok)).toHaveLength(1);
-  expect(claims.find((claim) => !claim.ok)).toMatchObject({ kind: "conflict" });
-  const winner = claims[0].ok ? "alice" : "bob";
-  const loser = winner === "alice" ? "bob" : "alice";
-  expect((await adminDb.doc("usernames/shared_pen").get()).data()).toEqual({ uid: winner });
-  expect((await adminDb.doc("usernames/user_" + winner).get()).exists).toBe(false);
-  expect((await adminDb.doc("users/" + loser).get()).get("username")).toBe("user_" + loser);
-});
-
-it("[EC-2] malformed and expired session cookies are treated as signed out", async () => {
-  const appUrl = origin + "/studio?tab=drafts&order=recent";
-  const invalid = new NextRequest(appUrl, { headers: { cookie: "__session=not-a-session" } });
-  expectLoginRedirect(await middleware(invalid));
-
-  const { response } = await exchangeSession();
-  expect(response.ok).toBe(true);
-  const cookie = response.headers.get("set-cookie")?.match(/(?:^|,\s*)__session=([^;]+)/)?.[1] ?? "";
-  expect(cookie).not.toBe("");
-  const session = await adminAuth.verifySessionCookie(decodeURIComponent(cookie));
-  vi.setSystemTime(new Date((session.exp + 60) * 1000));
-  try {
-    const expired = new NextRequest(appUrl, { headers: { cookie: "__session=" + cookie } });
-    expectLoginRedirect(await middleware(expired));
-  } finally {
-    vi.useRealTimers();
+  async function existing(path: string) {
+    try {
+      return (await stat(path)).isFile();
+    } catch {
+      return false;
+    }
   }
+  async function resolveModule(from: string, specifier: string) {
+    const base = resolve(dirname(from), specifier);
+    for (const candidate of [base, base + ".ts", base + ".tsx", resolve(base, "index.ts"), resolve(base, "index.tsx")]) {
+      if (await existing(candidate)) return candidate;
+    }
+    return undefined;
+  }
+  async function specifiersOf(file: string) {
+    const text = await readFile(file, "utf8");
+    return [...new Set(patterns.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => match[1])))];
+  }
+  const show = (file: string) => relative(repoRoot, file).replace(/\\/g, "/");
+  const isFirebase = (specifier: string) => /^(?:@firebase\/|firebase(?:-admin)?(?:\/|$))/.test(specifier);
+
+  const offending: string[] = [];
+  const neonFiles = ["functions/neon/auth.ts", "functions/neon/api.ts", "functions/neon/profiles.ts"]
+    .map((path) => resolve(repoRoot, path));
+  for (const file of neonFiles) {
+    if (!(await existing(file))) continue;
+    for (const specifier of await specifiersOf(file)) {
+      if (isFirebase(specifier)) offending.push(`${show(file)}: ${specifier}`);
+    }
+  }
+
+  const middlewareFile = resolve(repoRoot, "apps/web/middleware.ts");
+  for (const specifier of await specifiersOf(middlewareFile)) {
+    if (isFirebase(specifier)) {
+      offending.push(`${show(middlewareFile)}: ${specifier}`);
+      continue;
+    }
+    if (!specifier.startsWith(".")) continue;
+    const target = resolve(dirname(middlewareFile), specifier);
+    if (target === firebaseModule || target.startsWith(firebaseModule + ".")) {
+      offending.push(`${show(middlewareFile)}: ${specifier}`);
+    }
+    const inServer = relative(serverDir, target);
+    if (inServer.startsWith("..")) continue;
+    const resolved = await resolveModule(middlewareFile, specifier);
+    if (!resolved) continue;
+    for (const nested of await specifiersOf(resolved)) {
+      const nestedTarget = nested.startsWith(".") ? resolve(dirname(resolved), nested) : undefined;
+      if (isFirebase(nested) || (nestedTarget && (nestedTarget === firebaseModule || nestedTarget.startsWith(firebaseModule + ".")))) {
+        offending.push(`${show(resolved)}: ${nested}`);
+      }
+    }
+  }
+  expect(offending).toEqual([]);
 });
