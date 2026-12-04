@@ -5,8 +5,8 @@ import { currentAccount } from "@/lib/server/auth";
 import { webNeonEditor } from "@/lib/server/neon-editor";
 import { DbError } from "../../../../../../packages/db/src/errors";
 
-// FEAT-017: the editor opens documents through the Neon editor only. Collaborators, draft links,
-// publishing, image zones and polls stay hidden until their Phase 8 steps.
+// FEAT-005/FEAT-017: the editor opens documents through the Neon editor only. The full canvas
+// (text, image zone, quote, highlight) is on; EditorShell keeps later Phase 8 features hidden.
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -28,19 +28,13 @@ export default async function EditorPage({ params }: Props) {
     <EditorShell
       key={`${account.uid}:${id}`}
       viewerUid={"neon:" + account.uid}
-      preview
       document={{
         id: document.id,
         title: document.title,
         format: document.format,
         typography_preset: document.typographyPreset,
-        content_state: document.contentState,
-        scheduled_publish_at: document.scheduledPublishAt ?? null,
-        draft_token: null,
-        published_at: document.publishedAt ?? null,
       }}
       initialPages={pages}
-      canPublish={false}
     />
   );
 }

@@ -8,19 +8,14 @@ import { updateDocumentTitle, updateTypographyPreset } from "@/lib/actions/docum
 import { SaveIndicator } from "@/components/editor/SaveIndicator";
 import { TypographyToggle } from "@/components/editor/TypographyToggle";
 import { FormatBadge } from "@/components/editor/FormatBadge";
-import { ContentStateToggle } from "@/components/editor/ContentStateToggle";
-import type { ComponentProps } from "react";
-import { CollaboratorPanel } from "./CollaboratorPanel";
-import { PublishModal } from "@/components/editor/PublishModal";
-import { FocusMode } from "@/components/editor/FocusMode";
 import { Canvas } from "@/components/editor/canvas/Canvas";
 import { PageSidebar } from "@/components/editor/sidebar/PageSidebar";
-import { PollCreator } from "@/components/editor/PollCreator";
-import { loadFocusStreak } from "@/lib/actions/writing";
 import type { CanvasContent } from "@manifest/types";
-import type { Publication } from "@manifest/db/publish";
 
-type Document = Pick<DocumentView, "id" | "title" | "content_state" | "scheduled_publish_at" | "format" | "typography_preset" | "draft_token"> & { published_at?: string | null };
+// FEAT-005 (ADR-008): the editor reads and writes through the Neon editor only. Publishing,
+// collaborators, focus mode and polls stay hidden here until their Phase 8 steps.
+
+type Document = Pick<DocumentView, "id" | "title" | "format" | "typography_preset">;
 type Page = { id: string; position: number; content: unknown; updatedAt?: string };
 type TypographyPreset = NonNullable<Document["typography_preset"]>;
 
@@ -28,36 +23,21 @@ type Props = {
   document: Document;
   viewerUid: string;
   initialPages: Page[];
-  canPublish?: boolean;
-  preview?: boolean;
-  collaborators?: ComponentProps<typeof CollaboratorPanel>["initial"];
 };
 
-export function EditorShell({ document: doc, viewerUid, initialPages, canPublish = true, preview = false, collaborators }: Props) {
-  const [title, setTitle]               = useState(doc.title);
-  const titleRef                        = useRef<string | null>(doc.title);
-  const [metadataError, setMetadataError] = useState(false);
-  const previewTitle = useRef(doc.title);
+export function EditorShell({ document: doc, viewerUid, initialPages }: Props) {
+  const [title, setTitle] = useState(doc.title);
+  const savedTitle = useRef<string | null>(doc.title);
+  const latestTitle = useRef(doc.title);
   const titleSave = useRef<Promise<boolean> | null>(null);
   const presetSave = useRef<Promise<boolean> | null>(null);
   const [presetSaving, setPresetSaving] = useState(false);
+  const [metadataError, setMetadataError] = useState(false);
   const isReturning = useRef(false);
   const [titleStatus, setTitleStatus] = useState<SaveStatus>("saved");
-  const [publication, setPublication] = useState<Publication>({
-    contentState: doc.content_state,
-    draftToken: doc.draft_token,
-    scheduledPublishAt: doc.scheduled_publish_at,
-    publishedAt: doc.published_at ?? null,
-  });
-  const { contentState, draftToken, scheduledPublishAt: scheduledAt } = publication;
-  const [showPublishModal, setShowPublishModal] = useState(false);
-  const [focusMode, setFocusMode]               = useState(false);
-  const [streak, setStreak]                     = useState(0);
 
-  const { setDocument, setPages, setTypographyPreset, typographyPreset, saveStatus, pages } =
-    useEditorStore();
+  const { setDocument, setPages, setTypographyPreset, typographyPreset, saveStatus, reset } = useEditorStore();
 
-  const { reset } = useEditorStore();
   useEffect(() => {
     reset();
     setDocument(doc.id, doc.format);
@@ -73,23 +53,23 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const savePreviewTitle = useCallback(() => {
+  const saveTitle = useCallback(() => {
     if (titleSave.current) return titleSave.current;
-    if (previewTitle.current === titleRef.current) return Promise.resolve(true);
+    if (latestTitle.current === savedTitle.current) return Promise.resolve(true);
 
     async function saveLatest() {
-      while (previewTitle.current !== titleRef.current) {
-        const submitted = previewTitle.current;
+      while (latestTitle.current !== savedTitle.current) {
+        const submitted = latestTitle.current;
         const result = await updateDocumentTitle(doc.id, submitted).catch(() => null);
         if (!result || !("title" in result) || result.title === undefined) {
-          titleRef.current = null;
-          if (previewTitle.current !== submitted) continue;
+          savedTitle.current = null;
+          if (latestTitle.current !== submitted) continue;
           setTitleStatus("error");
           return false;
         }
-        titleRef.current = result.title;
-        if (previewTitle.current === submitted) {
-          previewTitle.current = result.title;
+        savedTitle.current = result.title;
+        if (latestTitle.current === submitted) {
+          latestTitle.current = result.title;
           setTitle(result.title);
         }
       }
@@ -104,47 +84,12 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
 
   // Debounced title autosave (2 s)
   useEffect(() => {
-    if (title === titleRef.current) return;
-    const t = setTimeout(async () => {
-      if (preview) {
-        await savePreviewTitle();
-        return;
-      }
-      try {
-        const result = await updateDocumentTitle(doc.id, title);
-        setMetadataError(Boolean(result.error));
-        if (!result.error) titleRef.current = title;
-      } catch {
-        setMetadataError(true);
-      }
-    }, 2000);
+    if (title === savedTitle.current) return;
+    const t = setTimeout(() => { void saveTitle(); }, 2000);
     return () => clearTimeout(t);
-  }, [title, doc.id, preview, savePreviewTitle]);
+  }, [title, saveTitle]);
 
   useAutosave(doc.id, viewerUid);
-
-  useEffect(() => {
-    if (preview || !focusMode) return;
-    let active = true;
-    void loadFocusStreak(Intl.DateTimeFormat().resolvedOptions().timeZone).then(
-      (count) => { if (active) setStreak(count); },
-      (error) => { console.error("Unable to load the writing streak", error); },
-    );
-    return () => { active = false; };
-  }, [focusMode, preview]);
-
-  // Keyboard shortcut: Ctrl/Cmd+Shift+F → toggle focus mode
-  useEffect(() => {
-    if (preview) return;
-    function onKey(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "F") {
-        e.preventDefault();
-        setFocusMode((f) => !f);
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [preview]);
 
   async function savePreset(preset: TypographyPreset) {
     try {
@@ -160,10 +105,6 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
   }
 
   function handlePresetChange(preset: TypographyPreset) {
-    if (!preview) {
-      void savePreset(preset);
-      return;
-    }
     if (presetSave.current || isReturning.current) return;
     setMetadataError(false);
     setPresetSaving(true);
@@ -171,6 +112,19 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
       presetSave.current = null;
       setPresetSaving(false);
     });
+  }
+
+  async function handleBack(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (isReturning.current) return;
+    isReturning.current = true;
+    try {
+      const [titleSaved, presetSaved] = await Promise.all([saveTitle(), presetSave.current ?? true]);
+      if (titleSaved && presetSaved) window.location.assign("/create");
+    } finally {
+      isReturning.current = false;
+    }
   }
 
   const metadataStatus = metadataError ? "error" : titleStatus === "saved" && presetSaving ? "saving" : titleStatus;
@@ -190,21 +144,10 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
         }}
       >
 
-        {/* Back */}
+        {/* Back — flushes title and preset saves first */}
         <a
-          href={preview ? "/create" : "/explore"}
-          onClick={preview ? async (event) => {
-            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            if (isReturning.current) return;
-            isReturning.current = true;
-            try {
-              const [titleSaved, presetSaved] = await Promise.all([savePreviewTitle(), presetSave.current ?? true]);
-              if (titleSaved && presetSaved) window.location.assign("/create");
-            } finally {
-              isReturning.current = false;
-            }
-          } : undefined}
+          href="/create"
+          onClick={handleBack}
           className="flex items-center gap-1 transition-colors shrink-0 mr-1"
           style={{ color: "#8A8275", fontFamily: "var(--font-sans)", fontSize: 13, textDecoration: "none" }}
           onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = "#F2EDE3")}
@@ -227,12 +170,9 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
           onChange={(e) => {
             const nextTitle = e.target.value;
             setTitle(nextTitle);
-            if (preview) {
-              previewTitle.current = nextTitle;
-              if (!titleSave.current) setTitleStatus(nextTitle === titleRef.current ? "saved" : "unsaved");
-            }
+            latestTitle.current = nextTitle;
+            if (!titleSave.current) setTitleStatus(nextTitle === savedTitle.current ? "saved" : "unsaved");
           }}
-
           placeholder="Untitled"
           maxLength={120}
           spellCheck={false}
@@ -252,147 +192,19 @@ export function EditorShell({ document: doc, viewerUid, initialPages, canPublish
 
         {/* Save indicator */}
         <SaveIndicator status={saveStatus === "saved" ? metadataStatus : saveStatus} />
-
-        <Divider />
-
-        {collaborators && <CollaboratorPanel documentId={doc.id} initial={collaborators} />}
-        {canPublish && (
-          <>
-            {/* Publish modal trigger */}
-            <button
-              onClick={() => setShowPublishModal(true)}
-              style={{
-                display: "flex", alignItems: "center", gap: 5,
-                padding: "4px 10px", borderRadius: 8,
-                fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.08em",
-                color: "#5C5648", background: "transparent", border: "0.5px solid #332C25",
-                cursor: "pointer", transition: "color 0.1s, background 0.1s",
-              }}
-              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = "#26211C"; (e.currentTarget as HTMLElement).style.color = "#C4BBA9"; }}
-              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = "transparent"; (e.currentTarget as HTMLElement).style.color = "#5C5648"; }}
-            >
-              {scheduledAt ? "⏱ Scheduled" : "Publish"}
-            </button>
-
-            {/* State pill */}
-            <ContentStateToggle
-              documentId={doc.id}
-              state={contentState}
-              draftToken={draftToken}
-              scheduledAt={scheduledAt}
-              onPublicationChange={setPublication}
-            />
-          </>
-        )}
-
-        {/* Focus mode */}
-        {!preview && <button
-          onClick={() => setFocusMode(true)}
-          title="Focus mode (⌘⇧F)"
-          style={{
-            display: "flex", alignItems: "center", gap: 5,
-            padding: "4px 10px", borderRadius: 8,
-            fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.08em",
-            color: "#5C5648", background: "transparent", border: "0.5px solid #332C25",
-            cursor: "pointer", transition: "color 0.1s, background 0.1s",
-          }}
-          onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = "#26211C"; (e.currentTarget as HTMLElement).style.color = "#D4A24C"; }}
-          onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = "transparent"; (e.currentTarget as HTMLElement).style.color = "#5C5648"; }}
-        >
-          ✦ Focus
-        </button>}
-
-        {/* Preview */}
-        {!preview && <a
-          href={`/read/${doc.id}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="ml-1 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors shrink-0"
-          style={{
-            fontFamily: "var(--font-sans)",
-            color:      "#8A8275",
-            border:     "1px solid #332C25",
-            background: "transparent",
-            textDecoration: "none",
-          }}
-          onMouseEnter={(e) => {
-            (e.currentTarget as HTMLElement).style.background = "#26211C";
-            (e.currentTarget as HTMLElement).style.color = "#F2EDE3";
-          }}
-          onMouseLeave={(e) => {
-            (e.currentTarget as HTMLElement).style.background = "transparent";
-            (e.currentTarget as HTMLElement).style.color = "#8A8275";
-          }}
-        >
-          Preview
-        </a>}
       </header>
 
-      {/* ══ Body: page sidebar + canvas + polls panel ═══════════════════════ */}
+      {/* ══ Body: page sidebar + canvas ═════════════════════════════════════ */}
       <div className="flex flex-1 overflow-hidden">
-        <PageSidebar format={doc.format} documentId={doc.id} preview={preview} />
+        <PageSidebar format={doc.format} documentId={doc.id} />
         <div className="flex-1 overflow-hidden">
           <Canvas
             format={doc.format}
             typographyPreset={typographyPreset}
             documentId={doc.id}
-            textOnly={preview}
           />
         </div>
-
-        {canPublish && showPublishModal && (
-          <PublishModal
-            documentId={doc.id}
-            state={contentState}
-            draftToken={draftToken}
-            scheduledAt={scheduledAt}
-            onPublicationChange={setPublication}
-            onClose={() => setShowPublishModal(false)}
-          />
-        )}
-
-        {/* Polls sidebar — only visible when doc is draft or public */}
-        {canPublish && (contentState === "draft" || contentState === "public") && (
-          <aside
-            style={{
-              width:       220,
-              background:  "#1C1815",
-              borderLeft:  "1px solid #332C25",
-              overflowY:   "auto",
-              flexShrink:  0,
-              padding:     "14px 12px",
-            }}
-          >
-            <p
-              style={{
-                fontFamily:    "var(--font-mono)",
-                fontSize:      9.5,
-                letterSpacing: "0.14em",
-                textTransform: "uppercase",
-                color:         "#5C5648",
-                marginBottom:  10,
-              }}
-            >
-              Reader Polls
-            </p>
-            <PollCreator
-              documentId={doc.id}
-              pageCount={pages.length}
-            />
-          </aside>
-        )}
       </div>
-
-      {/* ══ Focus mode overlay ══════════════════════════════════════════════ */}
-      {focusMode && (
-        <FocusMode
-          documentId={doc.id}
-          format={doc.format}
-          typographyPreset={typographyPreset}
-          streak={streak}
-          onExit={() => setFocusMode(false)}
-        />
-      )}
     </div>
   );
 }
