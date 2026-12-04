@@ -36,7 +36,10 @@ People sign up and sign in on web and mobile with email/password or Google throu
 - `functions/neon/auth.ts` exports `createTokenVerifier({ jwksUrl, issuer })`, which returns `verify(token)` resolving to `{ uid, name? }` (`uid` is the token `sub`) or rejecting with a `DbError` of kind `forbidden`. It uses `jose` with the remote JWKS and requires `exp`.
 - `functions/neon/api.ts` exports `createApiHandler({ pool, verify })`, a Web `Request` → `Response` handler. It reads `Authorization: Bearer <token>`, returns 401 JSON `{ error }` when verification fails, and routes `GET /v1/me`, `PUT /v1/me/username` (`{ username }`) and `PUT /v1/me/interests` (`{ interests: string[] }`). Success bodies are `{ data: Profile }` using the `Profile` type from `@manifest/types`. `DbError` kinds map to 400, 403, 404, 409 and 503.
 - `functions/neon/migrations/` holds the API's numbered migrations, applied with `applyMigrations` from `@manifest/db/sql`. `0001-profiles.sql` creates `manifest.profiles` (`id` = Neon Auth user ID, `username` unique, `display_name`, `interests`, `created_at`) with the username rules as a check constraint. Reserved names: admin, manifest, support, help, api, www, static, explore, create, read, editor. A temporary username is `user_` followed by 24 lowercase hex characters derived from the user ID.
-- Web keeps `apps/web/middleware.ts` as the route guard; it treats a request without a Neon Auth session as signed out without any network call. `apps/web/lib/server/auth.ts` reads the Neon Auth access token from `Authorization: Bearer` or the `manifest_session` cookie, verifies it with `NEON_AUTH_JWKS_URL` and issuer `NEON_AUTH_BASE_URL`, and treats any failure as signed out. Web server code forwards the token to the API at `MANIFEST_API_URL`. Access tokens last 15 minutes, so the sign-in screens under REQ-017.c must refresh the cookie.
+- Web runs Next 16 and uses Neon's Next SDK `@neon/auth` (ADR-008). `apps/web/lib/auth/server.ts` exports `auth = createNeonAuth({ baseUrl: NEON_AUTH_BASE_URL, cookies: { secret: NEON_AUTH_COOKIE_SECRET } })` from `@neon/auth/next/server`; `apps/web/app/api/auth/[...path]/route.ts` exports `auth.handler()`; `apps/web/lib/auth/client.ts` exports `authClient = createAuthClient()` from `@neon/auth/next` with no arguments. Do not pass plugins, call `betterAuth()`, or run Better Auth migrations.
+- Web keeps `apps/web/middleware.ts` as the route guard (REQ-017.b imports it; `auth.middleware()` is not used). `/api/auth/**` is public. A request with no `Authorization: Bearer` and no Neon Auth session cookie is signed out without any network call. `apps/web/lib/server/auth.ts` takes the token from `Authorization: Bearer`, or else from `auth.token()` when a Neon Auth session cookie is present, verifies it with `NEON_AUTH_JWKS_URL`, algorithm EdDSA and issuer = the origin of `NEON_AUTH_BASE_URL` (Neon Auth tokens carry the Auth host origin as `iss`, without the `/neondb/auth` path; run-checked 2026-12-04), and treats any failure as signed out. Web server code, including `app/(app)/layout.tsx` and the onboarding server actions in `lib/actions/profile.ts`, reads the account and profile through this module and forwards the token to the API at `MANIFEST_API_URL`; none of them imports Firebase.
+- Web screens: sign-up uses `authClient.signUp.email({ email, password, name })`, login `authClient.signIn.email`, Google `authClient.signIn.social({ provider: "google", callbackURL })` with a same-origin callback that keeps `next`, sign-out `authClient.signOut()`. Forgot-password uses the email OTP reset (`emailOtp.sendVerificationOtp` with type `forget-password`, then `emailOtp.resetPassword`), because reset links need custom SMTP. Errors show the SDK's message (wrong password reads as invalid credentials). The Firebase session route `app/api/auth/session` and callback `app/auth/callback` are removed.
+- `functions/neon/api-entry.ts` is the Neon Function entry for the API: `export default { fetch }` built from `createApiHandler` with a pool on `DATABASE_URL` and `createTokenVerifier({ jwksUrl: NEON_AUTH_JWKS_URL, issuer: origin of NEON_AUTH_BASE_URL })`. It applies `functions/neon/migrations` with `applyMigrations` before serving.
 - Mobile uses the Better Auth Expo client against the Neon Auth base URL with session storage in `expo-secure-store`. Whether Managed Better Auth accepts the Expo plugin unchanged is checked under REQ-018.a.
 - Tests use the disposable loopback Postgres database `manifest_feat004_test` on port 55417 with the `manifest_test` role and password, and a local JWKS served over loopback HTTP with an EdDSA key generated per run.
 
@@ -46,8 +49,20 @@ People sign up and sign in on web and mobile with email/password or Google throu
 - functions/neon/profiles.ts (planned)
 - functions/neon/migrations/0001-profiles.sql (planned)
 - functions/package.json
+- functions/neon/api-entry.ts (planned)
 - apps/web/middleware.ts
-- apps/web/lib/server/auth.ts (planned)
+- apps/web/lib/server/auth.ts
+- apps/web/lib/auth/server.ts (planned)
+- apps/web/lib/auth/client.ts (planned)
+- apps/web/app/api/auth/[...path]/route.ts (planned)
+- apps/web/app/api/auth/session/route.ts
+- apps/web/app/auth/callback/route.ts
+- apps/web/app/(app)/layout.tsx
+- apps/web/app/(auth)/layout.tsx
+- apps/web/lib/actions/profile.ts
+- apps/web/lib/firebase-auth.ts
+- apps/web/components/auth/UsernameForm.tsx
+- apps/web/components/auth/InterestsPicker.tsx
 - apps/web/lib/auth-navigation.ts
 - apps/web/components/auth/LoginForm.tsx
 - apps/web/components/auth/SignUpForm.tsx
