@@ -8,6 +8,7 @@ import {
   type CanvasContent, type CanvasFormat, type Document, type Page, type TypographyPreset,
 } from "../../packages/types/src/document";
 import type { Profile } from "../../packages/types/src/profile";
+import { documentAccess, type DocumentAccess } from "./access";
 
 interface Actor {
   uid: string;
@@ -176,9 +177,15 @@ function toPage(row: PageRow): Page {
   };
 }
 
-function requireOwner(row: DocumentRow | undefined, uid: string): DocumentRow {
+type AccessNeed = keyof DocumentAccess;
+
+// Until collaborators and content state move to Postgres (Phase 8 steps 8-9),
+// every editor document is private with no collaborators.
+function requireAccess(row: DocumentRow | undefined, uid: string, need: AccessNeed = "write"): DocumentRow {
   if (!row) throw new DbError("Document not found.", "not-found");
-  if (row.owner_id !== uid) throw new DbError("You cannot edit this document.", "forbidden");
+  if (!documentAccess({ ownerId: row.owner_id, contentState: "private" }, uid)[need]) {
+    throw new DbError("You cannot edit this document.", "forbidden");
+  }
   return row;
 }
 
@@ -209,17 +216,17 @@ async function loadDocument(db: Pool | PoolClient, documentId: string, uid: stri
      from manifest_editor.documents d join manifest_editor.pages p on p.document_id = d.id
      where d.id = $1`, [documentId],
   );
-  const document = toDocument(requireOwner(rows[0], uid));
+  const document = toDocument(requireAccess(rows[0], uid, "read"));
   const pages = rows.map(toPage).sort((left, right) => left.position - right.position);
   return { document, pages };
 }
 
-async function lockDocument(client: PoolClient, documentId: string, uid: string): Promise<DocumentRow> {
+async function lockDocument(client: PoolClient, documentId: string, uid: string, need: AccessNeed = "write"): Promise<DocumentRow> {
   const { rows } = await client.query<DocumentRow>(
     `select d.id as document_id, ${DOCUMENT_FIELDS} from manifest_editor.documents d where d.id = $1 for update`,
     [documentId],
   );
-  return requireOwner(rows[0], uid);
+  return requireAccess(rows[0], uid, need);
 }
 
 function editorTitle(value: unknown): string {
@@ -260,7 +267,7 @@ async function updateTypography(pool: Pool, uid: string, documentId: string, val
 async function deleteDocument(pool: Pool, uid: string, documentId: string, revision: unknown): Promise<{ id: string }> {
   const expected = validate(DocumentSchema.shape.updatedAt, revision, "Invalid document revision.");
   return transaction(pool, async (client) => {
-    const document = await lockDocument(client, documentId, uid);
+    const document = await lockDocument(client, documentId, uid, "manage");
     if (document.document_updated_at.toISOString() !== expected) {
       throw new DbError("This document changed. Refresh the list before deleting it.", "conflict");
     }
