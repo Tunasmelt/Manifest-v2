@@ -24,6 +24,7 @@ An author moves a document private → draft → public, can roll back at any ti
 - EC-2: the scheduled-publish function publishing the same document twice does not change its published time
 
 ## Issues
+- ISS-1: ADR-008 moves documents to Postgres and runs scheduled publish on a Neon schedule trigger, but publication still lives in `functions/src/publish.ts` on Firestore, the Neon editor treats every document as private, and the web editor hides publishing. Broken by the reopen: REQ-027, REQ-028, REQ-029, REQ-030. The Firebase tests in `tests/acceptance/feat-007-publish.test.ts` stay as carried checks of `functions/src/publish.ts` until FEAT-025 removes it.
 
 ## Agreed interfaces
 
@@ -31,7 +32,23 @@ An author moves a document private → draft → public, can roll back at any ti
 - Scheduling a private document moves it to draft in the same transaction, matching the current editor flow. Scheduling rejects public documents and times at or before the current time. Cancellation leaves the document a draft. State changes clear the schedule. The first public transition sets `publishedAt`, and later transitions preserve it.
 - `publishScheduledDocuments(db, now?)` returns the count of due drafts published. It rechecks state and due time inside the write transaction. Scheduled timestamps are stored in UTC, and the cutoff includes timestamps equal to `now`. The production handler runs every minute once deployed. Local verification invokes the handler explicitly while the live Firebase project stays on Spark.
 
+## Neon contract (ADR-008, Phase 8 step 8)
+- `functions/neon/005-publish.sql` adds to `manifest_editor.documents`: `content_state` (text, not null, default `private`, one of private, draft, public), `draft_token` (uuid), `scheduled_publish_at` and `published_at` (timestamptz(3)), and `mood` (text). A check allows `scheduled_publish_at` only on drafts. A partial index on `scheduled_publish_at` covers scheduled drafts. Existing documents become private.
+- `functions/neon/publish.ts` exposes `transitionDocument(pool, uid, id, nextState, now?, mood?)`, `scheduleDocumentPublish(pool, uid, id, publishAt, now?)`, `cancelDocumentPublish(pool, uid, id, now?)` and `publishScheduledDocuments(pool, now?)`, with the same rules and the same `Publication` result (`{ contentState, draftToken, scheduledPublishAt, publishedAt }`, absent values null) as the Firebase agreed interfaces above. `pool` is a `pg` Pool from `createEditorPool`; errors are `DbError`. Only the owner (`documentAccess(..).manage`) changes publication. Each change locks the document row, and bumps `updated_at` to the later of `now` and the previous value plus 1 ms. `mood` is accepted only with `nextState` public and must pass `isMood`; null clears it.
+- `publishScheduledDocuments` publishes every draft whose `scheduled_publish_at` is at or before `now`, rechecking state and time on the locked row, and returns the count. Running it again publishes nothing and keeps `published_at` (EC-2).
+- The Neon editor (`POST /editor`) adds commands `{ kind: "publication", documentId, nextState, mood? }`, `{ kind: "schedulePublish", documentId, publishAt }` and `{ kind: "cancelSchedule", documentId }`, each answering `{ data: Publication }`. Its documents carry their stored `contentState`, `scheduledPublishAt`, `publishedAt` and `mood`; `draftToken` only for the owner. Access uses the stored content state, so a signed-in non-owner can `open` a public document and gets 403 once it is rolled back (REQ-027.b); signed-out reads arrive with the reader in FEAT-009.
+- `createScheduledPublishHandler(pool)` in `functions/neon/publish.ts` answers any request with `{ data: { published } }`; `functions/neon/publish-entry.ts` serves it as the Neon Function `publish`. `neon.ts` declares that function and a schedule trigger running it every minute (`* * * * *`), which keeps REQ-028 within 60 seconds. Publishing due drafts is idempotent, so the endpoint needs no caller check.
+- The web publish actions (`apps/web/lib/actions/publish.ts`, the state route) send these commands through `webNeonEditor` and import no Firebase module. `EditorShell` shows the publish controls (state toggle, schedule picker, rollback) with the publication from `open`.
+
 ## Paths
+- functions/neon/005-publish.sql
+- functions/neon/publish.ts
+- functions/neon/publish-entry.ts
+- functions/neon/editor.ts
+- neon.ts
+- apps/web/lib/server/neon-editor.ts
+- apps/web/components/editor/MoodPicker.tsx
+- tests/acceptance/feat-007-neon-publish.test.ts (planned)
 - packages/db/src/publish.ts (planned)
 - functions/src/publish.ts (planned)
 - apps/web/lib/actions/publish.ts
