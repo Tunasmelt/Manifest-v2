@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Easing, type TextStyle } from "react-native";
+import { useEffect, useState } from "react";
+import { AccessibilityInfo, Easing, type TextStyle } from "react-native";
 import { motion, palette, type TypeStyle, uiType } from "@manifest/config/tokens";
 
 /** The mobile app ships the dark palette (DESIGN.md: dark editorial). */
@@ -24,4 +24,21 @@ export const easing = {
 export function usePressed() {
   const [pressed, setPressed] = useState(false);
   return { pressed, onPressIn: () => setPressed(true), onPressOut: () => setPressed(false) };
+}
+
+/** True while the OS "reduce motion" setting is on; follows changes. */
+export function useReduceMotion() {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
+      if (active) setReduce(value);
+    });
+    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduce);
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, []);
+  return reduce;
 }

@@ -163,9 +163,8 @@ export function CommentsSheet({
                     textAlign:  "center",
                     marginTop:  60,
                     fontSize:   15,
-                    fontStyle:  "italic",
                     color:      ui.textMuted,
-                    fontFamily: fonts.serif,
+                    fontFamily: fonts.serifItalic,
                   }}
                 >
                   No comments yet.
@@ -181,7 +180,7 @@ export function CommentsSheet({
             />
           )}
 
-          {error && <Text accessibilityRole="alert" style={{ color: ui.danger, padding: 12 }}>{error}</Text>}
+          {error && <Text accessibilityRole="alert" style={{ color: ui.danger, padding: 12, fontFamily: fonts.sans, fontSize: 14 }}>{error}</Text>}
 
           {/* Compose */}
           {user ? (
@@ -207,7 +206,8 @@ export function CommentsSheet({
                   borderColor:     ui.border,
                   padding:         12,
                   color:           ui.text,
-                  fontSize:        14,
+                  fontFamily:      fonts.sans,
+                  fontSize:        15,
                   minHeight:       72,
                   textAlignVertical: "top",
                 }}
@@ -224,10 +224,9 @@ export function CommentsSheet({
               >
                 <Text
                   style={{
-                    color:      body.trim() && !posting ? ui.bg : ui.borderStrong,
+                    color:      body.trim() && !posting ? ui.onAccent : ui.textMuted,
                     fontFamily: fonts.mono,
                     fontSize:   12,
-                    fontWeight: "700",
                     letterSpacing: 0.5,
                   }}
                 >
@@ -282,17 +281,17 @@ function CommentItem({
             justifyContent:  "center",
           }}
         >
-          <Text style={{ color: ui.textMuted, fontSize: 10, fontWeight: "700" }}>
+          <Text style={{ color: ui.textMuted, fontSize: 10, fontFamily: fonts.sansSemiBold }}>
             {(comment.profiles?.display_name ?? "?").slice(0, 2).toUpperCase()}
           </Text>
         </View>
 
-        <Text style={{ flex: 1, color: ui.textSecondary, fontSize: 13, fontWeight: "600" }}>
+        <Text style={{ flex: 1, color: ui.textSecondary, fontSize: 13, fontFamily: fonts.sansSemiBold }}>
           {comment.profiles?.display_name ?? "Anonymous"}
           {comment.profiles?.username ? " @" + comment.profiles.username : ""}
         </Text>
 
-        <Text style={{ color: ui.textMuted, fontSize: 10 }}>
+        <Text style={{ color: ui.textMuted, fontSize: 11, fontFamily: fonts.mono }}>
           {formatRelative(comment.created_at)}
         </Text>
 
@@ -303,7 +302,7 @@ function CommentItem({
         )}
       </View>
 
-      <Text style={{ color: ui.textSecondary, fontSize: 14, lineHeight: 20 }}>
+      <Text style={{ color: ui.text, fontSize: 15, lineHeight: 24, fontFamily: fonts.serif }}>
         {comment.body}
       </Text>
     </View>

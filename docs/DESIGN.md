@@ -62,7 +62,7 @@ Tokens live in `packages/config/tokens.ts`; the Tailwind preset (`packages/confi
 | Spacing | 4-pt scale: 0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64. Screen gutter 20. |
 | Radius | sm 6, md 10, lg 14, xl 20 (sheets), pill 999. |
 | Elevation | none, low, mid, high. Dark UI separates layers mainly with surface colour and 1 px borders; shadows only under sheets, toasts and floating reader controls. |
-| Motion | fast 120, base 180, state change 200, sheet 280, page turn 300, reader chrome 300, reader idle 3500, toast 3200 ms. Easing standard (0.2,0,0,1), enter (0.05,0.7,0.1,1), exit (0.3,0,0.8,0.15). Reduce motion: skeleton shimmer stops (sheets still slide; open issue). |
+| Motion | fast 120, base 180, state change 200, sheet 280, page turn 300, reader chrome 300, reader idle 3500, toast 3200 ms. Easing standard (0.2,0,0,1), enter (0.05,0.7,0.1,1), exit (0.3,0,0.8,0.15). Reduce motion: skeleton shimmer stops; sheets fade in place (120 ms) instead of sliding. |
 | Touch targets | 44 px minimum (`touchTarget`); small buttons keep 36 px visible height and extend with hit slop. |
 | Fonts on mobile | Loaded with expo-font from `@expo-google-fonts/*`, one family name per weight (for example `Fraunces_500Medium`), because Android ignores `fontWeight` for custom faces. |
 | Primitives | Button (primary, secondary, ghost, danger; sm/md/lg), TextField (mono kicker label, helper, error, gold focus border), Card (surface, raised, outline, oxblood), ListRow, Sheet, SegmentedControl, Toast, EmptyState, Skeleton, Avatar, Badge (content state colours). They use token-driven React Native styles so they render the same whether or not a screen uses NativeWind. |
