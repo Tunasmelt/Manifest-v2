@@ -66,7 +66,7 @@ Authors fill image zones and set avatars with images stored safely in Neon Objec
 - apps/mobile/lib/auth-context.tsx
 - apps/mobile/lib/storage.ts
 - apps/mobile/components/editor/canvas/CanvasPreview.tsx
-- tests/acceptance/feat-006-uploads.test.ts
+
 - tests/acceptance/feat-006-neon-uploads.test.ts (planned)
 
 ## Open questions
