@@ -194,3 +194,6 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - `functions/neon/009-interactions.sql` adds comments, polls, poll options and poll votes (a vote can only name an option of its own poll; counts and tallies from `count(*)`). `functions/neon/interactions.ts` adds, lists and deletes comments, creates and lists polls, sets votes and reads counts; the editor serves them at `POST /editor/interact`.
 - The web comment, poll and vote routes, the web reader's polls, and the mobile comments sheet and reader polls use the Neon editor; `packages/db/src/interactions.ts` no longer imports Firebase. Dashboard totals stay on Firebase until step 14.
 - Run-check helpers in the session scratchpad were rebuilt after a Temp cleanup removed them.
+
+## 2026-12-06 — FEAT-011 interactions migration on Neon main
+- `functions/neon/009-interactions.sql` applied to Neon `main` in one transaction; tables, foreign keys and indexes checked afterwards.

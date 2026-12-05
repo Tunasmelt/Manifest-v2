@@ -19,7 +19,7 @@
   9. (done, migration on `main`) FEAT-008 Draft links and collaborators
   10. (done, migration on `main`) FEAT-009 Reader, highlights, bookmarks
   11. (done, migration on `main`) FEAT-010 Explore with Postgres full-text search, follows, collections
-  12. (done; `009-interactions.sql` not yet on `main`) FEAT-011 Comments and polls
+  12. (done, migration on `main`) FEAT-011 Comments and polls
   13. FEAT-012 Anthologies
   14. FEAT-013 Writing sessions, streaks, studio and dashboard
   15. FEAT-014 and new FEAT-025 Remove Firebase: Firestore, Functions, rules, emulator config and dependencies; architecture checks reject Firebase imports. Port the carried Firebase tests of FEAT-005, FEAT-015 and FEAT-016 to the Neon editor first
