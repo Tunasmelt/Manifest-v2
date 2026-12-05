@@ -176,3 +176,8 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - The editor applies collaborator roles, adds `invite`, `revoke`, `collaborators` and `shared` commands, and serves `POST /editor/read` with or without a session. Web collaborator actions, the studio's shared list and draft links, the web and mobile reader and the mobile library use the Neon editor.
 - ISS-2: the first Neon EC-1 test moved public straight to private, which REQ-027 forbids; it now rolls back through draft.
 - `006-collaborators.sql` applied to Neon `main` (2026-12-05).
+
+## 2026-12-05 — FEAT-009 reader, highlights and bookmarks on Neon (Phase 8 step 10)
+- `functions/neon/007-reader.sql` adds highlights, bookmarks and reading progress (counts from joins). `functions/neon/reader.ts` saves, lists (re-anchored), recolours and removes highlights, sets bookmarks, and saves and reads progress; the editor exposes them as reader commands.
+- The editor's image route serves signed-out readers of public documents and of drafts with their token; the web image proxy forwards them. Web and mobile readers use the Neon editor; `packages/db/src/highlights.ts` no longer imports Firebase.
+- The local test Postgres was rebuilt at `C:\Users\user\.manifest-postgres` (Postgres 18.7, `start.ps1`) after a Temp cleanup removed the old one; every Neon-ported feature re-verified on it.

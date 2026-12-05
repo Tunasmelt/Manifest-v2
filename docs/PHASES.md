@@ -17,7 +17,7 @@
   7. (done, no code change) FEAT-015, FEAT-016 Page recovery against Postgres revisions; web and mobile already replay through the Neon editor since FEAT-017
   8. (done, deployed to `main`; REQ-030.b browser review open) FEAT-007 Publish pipeline with a Neon schedule trigger
   9. (done, migration on `main`) FEAT-008 Draft links and collaborators
-  10. FEAT-009 Reader, highlights, bookmarks
+  10. (done; `007-reader.sql` not yet on `main`) FEAT-009 Reader, highlights, bookmarks
   11. FEAT-010 Explore with Postgres full-text search, follows, collections
   12. FEAT-011 Comments and polls
   13. FEAT-012 Anthologies
