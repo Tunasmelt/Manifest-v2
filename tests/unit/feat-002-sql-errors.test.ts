@@ -16,6 +16,10 @@ describe("DbError.from for Postgres and socket errors", () => {
     expect(DbError.from(new Error("Connection terminated unexpectedly")).kind).toBe("network");
   });
 
+  it("maps a pg client that already lost its connection to network", () => {
+    expect(DbError.from(new Error("Client has encountered a connection error and is not queryable")).kind).toBe("network");
+  });
+
   it("keeps Firebase codes", () => {
     expect(DbError.from({ code: "firestore/permission-denied", message: "no" }).kind).toBe("forbidden");
   });

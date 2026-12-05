@@ -15,7 +15,7 @@ export class DbError extends Error {
     const code = typeof details.code === "string" ? details.code : undefined;
     const message = typeof details.message === "string" ? details.message : String(error);
 
-    const kind = code === undefined && /^Connection terminated/.test(message)
+    const kind = code === undefined && /^(Connection terminated|Client has encountered a connection error)/.test(message)
       ? "network"
       : classify(code?.split("/").pop());
     return new DbError(message, kind, code);
