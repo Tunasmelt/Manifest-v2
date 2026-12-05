@@ -186,3 +186,6 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 ## 2026-12-05 — FEAT-010 explore, search, follows and collections on Neon (Phase 8 step 11)
 - `functions/neon/008-discovery.sql` adds follows, collections and collection entries, a partial index for public documents and a GIN title index. `functions/neon/discovery.ts` lists and searches public documents (Postgres full-text search over current rows, so renames and unpublishing show at once), follows, the following feed, collections and profiles; the editor serves them at `POST /editor/discover`.
 - Web explore, search and feed routes, collection and profile pages, the follow action and the sitemap, and the mobile explore tab, use the Neon editor. The sitemap no longer lists Firebase anthologies; the featured collection is the newest one.
+
+## 2026-12-05 — FEAT-002 dropped-connection mapping
+- `DbError.from` maps pg's codeless "Client has encountered a connection error and is not queryable" to `network`. pg throws it instead of 57P01 when the termination is seen before the next query, which made REQ-007.a fail in three verify runs; a repro gave that form 39 times in 40. Unit test added.
