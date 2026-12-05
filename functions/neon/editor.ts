@@ -588,7 +588,7 @@ async function readAnthologyCover(
   if (!cover) return null;
   if (!cover.isPublic) {
     if (uid === null) throw new DbError("Sign in to use images.", "forbidden");
-    if (uid !== cover.ownerId) throw new DbError("Image not found.", "not-found");
+    if (!ownRecordAccess(cover.ownerId, uid).ok) throw new DbError("Image not found.", "not-found");
   }
   const location = splitStoragePath(storagePath);
   const object = location && await store.get(location.bucket, location.key);
