@@ -20,7 +20,7 @@
   10. (done, migration on `main`) FEAT-009 Reader, highlights, bookmarks
   11. (done, migration on `main`) FEAT-010 Explore with Postgres full-text search, follows, collections
   12. (done, migration on `main`) FEAT-011 Comments and polls
-  13. FEAT-012 Anthologies
+  13. (done; `010-anthologies.sql` not yet on `main`) FEAT-012 Anthologies
   14. FEAT-013 Writing sessions, streaks, studio and dashboard
   15. FEAT-014 and new FEAT-025 Remove Firebase: Firestore, Functions, rules, emulator config and dependencies; architecture checks reject Firebase imports. Port the carried Firebase tests of FEAT-005, FEAT-015 and FEAT-016 to the Neon editor first
 - Later (not specified yet): offline navigation, notifications, ePub export, soundscapes, discover-similar, mobile canvas editor steps 2–5, Expo 54 upgrade (Next 16 done under ADR-009)
