@@ -9,10 +9,14 @@ import {
 } from "../../packages/types/src/document";
 import type { Profile } from "../../packages/types/src/profile";
 import { documentAccess, ownRecordAccess, storageUploadAllowed, type DocumentAccess } from "./access";
+import type { HighlightColor, HighlightInput } from "../../packages/types/src/highlight";
 import { cancelDocumentPublish, scheduleDocumentPublish, transitionDocument } from "./publish";
 import {
+  changeHighlightColor, listHighlights, readReaderState, removeHighlight, saveHighlight, saveReadingProgress, setDocumentBookmark,
+} from "./reader";
+import {
   collaboratorMap, documentFromRow, inviteCollaborator, listCollaborators, listSharedDocuments, pageFromRow, readDocument,
-  revokeCollaborator, storedState, DOCUMENT_FIELDS, type CollaboratorRole, type DocumentRow, type PageRow,
+  revokeCollaborator, storedState, tokenMatches, DOCUMENT_FIELDS, type CollaboratorRole, type DocumentRow, type PageRow,
 } from "./sharing";
 import { IMAGE_EXTENSIONS, readImageBody, sniffImage, splitStoragePath, type ObjectStore } from "./storage";
 
@@ -542,19 +546,36 @@ async function uploadImage(pool: Pool, store: ObjectStore, uid: string, request:
   }
 }
 
-async function readImage(pool: Pool, store: ObjectStore, uid: string, storagePath: string): Promise<Response> {
-  const { rows } = await pool.query<{ content_type: string; document_id: string; owner_id: string; content_state: string | null }>(
-    `select i.content_type, i.document_id, d.owner_id, to_jsonb(d) ->> 'content_state' as content_state
+// A session keeps the FEAT-008 rules. Signed out (uid null), the image is served while its document is public,
+// or while it is a draft and `draftToken` matches (FEAT-009 ISS-1); otherwise 401.
+async function readImage(
+  pool: Pool, store: ObjectStore, uid: string | null, storagePath: string, draftToken: string | null,
+): Promise<Response> {
+  const { rows } = await pool.query<{
+    content_type: string; document_id: string; owner_id: string; content_state: string | null; draft_token: string | null;
+  }>(
+    `select i.content_type, i.document_id, d.owner_id, to_jsonb(d) ->> 'content_state' as content_state,
+       to_jsonb(d) ->> 'draft_token' as draft_token
      from manifest_editor.images i join manifest_editor.documents d on d.id = i.document_id where i.storage_path = $1`,
     [storagePath],
   );
-  if (!rows[0]) throw new DbError("Image not found.", "not-found");
-  const state = ContentStateSchema.safeParse(rows[0].content_state);
-  const collaborators = await collaboratorsFor(pool, rows[0].owner_id, rows[0].document_id, uid);
-  if (!documentAccess({
-    ownerId: rows[0].owner_id, contentState: state.success ? state.data : "private", collaborators,
-  }, uid).read) {
-    throw new DbError("You cannot read this image.", "forbidden");
+  const row = rows[0];
+  const signedOut = () => new DbError("Sign in to use images.", "forbidden");
+  if (!row) {
+    if (uid === null) throw signedOut();
+    throw new DbError("Image not found.", "not-found");
+  }
+  const parsed = ContentStateSchema.safeParse(row.content_state);
+  const state = parsed.success ? parsed.data : "private";
+  if (uid === null) {
+    const allowed = state === "public" ||
+      (state === "draft" && draftToken !== null && draftToken.length <= 256 && tokenMatches(row.draft_token, draftToken));
+    if (!allowed) throw signedOut();
+  } else {
+    const collaborators = await collaboratorsFor(pool, row.owner_id, row.document_id, uid);
+    if (!documentAccess({ ownerId: row.owner_id, contentState: state, collaborators }, uid).read) {
+      throw new DbError("You cannot read this image.", "forbidden");
+    }
   }
   const location = splitStoragePath(storagePath);
   const object = location && await store.get(location.bucket, location.key);
@@ -562,6 +583,31 @@ async function readImage(pool: Pool, store: ObjectStore, uid: string, storagePat
   return new Response(object.bytes as unknown as BodyInit, {
     headers: { "content-type": rows[0].content_type, "cache-control": "private, no-store", "x-content-type-options": "nosniff" },
   });
+}
+
+const READER_COMMANDS = new Set(["highlight", "highlights", "highlightColor", "removeHighlight", "bookmark", "progress", "readerState"]);
+
+// FEAT-009 reader commands; writes with no result answer null.
+async function readerCommand(pool: Pool, uid: string, command: Record<string, unknown>): Promise<unknown> {
+  const documentId = command.documentId as string;
+  switch (command.kind) {
+    case "highlight": {
+      const { kind: _kind, ...input } = command;
+      return saveHighlight(pool, uid, input as unknown as HighlightInput);
+    }
+    case "highlights": return listHighlights(pool, uid, documentId);
+    case "highlightColor":
+      await changeHighlightColor(pool, uid, documentId, command.highlightId as string, command.color as HighlightColor);
+      return null;
+    case "removeHighlight":
+      await removeHighlight(pool, uid, documentId, command.highlightId as string);
+      return null;
+    case "bookmark": return setDocumentBookmark(pool, uid, documentId, command.bookmarked as boolean);
+    case "progress":
+      await saveReadingProgress(pool, uid, documentId, command.pageNumber as number);
+      return null;
+    default: return readReaderState(pool, uid, documentId);
+  }
 }
 
 function imageStoragePath(pathname: string): string | null {
@@ -595,14 +641,17 @@ export function createNeonEditorHandler(pool: Pool, verify: VerifyToken, options
         return reply({ error: reading ? "Use GET to read an image." : "Use POST to upload an image.", kind: "invalid" }, 405);
       }
       const actor = await authenticate(request, verify);
-      if (!actor) return reply({ error: "Sign in to use images.", kind: "forbidden" }, 401);
+      const signedOut = () => reply({ error: "Sign in to use images.", kind: "forbidden" }, 401);
+      if (!actor && !reading) return signedOut();
       if (!store) return reply({ error: "Image storage is unavailable.", kind: "network" }, 503);
       try {
-        if (!reading) return reply({ data: await uploadImage(pool, store, actor.uid, request, url) });
+        if (!reading) return reply({ data: await uploadImage(pool, store, actor!.uid, request, url) });
         const storagePath = imageStoragePath(url.pathname);
         if (!storagePath) throw new DbError("Image not found.", "not-found");
-        return await readImage(pool, store, actor.uid, storagePath);
+        return await readImage(pool, store, actor?.uid ?? null, storagePath, url.searchParams.get("draftToken"));
       } catch (error) {
+        // Signed out, a refused image answers 401 as before (FEAT-009 ISS-1).
+        if (!actor && error instanceof DbError && error.kind === "forbidden") return signedOut();
         return failure(error);
       }
     }
@@ -638,6 +687,7 @@ export function createNeonEditorHandler(pool: Pool, verify: VerifyToken, options
       const command = await readCommand(request);
       if (command.kind === "list") return reply({ data: await listDocuments(pool, actor.uid, command.cursor) });
       if (command.kind === "shared") return reply({ data: await listSharedDocuments(pool, actor.uid) });
+      if (READER_COMMANDS.has(command.kind as string)) return reply({ data: await readerCommand(pool, actor.uid, command) });
       if (command.kind === "invite") {
         const id = command.documentId as string;
         return reply({ data: await inviteCollaborator(pool, actor.uid, id, command.username, command.role) });

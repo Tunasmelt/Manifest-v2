@@ -1,6 +1,7 @@
 import "server-only";
 
 // FEAT-017 web client of the Neon editor, authenticated by the Neon Auth session (ADR-008). Imports no Firebase module.
+import type { NeonReaderCommand, NeonReaderResults } from "@manifest/db/highlights";
 import { requestNeonEditor, type NeonEditorCommand } from "@manifest/db/neon-editor";
 import type { ContentState, Document, Page } from "@manifest/types";
 import { DbError } from "../../../../packages/db/src/errors";
@@ -44,9 +45,10 @@ type SharingResults = {
   shared: SharedDocument[];
 };
 
-type Command = NeonEditorCommand | NeonPublicationCommand | NeonSharingCommand;
+type Command = NeonEditorCommand | NeonPublicationCommand | NeonSharingCommand | NeonReaderCommand;
 type Result<C> = C extends NeonPublicationCommand ? Publication
   : C extends NeonSharingCommand ? SharingResults[C["kind"]]
+  : C extends NeonReaderCommand ? NeonReaderResults[C["kind"]]
   : C extends NeonEditorCommand ? Awaited<ReturnType<typeof requestNeonEditor<C & NeonEditorCommand>>> : never;
 
 function editorEndpoint(): string {

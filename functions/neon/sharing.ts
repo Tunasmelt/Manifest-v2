@@ -227,7 +227,7 @@ function digest(value: string): Buffer {
   return createHash("sha256").update(value).digest();
 }
 
-function tokenMatches(stored: unknown, presented: string): boolean {
+export function tokenMatches(stored: unknown, presented: string): boolean {
   if (typeof stored !== "string" || !stored) return false;
   return timingSafeEqual(digest(stored.toLowerCase()), digest(presented.toLowerCase()));
 }

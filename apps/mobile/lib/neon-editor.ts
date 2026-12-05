@@ -1,5 +1,6 @@
 // FEAT-017 mobile client of the Neon editor, authenticated by Neon Auth (ADR-008). Imports no Firebase module.
 import { DbError } from "@manifest/db";
+import type { NeonReaderCommand, NeonReaderResults } from "@manifest/db/highlights";
 import { requestNeonEditor, type NeonEditorCommand } from "@manifest/db/neon-editor";
 import type { Document, Page } from "@manifest/types";
 import { accessToken } from "./neon-auth";
@@ -30,6 +31,7 @@ type SharingResults = {
 };
 
 type Result<C> = C extends NeonSharingCommand ? SharingResults[C["kind"]]
+  : C extends NeonReaderCommand ? NeonReaderResults[C["kind"]]
   : C extends NeonEditorCommand ? Awaited<ReturnType<typeof requestNeonEditor<C & NeonEditorCommand>>> : never;
 
 async function signedInToken(): Promise<string | null> {
@@ -40,7 +42,7 @@ async function signedInToken(): Promise<string | null> {
   }
 }
 
-export async function mobileNeonEditor<C extends NeonEditorCommand | NeonSharingCommand>(command: C): Promise<Result<C>> {
+export async function mobileNeonEditor<C extends NeonEditorCommand | NeonSharingCommand | NeonReaderCommand>(command: C): Promise<Result<C>> {
   const endpoint = process.env.EXPO_PUBLIC_MANIFEST_NEON_EDITOR_URL;
   const token = endpoint ? await signedInToken() : null;
   if (!endpoint || !token) throw new DbError("Sign in to edit documents.", "forbidden");

@@ -3,10 +3,9 @@ import { readerHighlightRow } from "@manifest/db/highlights";
 import { pollRow } from "@manifest/db/interactions";
 import { listPolls } from "../../../../../../functions/src/counters";
 import { readAnthology } from "../../../../../../functions/src/anthologies";
-import { readReaderState } from "../../../../../../functions/src/reader";
 import { currentAccount as firebaseAccount, firebaseDb } from "@/lib/server/firebase";
 import { currentAccount as neonAccount } from "@/lib/server/auth";
-import { webNeonRead } from "@/lib/server/neon-editor";
+import { webNeonEditor, webNeonRead } from "@/lib/server/neon-editor";
 import { DbError } from "../../../../../../packages/db/src/errors";
 import { DocumentSchema } from "@manifest/types";
 import type { Metadata } from "next";
@@ -15,8 +14,9 @@ import { ReaderShell } from "@/components/reader/ReaderShell";
 import { AnthologyChapterNav } from "@/components/anthology/AnthologyChapterNav";
 
 // FEAT-008 (ADR-008): the document and its pages load from the Neon editor (POST /editor/read),
-// signed out included. Highlights, polls, anthologies and reader state stay on Firebase; a failure
-// there leaves them empty instead of stopping the reader.
+// signed out included. FEAT-009 ISS-1: highlights, bookmark and progress (reader state) come from the
+// Neon editor for a signed-in reader. Polls and anthologies stay on Firebase until Phase 8 step 12;
+// a failure in either leaves them empty instead of stopping the reader.
 
 type Props = {
   params:       Promise<{ id: string }>;
@@ -30,7 +30,7 @@ const loadReader = cache(async (id: string, token: string | undefined) => {
       webNeonRead(id, token),
       neonAccount().catch(() => null),
     ]);
-    return { content, isOwner: account !== null && account.uid === content.document.ownerId };
+    return { content, uid: account?.uid ?? null, isOwner: account !== null && account.uid === content.document.ownerId };
   } catch (error) {
     if (!(error instanceof DbError)) throw error;
     if (error.kind === "not-found" || error.kind === "forbidden" || error.kind === "invalid") return null;
@@ -72,8 +72,10 @@ export default async function ReaderPage({ params, searchParams }: Props) {
   if (!reader) notFound();
   const { document, pages } = reader.content;
   const readerUid = await firebaseReaderUid(token);
+  // Draft-link readers keep no reader state.
+  const neonReaderUid = token === undefined ? reader.uid : null;
   const [activity, polls, anthology] = await Promise.all([
-    readerUid ? quietly(() => readReaderState(firebaseDb(), readerUid, id)) : null,
+    neonReaderUid ? quietly(() => webNeonEditor({ kind: "readerState", documentId: id })) : null,
     document.contentState === "public" ? quietly(() => listPolls(firebaseDb(), id, readerUid)) : [],
     token === undefined && anthId && DocumentSchema.shape.id.safeParse(anthId).success
       ? quietly(() => readAnthology(firebaseDb(), anthId, readerUid)) : null,
@@ -86,7 +88,7 @@ export default async function ReaderPage({ params, searchParams }: Props) {
         pages={pages}
         isOwner={reader.isOwner}
         draftToken={null}
-        userId={readerUid ?? null}
+        userId={neonReaderUid ?? readerUid ?? null}
         initialHighlights={activity?.highlights.map(readerHighlightRow) ?? []}
         isBookmarked={activity?.bookmarked ?? false}
         initialPage={activity?.pageNumber ?? 1}
