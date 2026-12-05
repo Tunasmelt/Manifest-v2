@@ -41,14 +41,15 @@ An author shares a draft with a secret link, or invites specific people with a r
 - The Neon editor's access check passes the document's collaborators to `documentAccess`, so an editor collaborator can open and save pages, a viewer or commenter can open but not save, and only the owner can delete, publish or manage collaborators. Its commands gain `{ kind: "invite", documentId, username, role }`, `{ kind: "revoke", documentId, collaboratorUid }`, `{ kind: "collaborators", documentId }` and `{ kind: "shared" }`, each answering `{ data }`. `list` stays the caller's own documents (REQ-034.a: shared documents come only from `shared`).
 - `POST /editor/read` with body `{ documentId, draftToken? }` serves `readDocument` and accepts requests without a session; a Bearer session, when present and valid, supplies `uid`. An invalid Bearer token is treated as signed out.
 - Clients: the web reader page loads the document through `/editor/read` (signed-in token when there is one, `?token=` as the draft token); the reader's highlights, polls, anthology and reader state stay on Firebase until steps 10 to 13 and must not stop the page rendering when they fail. Web collaborator actions and the studio's shared list and draft links go through `webNeonEditor`. The mobile reader opens through `/editor/read` and the mobile library lists own documents with `list` and shared ones with `shared` through `mobileNeonEditor`. None of these import Firebase for the document, collaborator or shared reads they now make. Images in a draft read by a signed-out reader stay unavailable until the reader moves in step 10.
+- Run-checked 2026-12-05: two Neon Auth `main` users against the bundled editor (loopback Postgres with `manifest.profiles` rows) and the web app on Next dev. First draft issues a token; signed-out `/editor/read` with it returns the pages without the token, a wrong token gets 403; the web reader at `/read/{id}?token=` renders the draft's text signed out and hides it for a wrong token; invite by username (trimmed, any case), unknown username 404, shared list and own list kept apart, viewer cannot save, re-invite as editor can save, editor cannot publish, collaborator list, revoke ends the shared entry and access; the token is refused while public and private and works again on the next draft (18/18). Not on Neon `main`: `006-collaborators.sql` is not applied there yet. The studio's own board still reads Firebase until step 14.
 
 ## Paths
-- functions/neon/006-collaborators.sql (planned)
-- functions/neon/sharing.ts (planned)
+- functions/neon/006-collaborators.sql
+- functions/neon/sharing.ts
 - functions/neon/editor.ts
 - apps/web/lib/server/neon-editor.ts
 - apps/mobile/lib/neon-editor.ts
-- tests/acceptance/feat-008-neon-sharing.test.ts (planned)
+- tests/acceptance/feat-008-neon-sharing.test.ts
 - functions/src/drafts.ts (planned)
 - packages/db/src/collaborators.ts (planned)
 - apps/web/app/(reader)/read/[id]/page.tsx

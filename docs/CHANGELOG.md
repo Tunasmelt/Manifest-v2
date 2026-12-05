@@ -170,3 +170,8 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - `neon.ts` declares the `publish` Neon Function and a schedule trigger every minute. Web publish actions use the Neon editor; the editor shows publish controls again.
 - Firebase tests in `feat-007-publish.test.ts` stay as carried checks until FEAT-025. Not yet deployed to Neon `main`.
 - Deployed to Neon `main` (2026-12-05): editor migrations 001 to 005, the `publish` function and its every-minute trigger. A live scheduled draft was published 56.5 s after its time with no local call.
+
+## 2026-12-05 — FEAT-008 draft links and collaborators on Neon (Phase 8 step 9)
+- `functions/neon/006-collaborators.sql` adds `manifest_editor.collaborators` (grant and library entry in one row, keyed to `manifest.profiles`). `functions/neon/sharing.ts` invites by username, revokes, lists collaborators and shared documents, and reads a document for the owner, a collaborator, anyone while public, or a draft-token holder while draft.
+- The editor applies collaborator roles, adds `invite`, `revoke`, `collaborators` and `shared` commands, and serves `POST /editor/read` with or without a session. Web collaborator actions, the studio's shared list and draft links, the web and mobile reader and the mobile library use the Neon editor.
+- ISS-2: the first Neon EC-1 test moved public straight to private, which REQ-027 forbids; it now rolls back through draft.
