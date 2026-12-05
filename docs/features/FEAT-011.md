@@ -39,14 +39,15 @@ Readers leave notes in the margin of public documents and vote in the author's p
 - The Neon editor serves `POST /editor/interact` with body commands `{ kind: "comments", documentId, pageId }`, `{ kind: "addComment", documentId, pageId, blockId, body }`, `{ kind: "deleteComment", documentId, commentId }`, `{ kind: "polls", documentId }`, `{ kind: "createPoll", documentId, afterPageIndex, question, options }`, `{ kind: "vote", documentId, pollId, optionId }` and `{ kind: "counts", documentId }`, answering `{ data }` (`{ data: null }` for `deleteComment`). A session is optional for `comments`, `polls` and `counts` (an invalid one counts as signed out) and required for the others (401 without one).
 - `packages/db/src/interactions.ts` keeps `Comment`, `Poll`, the input types, `commentRow` and `pollRow`, adds the `InteractionCommand` and `InteractionResults` types and an answer reader like `discoveryAnswer`, and imports no Firebase module (`sendReaderInteraction` is removed).
 - Clients: the web comment and poll routes and the vote route, the web reader page's polls, and the mobile comments sheet and reader polls use `/editor/interact` through the web and mobile Neon editor clients and import no Firebase for these. The dashboard's comment and vote totals stay until step 14 (FEAT-013); the web reader page's anthology read stays until step 13 (FEAT-012).
+- Run-checked 2026-12-06: three Neon Auth `main` users against the bundled editor (loopback Postgres) and the web app on Next dev. The author adds a poll on a private draft and a reader cannot; commenting on the private document is refused; once public a reader's comment is trimmed and listed with the username, a 501-character comment and an unknown block are refused; the comment count reads 2 signed out and the web comments route lists both oldest first; another user cannot delete the comment, its writer can and the count drops to 1; voting signed out is refused, the same vote twice counts once, changing it moves one, an unknown option is refused, retracting lowers the tally and vote count; the web polls route shows tallies with no selection signed out; after a page reorder the poll follows its page and the reader sees their vote; the web reader renders the poll signed out; once private, comments and votes are refused (18/18). Not on Neon `main`: `009-interactions.sql` is not applied there yet.
 
 ## Paths
-- functions/neon/009-interactions.sql (planned)
-- functions/neon/interactions.ts (planned)
+- functions/neon/009-interactions.sql
+- functions/neon/interactions.ts
 - functions/neon/editor.ts
 - apps/web/lib/server/neon-editor.ts
 - apps/mobile/lib/neon-editor.ts
-- tests/acceptance/feat-011-neon-comments-polls.test.ts (planned)
+- tests/acceptance/feat-011-neon-comments-polls.test.ts
 - functions/src/counters.ts
 - functions/src/index.ts
 - firestore.rules
