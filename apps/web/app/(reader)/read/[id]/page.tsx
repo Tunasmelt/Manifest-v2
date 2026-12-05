@@ -4,42 +4,60 @@ import { pollRow } from "@manifest/db/interactions";
 import { listPolls } from "../../../../../../functions/src/counters";
 import { readAnthology } from "../../../../../../functions/src/anthologies";
 import { readReaderState } from "../../../../../../functions/src/reader";
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { currentAccount as firebaseAccount, firebaseDb } from "@/lib/server/firebase";
+import { currentAccount as neonAccount } from "@/lib/server/auth";
+import { webNeonRead } from "@/lib/server/neon-editor";
 import { DbError } from "../../../../../../packages/db/src/errors";
 import { DocumentSchema } from "@manifest/types";
-import { readDocumentForReader, readDraftByToken } from "../../../../../../functions/src/drafts";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ReaderShell } from "@/components/reader/ReaderShell";
 import { AnthologyChapterNav } from "@/components/anthology/AnthologyChapterNav";
 
+// FEAT-008 (ADR-008): the document and its pages load from the Neon editor (POST /editor/read),
+// signed out included. Highlights, polls, anthologies and reader state stay on Firebase; a failure
+// there leaves them empty instead of stopping the reader.
 
 type Props = {
   params:       Promise<{ id: string }>;
   searchParams: Promise<{ token?: string; anthology?: string }>;
 };
 
-const loadFirebaseReader = cache(async (id: string, token: string | undefined) => {
+const loadReader = cache(async (id: string, token: string | undefined) => {
   if (!DocumentSchema.shape.id.safeParse(id).success) return null;
-  const account = await currentAccount();
-  const db = firebaseDb();
   try {
-    const content = token === undefined
-      ? await readDocumentForReader(db, id, account?.uid)
-      : await readDraftByToken(db, id, token);
-    return { content, isOwner: account?.uid === content.document.ownerId, readerUid: token === undefined ? account?.uid : undefined };
+    const [content, account] = await Promise.all([
+      webNeonRead(id, token),
+      neonAccount().catch(() => null),
+    ]);
+    return { content, isOwner: account !== null && account.uid === content.document.ownerId };
   } catch (error) {
     if (!(error instanceof DbError)) throw error;
-    if (error.kind === "not-found" || error.kind === "forbidden") return null;
+    if (error.kind === "not-found" || error.kind === "forbidden" || error.kind === "invalid") return null;
     throw error;
   }
 });
+
+// The Firebase reader's uid for highlights and reader state; draft-link readers have none.
+const firebaseReaderUid = cache(async (token: string | undefined) => {
+  if (token !== undefined) return undefined;
+  return (await firebaseAccount().catch(() => null))?.uid;
+});
+
+async function quietly<T>(work: () => Promise<T>): Promise<T | null> {
+  try {
+    return await work();
+  } catch {
+    return null;
+  }
+}
+
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { id }    = await params;
   const { token } = await searchParams;
-  const firebase = await loadFirebaseReader(id, token);
-  if (!firebase) return { title: "Manifest", robots: { index: false, follow: false }, referrer: "no-referrer" };
-  const { document } = firebase.content;
+  const reader = await loadReader(id, token);
+  if (!reader) return { title: "Manifest", robots: { index: false, follow: false }, referrer: "no-referrer" };
+  const { document } = reader.content;
   return {
     title: document.title,
     robots: { index: document.contentState === "public", follow: document.contentState === "public" },
@@ -50,20 +68,15 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 export default async function ReaderPage({ params, searchParams }: Props) {
   const { id }                     = await params;
   const { token, anthology: anthId } = await searchParams;
-  const firebase = await loadFirebaseReader(id, token);
-  if (!firebase) notFound();
-  const { document, pages } = firebase.content;
+  const reader = await loadReader(id, token);
+  if (!reader) notFound();
+  const { document, pages } = reader.content;
+  const readerUid = await firebaseReaderUid(token);
   const [activity, polls, anthology] = await Promise.all([
-    firebase.readerUid ? readReaderState(firebaseDb(), firebase.readerUid, id) : null,
-    document.contentState === "public" ? listPolls(firebaseDb(), id, firebase.readerUid).catch(error => {
-      if (error instanceof DbError && (error.kind === "forbidden" || error.kind === "not-found")) return null;
-      throw error;
-    }) : [],
+    readerUid ? quietly(() => readReaderState(firebaseDb(), readerUid, id)) : null,
+    document.contentState === "public" ? quietly(() => listPolls(firebaseDb(), id, readerUid)) : [],
     token === undefined && anthId && DocumentSchema.shape.id.safeParse(anthId).success
-      ? readAnthology(firebaseDb(), anthId, firebase.readerUid).catch(error => {
-        if (error instanceof DbError && error.kind === "not-found") return null;
-        throw error;
-      }) : null,
+      ? quietly(() => readAnthology(firebaseDb(), anthId, readerUid)) : null,
   ]);
   return (
     <>
@@ -71,9 +84,9 @@ export default async function ReaderPage({ params, searchParams }: Props) {
         document={{ id: document.id, title: document.title, content_state: document.contentState,
           typography_preset: document.typographyPreset, format: document.format }}
         pages={pages}
-        isOwner={firebase.isOwner ?? false}
+        isOwner={reader.isOwner}
         draftToken={null}
-        userId={firebase.readerUid ?? null}
+        userId={readerUid ?? null}
         initialHighlights={activity?.highlights.map(readerHighlightRow) ?? []}
         isBookmarked={activity?.bookmarked ?? false}
         initialPage={activity?.pageNumber ?? 1}

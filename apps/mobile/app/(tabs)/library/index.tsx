@@ -2,13 +2,13 @@ import { useState, useCallback, useRef } from "react";
 import { ActivityIndicator, FlatList, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Link, useFocusEffect } from "expo-router";
-import { listAuthorDocuments, type DocumentCursor } from "@manifest/db/documents";
-import { fetchSharedDocuments, type SharedDocument } from "@manifest/db/collaborators";
+import type { NeonDocumentCursor as DocumentCursor } from "@manifest/db/neon-editor";
 import type { Document } from "@manifest/types";
 import { useAuth } from "@/lib/auth-context";
-import { mobileFirebase } from "@/lib/firebase";
+import { mobileNeonEditor, type SharedDocument } from "@/lib/neon-editor";
 
-const PAGE_SIZE = 20;
+// FEAT-008 (ADR-008): the library lists the author's own documents and those shared with them
+// through the Neon editor (20 per page).
 
 export default function LibraryScreen() {
   const { user, loading: authLoading } = useAuth();
@@ -36,9 +36,7 @@ export default function LibraryScreen() {
     setLoadingMore(Boolean(next));
     setError(false);
     try {
-      const { items: documents, nextCursor } = await listAuthorDocuments(mobileFirebase().db, ownerId, {
-        pageSize: PAGE_SIZE, cursor: next ?? null,
-      });
+      const { items: documents, nextCursor } = await mobileNeonEditor({ kind: "list", ...(next && { cursor: next }) });
       if (request !== latestRequest.current) return;
       setItems((previous) => next ? [...previous, ...documents.filter((item) => !previous.some(({ id }) => id === item.id))] : documents);
       setCursor(nextCursor);
@@ -58,7 +56,7 @@ export default function LibraryScreen() {
     if (!ownerId) return;
     setSharedStatus("loading");
     try {
-      const documents = await fetchSharedDocuments(mobileFirebase().functions);
+      const documents = await mobileNeonEditor({ kind: "shared" });
       if (request !== sharedRequest.current) return;
       setShared(documents);
       setSharedStatus("ready");

@@ -5,11 +5,15 @@ import { localDateKey } from "../../packages/core/src/streaks";
 import { DbError, type DbErrorKind } from "../../packages/db/src/errors";
 import {
   CanvasContentSchema, CanvasFormatSchema, ContentStateSchema, DocumentSchema, PageSchema, TypographyPresetSchema,
-  type CanvasContent, type CanvasFormat, type ContentState, type Document, type Page, type TypographyPreset,
+  type CanvasContent, type ContentState, type Document, type Page,
 } from "../../packages/types/src/document";
 import type { Profile } from "../../packages/types/src/profile";
-import { documentAccess, storageUploadAllowed, type DocumentAccess } from "./access";
+import { documentAccess, ownRecordAccess, storageUploadAllowed, type DocumentAccess } from "./access";
 import { cancelDocumentPublish, scheduleDocumentPublish, transitionDocument } from "./publish";
+import {
+  collaboratorMap, documentFromRow, inviteCollaborator, listCollaborators, listSharedDocuments, pageFromRow, readDocument,
+  revokeCollaborator, storedState, DOCUMENT_FIELDS, type CollaboratorRole, type DocumentRow, type PageRow,
+} from "./sharing";
 import { IMAGE_EXTENSIONS, readImageBody, sniffImage, splitStoragePath, type ObjectStore } from "./storage";
 
 const IMAGE_BUCKET = "document-images";
@@ -35,30 +39,6 @@ interface ProfileRow {
   username: string;
   display_name: string;
   created_at: Date;
-}
-
-interface DocumentRow {
-  document_id: string;
-  owner_id: string;
-  title: string;
-  format: CanvasFormat;
-  typography_preset: TypographyPreset;
-  word_count: number;
-  page_count: number;
-  read_time_minutes: number;
-  document_created_at: Date;
-  document_updated_at: Date;
-  /** The whole document row as JSON, so publication columns (005) are read when present. */
-  stored?: Record<string, unknown> | null;
-}
-
-interface PageRow {
-  id: string;
-  document_id: string;
-  position?: number;
-  content: CanvasContent;
-  created_at: Date;
-  updated_at: Date;
 }
 
 type Schema<T> = { safeParse(value: unknown): { success: true; data: T } | { success: false } };
@@ -179,54 +159,34 @@ async function ensureProfile(pool: Pool, { uid, name }: Actor): Promise<Profile>
   };
 }
 
-// Documents stored before 005-publish.sql have no content state and stay private.
-function storedState(row: DocumentRow): ContentState {
-  const state = ContentStateSchema.safeParse(row.stored?.content_state);
-  return state.success ? state.data : "private";
-}
-
-function storedTime(value: unknown): string | undefined {
-  return typeof value === "string" && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : undefined;
-}
-
+// Only the owner's reads carry the draft token (FEAT-008).
 function toDocument(row: DocumentRow, uid: string): Document {
-  const stored = row.stored ?? {};
-  const scheduledPublishAt = storedTime(stored.scheduled_publish_at);
-  const publishedAt = storedTime(stored.published_at);
-  const manages = documentAccess({ ownerId: row.owner_id, contentState: storedState(row) }, uid).manage;
-  const draftToken = manages && typeof stored.draft_token === "string" ? stored.draft_token : undefined;
-  return {
-    id: row.document_id, ownerId: row.owner_id, title: row.title, format: row.format, typographyPreset: row.typography_preset,
-    contentState: storedState(row), wordCount: row.word_count, pageCount: row.page_count, readTimeMinutes: row.read_time_minutes,
-    createdAt: row.document_created_at.toISOString(), updatedAt: row.document_updated_at.toISOString(),
-    ...(draftToken !== undefined && { draftToken }),
-    ...(scheduledPublishAt !== undefined && { scheduledPublishAt }),
-    ...(publishedAt !== undefined && { publishedAt }),
-    ...(typeof stored.mood === "string" && { mood: stored.mood }),
-  };
+  const document = documentFromRow(row);
+  const draftToken = row.stored?.draft_token;
+  return ownRecordAccess(row.owner_id, uid).ok && typeof draftToken === "string" ? { ...document, draftToken } : document;
 }
 
-function toPage(row: PageRow): Page {
-  return {
-    id: row.id, documentId: row.document_id, position: row.position ?? 0, content: row.content,
-    createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(),
-  };
-}
+// The owner needs no collaborator lookup.
+const collaboratorsFor = (
+  db: Pool | PoolClient, ownerId: string, documentId: string, uid: string,
+): Promise<Record<string, CollaboratorRole>> =>
+  ownRecordAccess(ownerId, uid).ok ? Promise.resolve({}) : collaboratorMap(db, documentId, uid);
+
+const toPage = pageFromRow;
 
 type AccessNeed = keyof DocumentAccess;
 
-// Access uses the stored content state (FEAT-007). Until collaborators move to Postgres
-// (Phase 8 step 9), editor documents have no collaborators.
-function requireAccess(row: DocumentRow | undefined, uid: string, need: AccessNeed = "write"): DocumentRow {
+// Access uses the stored content state (FEAT-007) and the document's collaborators (FEAT-008).
+async function requireAccess(
+  db: Pool | PoolClient, row: DocumentRow | undefined, uid: string, need: AccessNeed = "write",
+): Promise<DocumentRow> {
   if (!row) throw new DbError("Document not found.", "not-found");
-  if (!documentAccess({ ownerId: row.owner_id, contentState: storedState(row) }, uid)[need]) {
+  const collaborators = await collaboratorsFor(db, row.owner_id, row.document_id, uid);
+  if (!documentAccess({ ownerId: row.owner_id, contentState: storedState(row), collaborators }, uid)[need]) {
     throw new DbError("You cannot edit this document.", "forbidden");
   }
   return row;
 }
-
-const DOCUMENT_FIELDS = `d.owner_id, d.title, d.format, d.typography_preset, d.word_count, d.page_count,
-  d.read_time_minutes, d.created_at as document_created_at, d.updated_at as document_updated_at, to_jsonb(d) as stored`;
 
 async function listDocuments(pool: Pool, uid: string, cursorValue: unknown) {
   const cursor = validate(DocumentListCursorSchema.optional(), cursorValue, "Invalid document list cursor.");
@@ -252,7 +212,7 @@ async function loadDocument(db: Pool | PoolClient, documentId: string, uid: stri
      from manifest_editor.documents d join manifest_editor.pages p on p.document_id = d.id
      where d.id = $1`, [documentId],
   );
-  const document = toDocument(requireAccess(rows[0], uid, "read"), uid);
+  const document = toDocument(await requireAccess(db, rows[0], uid, "read"), uid);
   const pages = rows.map(toPage).sort((left, right) => left.position - right.position);
   return { document, pages };
 }
@@ -262,7 +222,7 @@ async function lockDocument(client: PoolClient, documentId: string, uid: string,
     `select d.id as document_id, ${DOCUMENT_FIELDS} from manifest_editor.documents d where d.id = $1 for update`,
     [documentId],
   );
-  return requireAccess(rows[0], uid, need);
+  return requireAccess(client, rows[0], uid, need);
 }
 
 function editorTitle(value: unknown): string {
@@ -583,13 +543,17 @@ async function uploadImage(pool: Pool, store: ObjectStore, uid: string, request:
 }
 
 async function readImage(pool: Pool, store: ObjectStore, uid: string, storagePath: string): Promise<Response> {
-  const { rows } = await pool.query<{ content_type: string; owner_id: string; content_state: string | null }>(
-    `select i.content_type, d.owner_id, to_jsonb(d) ->> 'content_state' as content_state from manifest_editor.images i
-     join manifest_editor.documents d on d.id = i.document_id where i.storage_path = $1`, [storagePath],
+  const { rows } = await pool.query<{ content_type: string; document_id: string; owner_id: string; content_state: string | null }>(
+    `select i.content_type, i.document_id, d.owner_id, to_jsonb(d) ->> 'content_state' as content_state
+     from manifest_editor.images i join manifest_editor.documents d on d.id = i.document_id where i.storage_path = $1`,
+    [storagePath],
   );
   if (!rows[0]) throw new DbError("Image not found.", "not-found");
   const state = ContentStateSchema.safeParse(rows[0].content_state);
-  if (!documentAccess({ ownerId: rows[0].owner_id, contentState: state.success ? state.data : "private" }, uid).read) {
+  const collaborators = await collaboratorsFor(pool, rows[0].owner_id, rows[0].document_id, uid);
+  if (!documentAccess({
+    ownerId: rows[0].owner_id, contentState: state.success ? state.data : "private", collaborators,
+  }, uid).read) {
     throw new DbError("You cannot read this image.", "forbidden");
   }
   const location = splitStoragePath(storagePath);
@@ -642,6 +606,19 @@ export function createNeonEditorHandler(pool: Pool, verify: VerifyToken, options
         return failure(error);
       }
     }
+    if (url.pathname === "/editor/read") {
+      if (request.method !== "POST") return reply({ error: "Use POST to read a document.", kind: "invalid" }, 405);
+      // FEAT-008: signed out is allowed; an invalid session is treated as signed out.
+      const reader = await authenticate(request, verify);
+      try {
+        const command = await readCommand(request);
+        return reply({ data: await readDocument(pool, command.documentId as string, {
+          uid: reader?.uid ?? null, draftToken: command.draftToken,
+        }) });
+      } catch (error) {
+        return failure(error);
+      }
+    }
     if (url.pathname !== "/editor") {
       return reply({ error: "Editor endpoint not found.", kind: "not-found" }, 404);
     }
@@ -660,6 +637,17 @@ export function createNeonEditorHandler(pool: Pool, verify: VerifyToken, options
     try {
       const command = await readCommand(request);
       if (command.kind === "list") return reply({ data: await listDocuments(pool, actor.uid, command.cursor) });
+      if (command.kind === "shared") return reply({ data: await listSharedDocuments(pool, actor.uid) });
+      if (command.kind === "invite") {
+        const id = command.documentId as string;
+        return reply({ data: await inviteCollaborator(pool, actor.uid, id, command.username, command.role) });
+      }
+      if (command.kind === "revoke") {
+        return reply({ data: await revokeCollaborator(pool, actor.uid, command.documentId as string, command.collaboratorUid) });
+      }
+      if (command.kind === "collaborators") {
+        return reply({ data: await listCollaborators(pool, actor.uid, command.documentId as string) });
+      }
       if (command.kind === "publication" || command.kind === "schedulePublish" || command.kind === "cancelSchedule") {
         const id = validate(DocumentSchema.shape.id, command.documentId, "Invalid document ID.");
         if (command.kind === "schedulePublish") {

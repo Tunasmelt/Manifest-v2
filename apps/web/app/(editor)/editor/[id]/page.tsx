@@ -25,6 +25,11 @@ export default async function EditorPage({ params }: Props) {
   const account = await currentAccount();
   if (!account) redirect("/login");
   const { document, pages } = await loadEditor(id);
+  const isOwner = document.ownerId === account.uid;
+  // FEAT-008: only the owner manages collaborators; a failed list hides the controls.
+  const collaborators = isOwner
+    ? await webNeonEditor({ kind: "collaborators", documentId: document.id }).catch(() => null)
+    : null;
   return (
     <EditorShell
       key={`${account.uid}:${id}`}
@@ -36,7 +41,8 @@ export default async function EditorPage({ params }: Props) {
         typography_preset: document.typographyPreset,
       }}
       initialPages={pages}
-      publication={document.ownerId === account.uid ? {
+      collaborators={collaborators}
+      publication={isOwner ? {
         contentState: document.contentState,
         draftToken: document.draftToken ?? null,
         scheduledPublishAt: document.scheduledPublishAt ?? null,

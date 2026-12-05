@@ -19,7 +19,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { openReaderDocument } from "@manifest/db/collaborators";
+import { mobileNeonRead } from "@/lib/neon-editor";
 import { sendReaderInteraction, type Poll } from "@manifest/db/interactions";
 import { CommentsSheet } from "@/components/reader/CommentsSheet";
 import { readerHighlightRow, sendReaderActivity, type ReaderHighlightRow } from "@manifest/db/highlights";
@@ -193,14 +193,16 @@ export default function MobileReaderScreen() {
       setInitialIndex(0);
       setBookmarked(false);
 
+      // FEAT-008 (ADR-008): the document and pages load from the Neon editor.
       try {
-        const { functions } = mobileFirebase();
-        const { document, pages: firebasePages } = await openReaderDocument(functions, readerId, token);
-        if (active) {
-          setDoc({ title: document.title, isPublic: document.contentState === "public" });
-          setPages(firebasePages);
-          if (userId && token === undefined) {
-            const state = await sendReaderActivity(functions, { kind: "state", documentId: readerId });
+        const { document, pages: documentPages } = await mobileNeonRead(readerId, token);
+        if (!active) return;
+        setDoc({ title: document.title, isPublic: document.contentState === "public" });
+        setPages(documentPages);
+        // Reader state stays on Firebase; a failure there leaves it empty and keeps the pages.
+        if (userId && token === undefined) {
+          try {
+            const state = await sendReaderActivity(mobileFirebase().functions, { kind: "state", documentId: readerId });
             if (active) {
               const index = Math.max(0, (state.pageNumber ?? 1) - 1);
               setInitialIndex(index);
@@ -208,6 +210,8 @@ export default function MobileReaderScreen() {
               setBookmarked(state.bookmarked);
               setHighlights(state.highlights.map(readerHighlightRow));
             }
+          } catch {
+            // Keep reading without saved highlights, bookmark or position.
           }
         }
       } catch {

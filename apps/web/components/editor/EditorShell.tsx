@@ -12,11 +12,13 @@ import { Canvas } from "@/components/editor/canvas/Canvas";
 import { PageSidebar } from "@/components/editor/sidebar/PageSidebar";
 import { ContentStateToggle } from "@/components/editor/ContentStateToggle";
 import { SchedulePublishButton } from "@/components/editor/SchedulePublishButton";
+import { CollaboratorPanel } from "@/components/editor/CollaboratorPanel";
+import type { Collaborator } from "@/lib/server/neon-editor";
 import type { CanvasContent, ContentState } from "@manifest/types";
 
 // FEAT-005 (ADR-008): the editor reads and writes through the Neon editor only. FEAT-007: the owner
-// sees the publish controls (state toggle, schedule picker, rollback). Collaborators, focus mode
-// and polls stay hidden here until their Phase 8 steps.
+// sees the publish controls (state toggle, schedule picker, rollback). FEAT-008: the owner manages
+// collaborators. Focus mode and polls stay hidden here until their Phase 8 steps.
 
 export type Publication = {
   contentState: ContentState;
@@ -35,9 +37,13 @@ type Props = {
   initialPages: Page[];
   /** The owner's publication from `open`; null hides the publish controls. */
   publication: Publication | null;
+  /** The owner's collaborators; null hides the collaborator controls. */
+  collaborators?: Collaborator[] | null;
 };
 
-export function EditorShell({ document: doc, viewerUid, initialPages, publication: initialPublication }: Props) {
+export function EditorShell({
+  document: doc, viewerUid, initialPages, publication: initialPublication, collaborators = null,
+}: Props) {
   const [publication, setPublication] = useState<Publication | null>(initialPublication);
   const [title, setTitle] = useState(doc.title);
   const savedTitle = useRef<string | null>(doc.title);
@@ -220,6 +226,13 @@ export function EditorShell({ document: doc, viewerUid, initialPages, publicatio
               scheduledAt={publication.scheduledPublishAt}
               onPublicationChange={setPublication}
             />
+            <Divider />
+          </>
+        )}
+
+        {collaborators && (
+          <>
+            <CollaboratorPanel documentId={doc.id} initial={collaborators} />
             <Divider />
           </>
         )}
