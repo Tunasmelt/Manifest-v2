@@ -182,3 +182,7 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - The editor's image route serves signed-out readers of public documents and of drafts with their token; the web image proxy forwards them. Web and mobile readers use the Neon editor; `packages/db/src/highlights.ts` no longer imports Firebase.
 - The local test Postgres was rebuilt at `C:\Users\user\.manifest-postgres` (Postgres 18.7, `start.ps1`) after a Temp cleanup removed the old one; every Neon-ported feature re-verified on it.
 - `007-reader.sql` applied to Neon `main` (2026-12-05).
+
+## 2026-12-05 — FEAT-010 explore, search, follows and collections on Neon (Phase 8 step 11)
+- `functions/neon/008-discovery.sql` adds follows, collections and collection entries, a partial index for public documents and a GIN title index. `functions/neon/discovery.ts` lists and searches public documents (Postgres full-text search over current rows, so renames and unpublishing show at once), follows, the following feed, collections and profiles; the editor serves them at `POST /editor/discover`.
+- Web explore, search and feed routes, collection and profile pages, the follow action and the sitemap, and the mobile explore tab, use the Neon editor. The sitemap no longer lists Firebase anthologies; the featured collection is the newest one.
