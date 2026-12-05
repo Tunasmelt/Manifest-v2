@@ -19,13 +19,12 @@ import Animated, {
 } from "react-native-reanimated";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { mobileNeonEditor, mobileNeonRead } from "@/lib/neon-editor";
-import { sendReaderInteraction, type Poll } from "@manifest/db/interactions";
+import { mobileNeonEditor, mobileNeonInteract, mobileNeonRead } from "@/lib/neon-editor";
+import type { Poll } from "@manifest/db/interactions";
 import { CommentsSheet } from "@/components/reader/CommentsSheet";
 import { readerHighlightRow, type ReaderHighlightRow } from "@manifest/db/highlights";
 import { readerPaperTones } from "@manifest/config/theme";
 import { readerBlockText } from "@manifest/types";
-import { mobileFirebase } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
 
 
@@ -228,7 +227,7 @@ export default function MobileReaderScreen() {
   useEffect(() => {
     if (!id || !doc?.isPublic || token !== undefined) return;
     let active = true;
-    sendReaderInteraction(mobileFirebase().functions, { kind: "listPolls", documentId: id })
+    mobileNeonInteract({ kind: "polls", documentId: id })
       .then(result => { if (active) setPolls(result); })
       .catch(() => { if (active) setPollError(true); });
     return () => { active = false; };
@@ -238,8 +237,8 @@ export default function MobileReaderScreen() {
     if (!canSave || !id || pendingPoll) return;
     setPendingPoll(poll.id);
     try {
-      const updated = await sendReaderInteraction(mobileFirebase().functions, {
-        kind: "setPollVote", documentId: id, pollId: poll.id, optionId: optionId === poll.myVotedOption ? null : optionId,
+      const updated = await mobileNeonInteract({
+        kind: "vote", documentId: id, pollId: poll.id, optionId: optionId === poll.myVotedOption ? null : optionId,
       });
       setPolls(current => current.map(item => item.id === updated.id ? updated : item));
     } catch {

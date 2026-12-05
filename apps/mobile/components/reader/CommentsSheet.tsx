@@ -12,8 +12,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth-context";
-import { commentRow, sendReaderInteraction } from "@manifest/db/interactions";
-import { mobileFirebase } from "@/lib/firebase";
+import { commentRow } from "@manifest/db/interactions";
+import { mobileNeonInteract } from "@/lib/neon-editor";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -60,7 +60,7 @@ export function CommentsSheet({
 
     async function load() {
       try {
-        const result = await sendReaderInteraction(mobileFirebase().functions, { kind: "listComments", documentId, pageId });
+        const result = await mobileNeonInteract({ kind: "comments", documentId, pageId });
         if (active) setComments(result.filter(comment => comment.blockId === blockId).map(commentRow));
       } catch {
         if (active) setError("Could not load comments.");
@@ -79,7 +79,7 @@ export function CommentsSheet({
     setError(null);
 
     try {
-      const result = await sendReaderInteraction(mobileFirebase().functions, {
+      const result = await mobileNeonInteract({
         kind: "addComment", documentId, pageId, blockId, body: body.trim(),
       });
       setComments(prev => [...prev, commentRow(result)]);
@@ -96,7 +96,7 @@ export function CommentsSheet({
     setPosting(true);
     setError(null);
     try {
-      await sendReaderInteraction(mobileFirebase().functions, { kind: "deleteComment", documentId, commentId: id });
+      await mobileNeonInteract({ kind: "deleteComment", documentId, commentId: id });
       setComments(prev => prev.filter(comment => comment.id !== id));
     } catch {
       setError("Could not delete comment.");

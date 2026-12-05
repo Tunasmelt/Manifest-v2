@@ -2,6 +2,7 @@
 import { DbError } from "@manifest/db";
 import { discoveryAnswer, type DiscoveryCommand, type DiscoveryResults } from "@manifest/db/explore";
 import type { NeonReaderCommand, NeonReaderResults } from "@manifest/db/highlights";
+import { interactionAnswer, type InteractionCommand, type InteractionResults } from "@manifest/db/interactions";
 import { requestNeonEditor, type NeonEditorCommand } from "@manifest/db/neon-editor";
 import type { Document, Page } from "@manifest/types";
 import { accessToken } from "./neon-auth";
@@ -69,6 +70,27 @@ export async function mobileNeonDiscover<C extends DiscoveryCommand>(command: C)
     throw new DbError("Couldn't reach the Neon editor.", "network");
   }
   return discoveryAnswer<C>(response);
+}
+
+/**
+ * FEAT-011: comments, polls, votes and counts through POST /editor/interact.
+ * The session is sent when there is one; commenting, deleting and voting need it.
+ */
+export async function mobileNeonInteract<C extends InteractionCommand>(command: C): Promise<InteractionResults[C["kind"]]> {
+  const endpoint = process.env.EXPO_PUBLIC_MANIFEST_NEON_EDITOR_URL;
+  if (!endpoint) throw new DbError("Comments and polls are unavailable.", "network");
+  const token = await signedInToken().catch(() => null);
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (token) headers.authorization = "Bearer " + token;
+  let response: Response;
+  try {
+    response = await fetch(new URL("/editor/interact", endpoint).toString(), {
+      method: "POST", headers, body: JSON.stringify(command),
+    });
+  } catch {
+    throw new DbError("Couldn't reach the Neon editor.", "network");
+  }
+  return interactionAnswer<C>(response);
 }
 
 /**

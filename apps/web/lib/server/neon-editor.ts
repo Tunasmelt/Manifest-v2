@@ -3,6 +3,7 @@ import "server-only";
 // FEAT-017 web client of the Neon editor, authenticated by the Neon Auth session (ADR-008). Imports no Firebase module.
 import { discoveryAnswer, type DiscoveryCommand, type DiscoveryResults } from "@manifest/db/explore";
 import type { NeonReaderCommand, NeonReaderResults } from "@manifest/db/highlights";
+import { interactionAnswer, type InteractionCommand, type InteractionResults } from "@manifest/db/interactions";
 import { requestNeonEditor, type NeonEditorCommand } from "@manifest/db/neon-editor";
 import type { ContentState, Document, Page } from "@manifest/types";
 import { DbError } from "../../../../packages/db/src/errors";
@@ -84,6 +85,26 @@ export async function webNeonDiscover<C extends DiscoveryCommand>(command: C): P
     throw new DbError("Couldn't reach the Neon editor.", "network");
   }
   return discoveryAnswer<C>(response);
+}
+
+/**
+ * FEAT-011: comments, polls, votes and counts through POST /editor/interact.
+ * The session is sent when there is one; commenting, deleting, adding a poll and voting need it.
+ */
+export async function webNeonInteract<C extends InteractionCommand>(command: C): Promise<InteractionResults[C["kind"]]> {
+  const endpoint = editorEndpoint();
+  const token = (await currentAccount().catch(() => null))?.token;
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (token) headers.authorization = `Bearer ${token}`;
+  let response: Response;
+  try {
+    response = await fetch(new URL("/editor/interact", endpoint).toString(), {
+      method: "POST", headers, cache: "no-store", body: JSON.stringify(command),
+    });
+  } catch {
+    throw new DbError("Couldn't reach the Neon editor.", "network");
+  }
+  return interactionAnswer<C>(response);
 }
 
 /**

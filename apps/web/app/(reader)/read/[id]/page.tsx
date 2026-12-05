@@ -1,11 +1,10 @@
 import { cache } from "react";
 import { readerHighlightRow } from "@manifest/db/highlights";
 import { pollRow } from "@manifest/db/interactions";
-import { listPolls } from "../../../../../../functions/src/counters";
 import { readAnthology } from "../../../../../../functions/src/anthologies";
 import { currentAccount as firebaseAccount, firebaseDb } from "@/lib/server/firebase";
 import { currentAccount as neonAccount } from "@/lib/server/auth";
-import { webNeonEditor, webNeonRead } from "@/lib/server/neon-editor";
+import { webNeonEditor, webNeonInteract, webNeonRead } from "@/lib/server/neon-editor";
 import { DbError } from "../../../../../../packages/db/src/errors";
 import { DocumentSchema } from "@manifest/types";
 import type { Metadata } from "next";
@@ -15,8 +14,9 @@ import { AnthologyChapterNav } from "@/components/anthology/AnthologyChapterNav"
 
 // FEAT-008 (ADR-008): the document and its pages load from the Neon editor (POST /editor/read),
 // signed out included. FEAT-009 ISS-1: highlights, bookmark and progress (reader state) come from the
-// Neon editor for a signed-in reader. Polls and anthologies stay on Firebase until Phase 8 step 12;
-// a failure in either leaves them empty instead of stopping the reader.
+// Neon editor for a signed-in reader. FEAT-011 ISS-1: polls come from POST /editor/interact.
+// Anthologies stay on Firebase until Phase 8 step 13 (FEAT-012); a failure in either leaves them empty
+// instead of stopping the reader.
 
 type Props = {
   params:       Promise<{ id: string }>;
@@ -76,7 +76,7 @@ export default async function ReaderPage({ params, searchParams }: Props) {
   const neonReaderUid = token === undefined ? reader.uid : null;
   const [activity, polls, anthology] = await Promise.all([
     neonReaderUid ? quietly(() => webNeonEditor({ kind: "readerState", documentId: id })) : null,
-    document.contentState === "public" ? quietly(() => listPolls(firebaseDb(), id, readerUid)) : [],
+    document.contentState === "public" ? quietly(() => webNeonInteract({ kind: "polls", documentId: id })) : [],
     token === undefined && anthId && DocumentSchema.shape.id.safeParse(anthId).success
       ? quietly(() => readAnthology(firebaseDb(), anthId, readerUid)) : null,
   ]);

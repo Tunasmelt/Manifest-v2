@@ -1,16 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { currentAccount } from "@/lib/server/auth";
+import { webNeonInteract } from "@/lib/server/neon-editor";
 import { commentRow } from "@manifest/db/interactions";
-import { addComment, deleteComment, listComments } from "../../../../../functions/src/counters";
 import { DbError } from "../../../../../packages/db/src/errors";
 
 export const runtime = "nodejs";
 
+// FEAT-011 (ADR-008): comments come from the Neon editor through POST /editor/interact.
+
 function interactionError(error: unknown) {
   if (!(error instanceof DbError)) throw error;
-  const status = error.kind === "forbidden" ? 403 : error.kind === "not-found" ? 404 : error.kind === "invalid" ? 400 : 500;
+  const status = error.kind === "forbidden" ? 403 : error.kind === "not-found" ? 404 : error.kind === "invalid" ? 400
+    : error.kind === "network" ? 503 : 500;
   return NextResponse.json({ error: error.message }, { status });
+}
+
+async function signedIn() {
+  return (await currentAccount().catch(() => null)) !== null;
 }
 
 // ── GET /api/comments?documentId=&pageId= ────────────────────────────────────
@@ -26,7 +33,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const comments = await listComments(firebaseDb(), documentId, pageId);
+    const comments = await webNeonInteract({ kind: "comments", documentId, pageId });
     return NextResponse.json({ comments: comments.map(commentRow) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return interactionError(error);
@@ -37,8 +44,7 @@ export async function GET(request: NextRequest) {
 // Body: { documentId, pageId, blockId, body }
 
 export async function POST(request: NextRequest) {
-  const uid = (await currentAccount())?.uid;
-  if (!uid) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  if (!(await signedIn())) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
 
   let body: { documentId?: string; pageId?: string; blockId?: string; body?: string };
   try {
@@ -58,7 +64,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const comment = await addComment(firebaseDb(), uid, { documentId, pageId, blockId, body: text });
+    const comment = await webNeonInteract({ kind: "addComment", documentId, pageId, blockId, body: text });
     return NextResponse.json({ comment: commentRow(comment) }, { status: 201 });
   } catch (error) {
     return interactionError(error);
@@ -68,15 +74,14 @@ export async function POST(request: NextRequest) {
 // ── DELETE /api/comments?id= ─────────────────────────────────────────────────
 
 export async function DELETE(request: NextRequest) {
-  const uid = (await currentAccount())?.uid;
-  if (!uid) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  if (!(await signedIn())) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
 
   const id = request.nextUrl.searchParams.get("id");
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
   const documentId = request.nextUrl.searchParams.get("documentId");
   if (!documentId) return NextResponse.json({ error: "documentId required" }, { status: 400 });
   try {
-    await deleteComment(firebaseDb(), uid, documentId, id);
+    await webNeonInteract({ kind: "deleteComment", documentId, commentId: id });
     return NextResponse.json({ ok: true });
   } catch (error) {
     return interactionError(error);
