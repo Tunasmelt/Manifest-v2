@@ -3,9 +3,9 @@ import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { discoveryCard } from "@manifest/db/explore";
 import { computeStreaks } from "../../../../../packages/core/src/streaks";
-import type { ExplorePage } from "../../../../../functions/src/discovery";
 import type { WritingSession } from "../../../../../functions/src/sessions";
 import { mobileFirebase } from "@/lib/firebase";
+import { mobileNeonDiscover } from "@/lib/neon-editor";
 import {
   View,
   Text,
@@ -216,14 +216,14 @@ export default function HomeScreen() {
       }
 
       const { db, functions } = mobileFirebase();
-      const explore = httpsCallable<{ kind: "explore"; options: { pageSize: number } }, ExplorePage>(functions, "discoverDocuments");
+      // FEAT-010 (ADR-008): the featured feed comes from the Neon editor; writing sessions stay until step 14.
       const home = httpsCallable<Record<string, never>, FirebaseHome>(functions, "authorHome");
       const [feed, activity] = await Promise.all([
-        explore({ kind: "explore", options: { pageSize: FEATURED_COUNT } }),
+        mobileNeonDiscover({ kind: "explore", pageSize: FEATURED_COUNT }),
         uid ? home({}) : null,
       ]);
       if (sequence !== loadSequence.current) return;
-      setFeatured(feed.data.items.map(discoveryCard));
+      setFeatured(feed.items.map(discoveryCard));
       setOwnCounts(activity?.data.counts ?? { total: 0, public: 0 });
       applySessions((activity?.data.sessions ?? []).map(session => ({ session_date: session.date, words_added: session.wordCount })));
       const candidate = selectResurfaceDoc(activity?.data.archive ?? []);

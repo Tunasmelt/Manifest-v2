@@ -10,6 +10,7 @@ import {
 import type { Profile } from "../../packages/types/src/profile";
 import { documentAccess, ownRecordAccess, storageUploadAllowed, type DocumentAccess } from "./access";
 import type { HighlightColor, HighlightInput } from "../../packages/types/src/highlight";
+import { discoveryCommand, SIGNED_IN_DISCOVERY } from "./discovery";
 import { cancelDocumentPublish, scheduleDocumentPublish, transitionDocument } from "./publish";
 import {
   changeHighlightColor, listHighlights, readReaderState, removeHighlight, saveHighlight, saveReadingProgress, setDocumentBookmark,
@@ -664,6 +665,20 @@ export function createNeonEditorHandler(pool: Pool, verify: VerifyToken, options
         return reply({ data: await readDocument(pool, command.documentId as string, {
           uid: reader?.uid ?? null, draftToken: command.draftToken,
         }) });
+      } catch (error) {
+        return failure(error);
+      }
+    }
+    if (url.pathname === "/editor/discover") {
+      if (request.method !== "POST") return reply({ error: "Use POST to discover documents.", kind: "invalid" }, 405);
+      // FEAT-010: signed out is allowed except for follow and the following list; an invalid session is signed out.
+      const viewer = await authenticate(request, verify);
+      try {
+        const command = await readCommand(request);
+        if (!viewer && SIGNED_IN_DISCOVERY.has(command.kind as string)) {
+          return reply({ error: "Sign in to follow writers.", kind: "forbidden" }, 401);
+        }
+        return reply({ data: await discoveryCommand(pool, viewer?.uid ?? null, command) });
       } catch (error) {
         return failure(error);
       }

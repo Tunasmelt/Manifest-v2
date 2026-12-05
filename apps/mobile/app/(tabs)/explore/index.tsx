@@ -1,8 +1,8 @@
-import { httpsCallable } from "firebase/functions";
-import { discoveryCard } from "@manifest/db/explore";
+import {
+  discoveryCard, type DiscoveryCursor as ExploreCursor, type DiscoveryOptions as ExploreOptions, type DiscoveryPage,
+} from "@manifest/db/explore";
 import { MOODS } from "../../../../../packages/core/src";
-import type { ExploreCursor, ExploreOptions, ExplorePage } from "../../../../../functions/src/discovery";
-import { mobileFirebase } from "@/lib/firebase";
+import { mobileNeonDiscover } from "@/lib/neon-editor";
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
   View,
@@ -45,11 +45,16 @@ const READ_TIMES: { label: string; id: ReadTime }[] = [
   { id: "long", label: "Over 15 min" },
 ];
 
-function discovery(kind: "explore" | "search" | "following", options: ExploreOptions, query?: string) {
-  const invoke = httpsCallable<{ kind: typeof kind; options: ExploreOptions; query?: string }, ExplorePage>(
-    mobileFirebase().functions, "discoverDocuments",
-  );
-  return invoke({ kind, options, ...(query && { query }) });
+// FEAT-010 (ADR-008): explore, search and the following list come from the Neon editor's /editor/discover.
+async function discovery(kind: "explore" | "search" | "following", options: ExploreOptions, query?: string): Promise<{ data: DiscoveryPage }> {
+  if (kind === "following") {
+    const items = await mobileNeonDiscover({ kind: "followingFeed", ...(options.pageSize !== undefined && { pageSize: options.pageSize }) });
+    return { data: { items, nextCursor: null } };
+  }
+  const data = kind === "search"
+    ? await mobileNeonDiscover({ kind: "search", query: query ?? "", ...options })
+    : await mobileNeonDiscover({ kind: "explore", ...options });
+  return { data };
 }
 
 const PAGE_SIZE = 20;

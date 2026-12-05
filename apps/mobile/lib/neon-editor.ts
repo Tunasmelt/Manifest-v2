@@ -1,5 +1,6 @@
 // FEAT-017 mobile client of the Neon editor, authenticated by Neon Auth (ADR-008). Imports no Firebase module.
 import { DbError } from "@manifest/db";
+import { discoveryAnswer, type DiscoveryCommand, type DiscoveryResults } from "@manifest/db/explore";
 import type { NeonReaderCommand, NeonReaderResults } from "@manifest/db/highlights";
 import { requestNeonEditor, type NeonEditorCommand } from "@manifest/db/neon-editor";
 import type { Document, Page } from "@manifest/types";
@@ -47,6 +48,27 @@ export async function mobileNeonEditor<C extends NeonEditorCommand | NeonSharing
   const token = endpoint ? await signedInToken() : null;
   if (!endpoint || !token) throw new DbError("Sign in to edit documents.", "forbidden");
   return requestNeonEditor(endpoint, "Bearer " + token, command as NeonEditorCommand) as Promise<Result<C>>;
+}
+
+/**
+ * FEAT-010: explore, search, collections, profiles, follows and the following list through POST /editor/discover.
+ * The session is sent when there is one; follow and followingFeed need it.
+ */
+export async function mobileNeonDiscover<C extends DiscoveryCommand>(command: C): Promise<DiscoveryResults[C["kind"]]> {
+  const endpoint = process.env.EXPO_PUBLIC_MANIFEST_NEON_EDITOR_URL;
+  if (!endpoint) throw new DbError("Explore is unavailable.", "network");
+  const token = await signedInToken().catch(() => null);
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (token) headers.authorization = "Bearer " + token;
+  let response: Response;
+  try {
+    response = await fetch(new URL("/editor/discover", endpoint).toString(), {
+      method: "POST", headers, body: JSON.stringify(command),
+    });
+  } catch {
+    throw new DbError("Couldn't reach the Neon editor.", "network");
+  }
+  return discoveryAnswer<C>(response);
 }
 
 /**

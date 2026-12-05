@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { discoveryCard } from "@manifest/db/explore";
+import { discoveryCard, type DiscoveryOptions } from "@manifest/db/explore";
 import { CanvasFormatSchema, DocumentSchema } from "@manifest/types";
-import { firebaseDb } from "@/lib/server/firebase";
-import { listExplore, searchExplore, type ExploreOptions } from "../../../../../../functions/src/discovery";
+import { webNeonDiscover } from "@/lib/server/neon-editor";
 import { isMood } from "../../../../../../packages/core/src";
 
 export const runtime = "nodejs";
@@ -62,7 +61,7 @@ export async function GET(request: NextRequest) {
   const maxResults = Number(searchParams.get("limit") ?? PAGE_LIMIT);
   const validFormat = CanvasFormatSchema.safeParse(format);
   const validCursor = cursorTs && cursorId && DocumentSchema.shape.id.safeParse(cursorId).success;
-  const options: ExploreOptions = {
+  const options: DiscoveryOptions = {
     pageSize: Number.isInteger(maxResults) ? Math.max(1, Math.min(maxResults, PAGE_LIMIT)) : PAGE_LIMIT,
     ...(validCursor && { cursor: { publishedAt: cursorTs!, id: cursorId! } }),
     ...(isMood(rawMood) && { mood: rawMood }),
@@ -70,8 +69,9 @@ export async function GET(request: NextRequest) {
     ...(timeThreshold && { publishedAfter: timeThreshold }),
     ...((readTime === "short" || readTime === "medium" || readTime === "long") && { readTime }),
   };
-  const db = firebaseDb();
-  const { items, nextCursor } = q ? await searchExplore(db, q, options) : await listExplore(db, options);
+  const { items, nextCursor } = q
+    ? await webNeonDiscover({ kind: "search", query: q, ...options })
+    : await webNeonDiscover({ kind: "explore", ...options });
   return NextResponse.json({
     items: items.map(discoveryCard),
     nextCursor: nextCursor && Buffer.from(JSON.stringify({ ts: nextCursor.publishedAt, id: nextCursor.id })).toString("base64url"),

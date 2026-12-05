@@ -1,9 +1,12 @@
 "use server";
 
 // FEAT-004 onboarding actions on Neon Auth and the profile API (ADR-008). Imports no Firebase module.
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { onboardingPath, sanitiseNext } from "@/lib/auth-navigation";
 import { currentAccount, updateProfile } from "@/lib/server/auth";
+import { webNeonDiscover } from "@/lib/server/neon-editor";
+import { DbError } from "../../../../packages/db/src/errors";
 
 export async function claimUsername(formData: FormData) {
   const username = String(formData.get("username") ?? "").trim().toLowerCase();
@@ -61,7 +64,7 @@ export async function saveInterests(formData: FormData) {
   redirect(next);
 }
 
-// Settings and follows still lived on Firestore profiles keyed by Firebase users; the
+// Settings still lived on Firestore profiles keyed by Firebase users; the
 // profile API has no endpoint for them yet, so they answer with an error instead.
 const unavailable = "This is not available yet on the new profile service.";
 
@@ -97,10 +100,21 @@ export async function uploadAvatar(formData: FormData): Promise<{ url: string } 
   return { error: "Couldn't upload the avatar." };
 }
 
+// FEAT-010: follows run on the Neon editor through POST /editor/discover.
 export async function toggleFollow(
-  _targetProfileId: string,
-  _targetUsername: string,
-  _following: boolean,
+  targetProfileId: string,
+  targetUsername: string,
+  following: boolean,
 ): Promise<{ following: boolean; followerCount?: number } | { error: string }> {
-  return { error: unavailable };
+  const account = await currentAccount().catch(() => null);
+  if (!account) return { error: "Sign in to follow writers." };
+  try {
+    const result = await webNeonDiscover({ kind: "follow", targetUid: targetProfileId, following });
+    revalidatePath(`/profile/${encodeURIComponent(targetUsername)}`);
+    return { following: result.following, followerCount: result.followerCount };
+  } catch (error) {
+    if (error instanceof DbError && error.kind === "invalid") return { error: "You cannot follow yourself." };
+    if (error instanceof DbError && error.kind === "not-found") return { error: "This writer was not found." };
+    return { error: "Couldn't update the follow. Please try again." };
+  }
 }
