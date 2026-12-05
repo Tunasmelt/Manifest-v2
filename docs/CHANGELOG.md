@@ -175,3 +175,4 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - `functions/neon/006-collaborators.sql` adds `manifest_editor.collaborators` (grant and library entry in one row, keyed to `manifest.profiles`). `functions/neon/sharing.ts` invites by username, revokes, lists collaborators and shared documents, and reads a document for the owner, a collaborator, anyone while public, or a draft-token holder while draft.
 - The editor applies collaborator roles, adds `invite`, `revoke`, `collaborators` and `shared` commands, and serves `POST /editor/read` with or without a session. Web collaborator actions, the studio's shared list and draft links, the web and mobile reader and the mobile library use the Neon editor.
 - ISS-2: the first Neon EC-1 test moved public straight to private, which REQ-027 forbids; it now rolls back through draft.
+- `006-collaborators.sql` applied to Neon `main` (2026-12-05).
