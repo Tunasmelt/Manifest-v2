@@ -1,10 +1,8 @@
 import { cache } from "react";
 import { readerHighlightRow } from "@manifest/db/highlights";
 import { pollRow } from "@manifest/db/interactions";
-import { readAnthology } from "../../../../../../functions/src/anthologies";
-import { currentAccount as firebaseAccount, firebaseDb } from "@/lib/server/firebase";
 import { currentAccount as neonAccount } from "@/lib/server/auth";
-import { webNeonEditor, webNeonInteract, webNeonRead } from "@/lib/server/neon-editor";
+import { webNeonAnthology, webNeonEditor, webNeonInteract, webNeonRead } from "@/lib/server/neon-editor";
 import { DbError } from "../../../../../../packages/db/src/errors";
 import { DocumentSchema } from "@manifest/types";
 import type { Metadata } from "next";
@@ -15,8 +13,8 @@ import { AnthologyChapterNav } from "@/components/anthology/AnthologyChapterNav"
 // FEAT-008 (ADR-008): the document and its pages load from the Neon editor (POST /editor/read),
 // signed out included. FEAT-009 ISS-1: highlights, bookmark and progress (reader state) come from the
 // Neon editor for a signed-in reader. FEAT-011 ISS-1: polls come from POST /editor/interact.
-// Anthologies stay on Firebase until Phase 8 step 13 (FEAT-012); a failure in either leaves them empty
-// instead of stopping the reader.
+// FEAT-012 ISS-1: the anthology's chapter navigation comes from POST /editor/anthology. A failure in
+// either leaves them empty instead of stopping the reader.
 
 type Props = {
   params:       Promise<{ id: string }>;
@@ -36,12 +34,6 @@ const loadReader = cache(async (id: string, token: string | undefined) => {
     if (error.kind === "not-found" || error.kind === "forbidden" || error.kind === "invalid") return null;
     throw error;
   }
-});
-
-// The Firebase reader's uid for highlights and reader state; draft-link readers have none.
-const firebaseReaderUid = cache(async (token: string | undefined) => {
-  if (token !== undefined) return undefined;
-  return (await firebaseAccount().catch(() => null))?.uid;
 });
 
 async function quietly<T>(work: () => Promise<T>): Promise<T | null> {
@@ -71,14 +63,13 @@ export default async function ReaderPage({ params, searchParams }: Props) {
   const reader = await loadReader(id, token);
   if (!reader) notFound();
   const { document, pages } = reader.content;
-  const readerUid = await firebaseReaderUid(token);
   // Draft-link readers keep no reader state.
   const neonReaderUid = token === undefined ? reader.uid : null;
   const [activity, polls, anthology] = await Promise.all([
     neonReaderUid ? quietly(() => webNeonEditor({ kind: "readerState", documentId: id })) : null,
     document.contentState === "public" ? quietly(() => webNeonInteract({ kind: "polls", documentId: id })) : [],
     token === undefined && anthId && DocumentSchema.shape.id.safeParse(anthId).success
-      ? quietly(() => readAnthology(firebaseDb(), anthId, readerUid)) : null,
+      ? quietly(() => webNeonAnthology({ kind: "anthology", anthologyId: anthId })) : null,
   ]);
   return (
     <>
@@ -88,7 +79,7 @@ export default async function ReaderPage({ params, searchParams }: Props) {
         pages={pages}
         isOwner={reader.isOwner}
         draftToken={null}
-        userId={neonReaderUid ?? readerUid ?? null}
+        userId={neonReaderUid}
         initialHighlights={activity?.highlights.map(readerHighlightRow) ?? []}
         isBookmarked={activity?.bookmarked ?? false}
         initialPage={activity?.pageNumber ?? 1}

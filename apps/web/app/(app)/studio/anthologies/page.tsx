@@ -2,27 +2,36 @@ import type { Metadata } from "next";
 import { redirect }        from "next/navigation";
 import { AnthologyManager } from "@/components/anthology/AnthologyManager";
 
-import { DocumentSchema } from "@manifest/types";
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
-import { listOwnedAnthologies } from "../../../../../../functions/src/anthologies";
+import type { Document } from "@manifest/types";
+import type { NeonDocumentCursor } from "@manifest/db/neon-editor";
+import { currentAccount } from "@/lib/server/auth";
+import { webNeonAnthology, webNeonEditor } from "@/lib/server/neon-editor";
+
+// FEAT-012 (ADR-008): anthologies come from POST /editor/anthology and the owned documents from the editor's list command.
 
 export const metadata: Metadata = { title: "Anthologies · Studio · Manifest" };
+
+async function ownedDocuments(): Promise<Document[]> {
+  const documents: Document[] = [];
+  let cursor: NeonDocumentCursor | undefined;
+  do {
+    const { items, nextCursor } = await webNeonEditor({ kind: "list", ...(cursor && { cursor }) });
+    documents.push(...items);
+    cursor = nextCursor ?? undefined;
+  } while (cursor);
+  return documents;
+}
 
 export default async function StudioAnthologiesPage() {
   const account = await currentAccount();
   if (!account) redirect("/login");
-  const db = firebaseDb();
-  const [volumes, snapshots] = await Promise.all([
-    listOwnedAnthologies(db, account.uid),
-    db.collection("documents").where("ownerId", "==", account.uid).get(),
+  const [volumes, documents] = await Promise.all([
+    webNeonAnthology({ kind: "anthologies" }),
+    ownedDocuments(),
   ]);
-  const ownedDocs = snapshots.docs.flatMap(snapshot => {
-    if (snapshot.get("deleting")) return [];
-    const result = DocumentSchema.safeParse(snapshot.data());
-    if (!result.success) return [];
-    const { id, title, format, contentState, wordCount, updatedAt } = result.data;
-    return [{ id, title, format, content_state: contentState, word_count: wordCount, updatedAt }];
-  }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const ownedDocs = documents.map(({ id, title, format, contentState, wordCount, updatedAt }) => ({
+    id, title, format, content_state: contentState, word_count: wordCount, updatedAt,
+  }));
   const docById = new Map(ownedDocs.map(doc => [doc.id, doc]));
   const anthologies = volumes.map(volume => ({
     id: volume.id, owner_id: volume.ownerId, title: volume.title, tagline: volume.tagline ?? null,

@@ -6,6 +6,9 @@ import type { NeonReaderCommand, NeonReaderResults } from "@manifest/db/highligh
 import { interactionAnswer, type InteractionCommand, type InteractionResults } from "@manifest/db/interactions";
 import { requestNeonEditor, type NeonEditorCommand } from "@manifest/db/neon-editor";
 import type { ContentState, Document, Page } from "@manifest/types";
+import {
+  anthologyAnswer, type AnthologyCommand, type AnthologyCover, type AnthologyResults,
+} from "../../../../packages/db/src/anthologies";
 import { DbError } from "../../../../packages/db/src/errors";
 import { currentAccount } from "./auth";
 
@@ -105,6 +108,45 @@ export async function webNeonInteract<C extends InteractionCommand>(command: C):
     throw new DbError("Couldn't reach the Neon editor.", "network");
   }
   return interactionAnswer<C>(response);
+}
+
+/**
+ * FEAT-012: anthologies and their entries through POST /editor/anthology.
+ * The session is sent when there is one; every command except reading one anthology needs it.
+ */
+export async function webNeonAnthology<C extends AnthologyCommand>(command: C): Promise<AnthologyResults[C["kind"]]> {
+  const endpoint = editorEndpoint();
+  const token = (await currentAccount().catch(() => null))?.token;
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (token) headers.authorization = `Bearer ${token}`;
+  let response: Response;
+  try {
+    response = await fetch(new URL("/editor/anthology", endpoint).toString(), {
+      method: "POST", headers, cache: "no-store", body: JSON.stringify(command),
+    });
+  } catch {
+    throw new DbError("Couldn't reach the Neon editor.", "network");
+  }
+  return anthologyAnswer<AnthologyResults[C["kind"]]>(response);
+}
+
+/** FEAT-012: uploads an anthology cover for its owner through POST /editor/images?anthologyId=. */
+export async function webNeonAnthologyCover(anthologyId: string, bytes: ArrayBuffer): Promise<AnthologyCover> {
+  const endpoint = editorEndpoint();
+  const token = (await currentAccount())?.token;
+  if (!token) throw new DbError("Sign in to manage anthologies.", "forbidden");
+  const url = new URL("/editor/images", endpoint);
+  url.search = new URLSearchParams({ anthologyId }).toString();
+  let response: Response;
+  try {
+    response = await fetch(url.toString(), {
+      method: "POST", cache: "no-store", body: bytes,
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream" },
+    });
+  } catch {
+    throw new DbError("Couldn't reach the Neon editor.", "network");
+  }
+  return anthologyAnswer<AnthologyCover>(response);
 }
 
 /**

@@ -10,6 +10,7 @@ import {
 import type { Profile } from "../../packages/types/src/profile";
 import { documentAccess, ownRecordAccess, storageUploadAllowed, type DocumentAccess } from "./access";
 import type { HighlightColor, HighlightInput } from "../../packages/types/src/highlight";
+import { anthologyCommand, anthologyCoverAccess, replaceAnthologyCover, SIGNED_OUT_ANTHOLOGY } from "./anthologies";
 import { discoveryCommand, SIGNED_IN_DISCOVERY } from "./discovery";
 import { interactionCommand, SIGNED_IN_INTERACTIONS } from "./interactions";
 import { cancelDocumentPublish, scheduleDocumentPublish, transitionDocument } from "./publish";
@@ -548,6 +549,55 @@ async function uploadImage(pool: Pool, store: ObjectStore, uid: string, request:
   }
 }
 
+// FEAT-012: an anthology cover for its owner, stored under document-images/{ownerId}/anthologies/{anthologyId}/.
+// The previous cover object is deleted after the commit.
+async function uploadAnthologyCover(
+  pool: Pool, store: ObjectStore, uid: string, request: Request, url: URL,
+): Promise<{ storagePath: string; coverImageUrl: string }> {
+  const bytes = await readImageBody(request);
+  const image = sniffImage(bytes);
+  if (!image) throw new DbError("Upload a JPEG, PNG, GIF or WebP image.", "invalid");
+  const name = `${randomUUID()}.${IMAGE_EXTENSIONS[image.contentType]}`;
+  const decision = storageUploadAllowed(
+    { path: `${IMAGE_BUCKET}/${uid}/${name}`, contentType: image.contentType, size: bytes.byteLength }, uid,
+  );
+  if (!decision.ok) throw new DbError(decision.reason, "invalid");
+
+  let stored: string | undefined;
+  try {
+    const { storagePath, previous } = await replaceAnthologyCover(pool, uid, url.searchParams.get("anthologyId"),
+      async (ownerId, anthologyId) => {
+        const key = `${ownerId}/anthologies/${anthologyId}/${name}`;
+        await store.put(IMAGE_BUCKET, key, bytes, image.contentType);
+        stored = `${IMAGE_BUCKET}/${key}`;
+        return stored;
+      });
+    if (previous && previous !== storagePath) await deleteObjects(store, [previous]);
+    return { storagePath, coverImageUrl: `/api/images/${storagePath}` };
+  } catch (error) {
+    if (stored) await deleteObjects(store, [stored]);
+    throw error;
+  }
+}
+
+// FEAT-012: an anthology cover is served to anyone while its anthology is public and to its owner otherwise.
+async function readAnthologyCover(
+  pool: Pool, store: ObjectStore, uid: string | null, storagePath: string,
+): Promise<Response | null> {
+  const cover = await anthologyCoverAccess(pool, storagePath);
+  if (!cover) return null;
+  if (!cover.isPublic) {
+    if (uid === null) throw new DbError("Sign in to use images.", "forbidden");
+    if (uid !== cover.ownerId) throw new DbError("Image not found.", "not-found");
+  }
+  const location = splitStoragePath(storagePath);
+  const object = location && await store.get(location.bucket, location.key);
+  if (!object) throw new DbError("Image not found.", "not-found");
+  return new Response(object.bytes as unknown as BodyInit, {
+    headers: { "content-type": object.contentType, "cache-control": "private, no-store", "x-content-type-options": "nosniff" },
+  });
+}
+
 // A session keeps the FEAT-008 rules. Signed out (uid null), the image is served while its document is public,
 // or while it is a draft and `draftToken` matches (FEAT-009 ISS-1); otherwise 401.
 async function readImage(
@@ -564,6 +614,8 @@ async function readImage(
   const row = rows[0];
   const signedOut = () => new DbError("Sign in to use images.", "forbidden");
   if (!row) {
+    const cover = await readAnthologyCover(pool, store, uid, storagePath);
+    if (cover) return cover;
     if (uid === null) throw signedOut();
     throw new DbError("Image not found.", "not-found");
   }
@@ -647,6 +699,9 @@ export function createNeonEditorHandler(pool: Pool, verify: VerifyToken, options
       if (!actor && !reading) return signedOut();
       if (!store) return reply({ error: "Image storage is unavailable.", kind: "network" }, 503);
       try {
+        if (!reading && url.searchParams.has("anthologyId")) {
+          return reply({ data: await uploadAnthologyCover(pool, store, actor!.uid, request, url) });
+        }
         if (!reading) return reply({ data: await uploadImage(pool, store, actor!.uid, request, url) });
         const storagePath = imageStoragePath(url.pathname);
         if (!storagePath) throw new DbError("Image not found.", "not-found");
@@ -694,6 +749,24 @@ export function createNeonEditorHandler(pool: Pool, verify: VerifyToken, options
           return reply({ error: "Sign in to comment, vote or add a poll.", kind: "forbidden" }, 401);
         }
         return reply({ data: await interactionCommand(pool, viewer?.uid ?? null, command) });
+      } catch (error) {
+        return failure(error);
+      }
+    }
+    if (url.pathname === "/editor/anthology") {
+      if (request.method !== "POST") return reply({ error: "Use POST for anthologies.", kind: "invalid" }, 405);
+      // FEAT-012: reading one anthology answers signed out; an invalid session is signed out.
+      const viewer = await authenticate(request, verify);
+      try {
+        const command = await readCommand(request);
+        if (!viewer && !SIGNED_OUT_ANTHOLOGY.has(command.kind as string)) {
+          return reply({ error: "Sign in to manage anthologies.", kind: "forbidden" }, 401);
+        }
+        // A deleted anthology's cover object is deleted after the commit.
+        const covers: string[] = [];
+        const data = await anthologyCommand(pool, viewer?.uid ?? null, command, covers);
+        if (covers.length) await deleteObjects(store, covers);
+        return reply({ data });
       } catch (error) {
         return failure(error);
       }
