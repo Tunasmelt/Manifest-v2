@@ -201,3 +201,7 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 ## 2026-12-06 — FEAT-012 anthologies on Neon (Phase 8 step 13)
 - `functions/neon/010-anthologies.sql` adds anthologies and their entries (one entry per document; deleting a document deletes its entries). `functions/neon/anthologies.ts` creates, renames, publishes and deletes anthologies and adds, reorders, titles and removes entries; the editor serves them at `POST /editor/anthology` and anthology covers at `/editor/images?anthologyId=`.
 - The web anthology actions, studio anthologies page, anthology page and reader chapter navigation use the Neon editor; `packages/db/src/anthologies.ts` holds the types without Firebase.
+
+## 2026-12-06 — FEAT-012 anthologies migration on Neon main
+- `functions/neon/010-anthologies.sql` applied to Neon `main` in one transaction; tables, foreign keys and indexes checked afterwards.
+- The anthology cover read checks ownership through `ownRecordAccess` (FEAT-003 access rule).
