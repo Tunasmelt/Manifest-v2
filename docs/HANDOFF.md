@@ -169,18 +169,18 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Verification used local Postgres and the demo Firebase emulators with the existing migrations. Production stays on Firebase Spark.
 
 <!-- auto:start -->
-Updated: 2026-12-06T20:24:52.919Z
-Branch: feat/feat-025-remove-firebase · HEAD 0ccf6d2
+Updated: 2026-12-06T20:50:20.968Z
+Branch: feat/feat-025-remove-firebase · HEAD 9f4eba1
 Last commits:
-- 0ccf6d2 docs: Phase 8 step 14, FEAT-013 studio and sessions on Neon, run-checked
-- 620344b feat: studio, dashboard, sessions and home on Neon (FEAT-013 ISS-1)
-- 0b43f62 test: FEAT-013 ISS-1 red, studio, dashboard and sessions on Neon
+- 9f4eba1 docs(FEAT-025): draft Firebase removal spec for approval
+- fbb09d8 test(FEAT-016): port carried mobile recovery tests to the Neon editor (ISS-1)
+- 5f89454 test(FEAT-015): port carried page recovery tests to the Neon editor (ISS-1)
 Features:
 - FEAT-001: accepted (baseline FEAT-001-b1)
 - FEAT-002: verified (baseline FEAT-002-b2)
 - FEAT-003: verified (baseline FEAT-003-b2)
 - FEAT-004: verified (baseline FEAT-004-b5)
-- FEAT-005: verified (baseline FEAT-005-b2)
+- FEAT-005: verified (baseline FEAT-005-b3)
 - FEAT-006: verified (baseline FEAT-006-b2)
 - FEAT-007: verified (baseline FEAT-007-b2)
 - FEAT-008: verified (baseline FEAT-008-b3)
@@ -190,8 +190,8 @@ Features:
 - FEAT-012: verified (baseline FEAT-012-b2)
 - FEAT-013: verified (baseline FEAT-013-b2)
 - FEAT-014: verified (baseline FEAT-014-b1)
-- FEAT-015: accepted (baseline FEAT-015-b1)
-- FEAT-016: accepted (baseline FEAT-016-b1)
+- FEAT-015: verified (baseline FEAT-015-b2)
+- FEAT-016: verified (baseline FEAT-016-b2)
 - FEAT-017: verified (baseline FEAT-017-b2)
 - FEAT-018: accepted (baseline FEAT-018-b1)
 - FEAT-019: accepted (baseline FEAT-019-b1)
@@ -200,5 +200,6 @@ Features:
 - FEAT-022: accepted (baseline FEAT-022-b1)
 - FEAT-023: accepted (baseline FEAT-023-b1)
 - FEAT-024: accepted (baseline FEAT-024-b1)
-Active run: FEAT-013-feature-dev-04 (returned)
+- FEAT-025: red-running
+Active run: FEAT-025-test-writer-01 (running)
 <!-- auto:end -->
