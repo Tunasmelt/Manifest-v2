@@ -169,30 +169,30 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Verification used local Postgres and the demo Firebase emulators with the existing migrations. Production stays on Firebase Spark.
 
 <!-- auto:start -->
-Updated: 2026-12-04T18:41:00.857Z
-Branch: feat/feat-004-neon · HEAD 4c5f91d
+Updated: 2026-12-06T20:24:52.919Z
+Branch: feat/feat-025-remove-firebase · HEAD 0ccf6d2
 Last commits:
-- 4c5f91d feat: mobile email/password sign-in on Neon Auth (FEAT-004 REQ-018.a, ISS-3)
-- fb13f02 test: freeze FEAT-004 ISS-3 mobile auth imports (baseline b4)
-- 652e597 docs: FEAT-004 ISS-3 mobile sign-in on Neon Auth (email/password); Google on mobile is an open question
+- 0ccf6d2 docs: Phase 8 step 14, FEAT-013 studio and sessions on Neon, run-checked
+- 620344b feat: studio, dashboard, sessions and home on Neon (FEAT-013 ISS-1)
+- 0b43f62 test: FEAT-013 ISS-1 red, studio, dashboard and sessions on Neon
 Features:
 - FEAT-001: accepted (baseline FEAT-001-b1)
 - FEAT-002: verified (baseline FEAT-002-b2)
-- FEAT-003: accepted (baseline FEAT-003-b1)
-- FEAT-004: red-running (baseline FEAT-004-b4)
-- FEAT-005: verified (baseline FEAT-005-b1)
-- FEAT-006: accepted (baseline FEAT-006-b1)
-- FEAT-007: accepted (baseline FEAT-007-b1)
-- FEAT-008: accepted (baseline FEAT-008-b1)
-- FEAT-009: verified (baseline FEAT-009-b1)
-- FEAT-010: verified (baseline FEAT-010-b1)
-- FEAT-011: verified (baseline FEAT-011-b1)
-- FEAT-012: accepted (baseline FEAT-012-b1)
-- FEAT-013: verified (baseline FEAT-013-b1)
+- FEAT-003: verified (baseline FEAT-003-b2)
+- FEAT-004: verified (baseline FEAT-004-b5)
+- FEAT-005: verified (baseline FEAT-005-b2)
+- FEAT-006: verified (baseline FEAT-006-b2)
+- FEAT-007: verified (baseline FEAT-007-b2)
+- FEAT-008: verified (baseline FEAT-008-b3)
+- FEAT-009: verified (baseline FEAT-009-b2)
+- FEAT-010: verified (baseline FEAT-010-b2)
+- FEAT-011: verified (baseline FEAT-011-b2)
+- FEAT-012: verified (baseline FEAT-012-b2)
+- FEAT-013: verified (baseline FEAT-013-b2)
 - FEAT-014: verified (baseline FEAT-014-b1)
 - FEAT-015: accepted (baseline FEAT-015-b1)
 - FEAT-016: accepted (baseline FEAT-016-b1)
-- FEAT-017: verified (baseline FEAT-017-b1)
+- FEAT-017: verified (baseline FEAT-017-b2)
 - FEAT-018: accepted (baseline FEAT-018-b1)
 - FEAT-019: accepted (baseline FEAT-019-b1)
 - FEAT-020: accepted (baseline FEAT-020-b1)
@@ -200,5 +200,5 @@ Features:
 - FEAT-022: accepted (baseline FEAT-022-b1)
 - FEAT-023: accepted (baseline FEAT-023-b1)
 - FEAT-024: accepted (baseline FEAT-024-b1)
-Active run: FEAT-004-feature-dev-11 (failed-return)
+Active run: FEAT-013-feature-dev-04 (returned)
 <!-- auto:end -->
