@@ -24,6 +24,7 @@ Authors see their writing rhythm and how readers respond, without counting by fe
 - EC-2: an author with no documents gets zero totals, not an error
 
 ## Issues
+- ISS-1: ADR-008 moves documents, pages, publication, reader activity and comments and polls to Postgres (FEAT-004, FEAT-005, FEAT-009, FEAT-011), and the Neon page save already records writing sessions in `manifest_editor.writing_sessions`, but the studio groups, dashboard totals and writing sessions are still read from Firestore through `functions/src/studio.ts`, `functions/src/sessions.ts` and the `authorHome` callable, so the web studio and dashboard and the mobile home and profile show nothing for documents written on Neon. Broken by the reopen: REQ-057, REQ-059, REQ-060, REQ-061. REQ-058 (`computeStreaks`) is unchanged. The Firebase tests in `tests/acceptance/feat-013-sessions-studio.test.ts` stay as carried checks until FEAT-025.
 
 ## Agreed interfaces
 
@@ -32,16 +33,29 @@ Authors see their writing rhythm and how readers respond, without counting by fe
 - `readStudio(db, uid)` in `functions/src/studio.ts` returns `{ private, draft, scheduled, public }` arrays of the author's non-deleting documents in updated order. A draft with a schedule belongs only to scheduled. `readDashboard(db, uid)` returns `{ documents, totals }`, where totals are `{ highlights, bookmarks, comments }` and come from `highlightCount`, `bookmarkCount` and `commentCount` on the author's documents. Missing counters are zero. Keep highlight counts current through the trusted reader.
 - Web Studio, dashboard and mobile Home use the Firebase data layer when enabled and retain legacy paths during the migration. Mobile Home only gets the signed-in author's own writing sessions and summaries.
 
+## Neon contract (ADR-008, Phase 8 step 14)
+- No new migration: writing sessions are `manifest_editor.writing_sessions` (001), highlight and bookmark counts come from `highlights` and `bookmarks` (007), comment and poll vote counts from `comments` and `poll_votes` (009), all by `count(*)` in SQL, never by fetching every record into the app (REQ-060).
+- The Neon page save keeps recording positive net word changes for the signed-in writer on the local date of the command's `timeZone` (UTC when absent), adding to the day's row in the same transaction as the page write (REQ-057, EC-1).
+- `functions/neon/studio.ts` exposes `listWritingSessions(pool, uid)` returning chronological `{ date, wordCount }[]`; `listStudioDocuments(pool, uid)` returning the author's documents newest `updatedAt` first in the editor's `Document` shape with `draftToken` for drafts and `highlightCount`, `bookmarkCount`, `commentCount` and `pollVoteCount`; `readStudio(pool, uid)` returning `{ private, draft, scheduled, public }` where a draft with `scheduledPublishAt` is only in `scheduled` (REQ-059); `readDashboard(pool, uid)` returning `{ documents, totals }` with totals `{ highlights, bookmarks, comments }` summed from those counts, zero for an author with no documents (EC-2); and `readAuthorHome(pool, uid)` returning `{ sessions, counts: { total, public }, archive }` with the `authorHome` rules (archive: documents created more than 7 days ago, newest first, at most 60, as `{ id, title, format, content_state, word_count, created_at }`). A null or empty `uid` fails `forbidden`. Another author's sessions and documents are never returned.
+- The Neon editor serves `POST /editor` commands `{ kind: "studio" }`, `{ kind: "dashboard" }`, `{ kind: "sessions" }` and `{ kind: "home" }`, each answering `{ data }` for the signed-in caller (401 without a session).
+- Clients: the web studio page (groups and draft links from `studio`), the web dashboard (`dashboard` and `sessions`), the mobile home (`home`, and the resurfaced document's first line through the editor's `open` command) and the mobile profile's own documents and writing figures (`studio` and `sessions`) use the web and mobile Neon editor clients and import no Firebase or `functions/src` for these.
+
 ## Paths
-- functions/src/sessions.ts (planned)
-- functions/src/studio.ts (planned)
+- functions/neon/studio.ts (planned)
+- functions/neon/editor.ts
+- apps/web/lib/server/neon-editor.ts
+- apps/mobile/lib/neon-editor.ts
+- apps/mobile/app/(tabs)/profile/index.tsx
+- tests/acceptance/feat-013-neon-studio.test.ts (planned)
+- functions/src/sessions.ts
+- functions/src/studio.ts
 - functions/src/documents.ts
 - functions/src/uploads.ts
 - functions/src/reader.ts
 - functions/src/counters.ts
 - functions/src/index.ts
 - packages/db/src/documents.ts
-- packages/core/src/streaks.ts (planned)
+- packages/core/src/streaks.ts
 - packages/core/src/index.ts
 - packages/types/src/document.ts
 - apps/web/lib/actions/documents.ts
@@ -54,7 +68,7 @@ Authors see their writing rhythm and how readers respond, without counting by fe
 - apps/mobile/app/editor/[id].tsx
 - apps/mobile/app/(tabs)/home/index.tsx
 - apps/mobile/components/home/StreakStrip.tsx
-- tests/acceptance/feat-013-sessions-studio.test.ts (planned)
+- tests/acceptance/feat-013-sessions-studio.test.ts
 
 ## Open questions
 - none
