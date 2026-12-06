@@ -39,14 +39,15 @@ Authors see their writing rhythm and how readers respond, without counting by fe
 - `functions/neon/studio.ts` exposes `listWritingSessions(pool, uid)` returning chronological `{ date, wordCount }[]`; `listStudioDocuments(pool, uid)` returning the author's documents newest `updatedAt` first in the editor's `Document` shape with `draftToken` for drafts and `highlightCount`, `bookmarkCount`, `commentCount` and `pollVoteCount`; `readStudio(pool, uid)` returning `{ private, draft, scheduled, public }` where a draft with `scheduledPublishAt` is only in `scheduled` (REQ-059); `readDashboard(pool, uid)` returning `{ documents, totals }` with totals `{ highlights, bookmarks, comments }` summed from those counts, zero for an author with no documents (EC-2); and `readAuthorHome(pool, uid)` returning `{ sessions, counts: { total, public }, archive }` with the `authorHome` rules (archive: documents created more than 7 days ago, newest first, at most 60, as `{ id, title, format, content_state, word_count, created_at }`). A null or empty `uid` fails `forbidden`. Another author's sessions and documents are never returned.
 - The Neon editor serves `POST /editor` commands `{ kind: "studio" }`, `{ kind: "dashboard" }`, `{ kind: "sessions" }` and `{ kind: "home" }`, each answering `{ data }` for the signed-in caller (401 without a session).
 - Clients: the web studio page (groups and draft links from `studio`), the web dashboard (`dashboard` and `sessions`), the mobile home (`home`, and the resurfaced document's first line through the editor's `open` command) and the mobile profile's own documents and writing figures (`studio` and `sessions`) use the web and mobile Neon editor clients and import no Firebase or `functions/src` for these.
+- Run-checked 2026-12-06: three Neon Auth `main` users against the bundled editor (loopback Postgres) and the web app on Next dev. Two saves on the same local date make one 7-word session; the studio returns private, draft, scheduled and public groups with no document twice, the scheduled draft only in scheduled and the draft with its link token; after a highlight, two bookmarks and a comment by readers the dashboard totals and per-document counts match, another user's dashboard excludes the author's documents and an author with no documents gets zero totals; home gives 4 documents, 1 public, an archive of only the 10-day-old document and today's session; studio and home answer 401 signed out; web `/studio` and `/dashboard` redirect signed out to login (12/12). No migration: the tables are already on Neon `main`.
 
 ## Paths
-- functions/neon/studio.ts (planned)
+- functions/neon/studio.ts
 - functions/neon/editor.ts
 - apps/web/lib/server/neon-editor.ts
 - apps/mobile/lib/neon-editor.ts
 - apps/mobile/app/(tabs)/profile/index.tsx
-- tests/acceptance/feat-013-neon-studio.test.ts (planned)
+- tests/acceptance/feat-013-neon-studio.test.ts
 - functions/src/sessions.ts
 - functions/src/studio.ts
 - functions/src/documents.ts

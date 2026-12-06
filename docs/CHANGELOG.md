@@ -205,3 +205,7 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 ## 2026-12-06 — FEAT-012 anthologies migration on Neon main
 - `functions/neon/010-anthologies.sql` applied to Neon `main` in one transaction; tables, foreign keys and indexes checked afterwards.
 - The anthology cover read checks ownership through `ownRecordAccess` (FEAT-003 access rule).
+
+## 2026-12-06 — FEAT-013 studio, dashboard and writing sessions on Neon (Phase 8 step 14)
+- `functions/neon/studio.ts` reads writing sessions, studio groups, dashboard totals (per-document `count(*)` of highlights, bookmarks, comments and poll votes) and the author home; the editor serves the `studio`, `dashboard`, `sessions` and `home` commands. No migration.
+- The web studio and dashboard and the mobile home and profile use the Neon editor clients; the studio's draft links come from `studio` instead of paging `list`.
