@@ -169,16 +169,16 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Verification used local Postgres and the demo Firebase emulators with the existing migrations. Production stays on Firebase Spark.
 
 <!-- auto:start -->
-Updated: 2026-12-06T20:50:20.968Z
-Branch: feat/feat-025-remove-firebase · HEAD 9f4eba1
+Updated: 2026-12-06T20:59:06.647Z
+Branch: feat/feat-025-remove-firebase · HEAD 7c59016
 Last commits:
-- 9f4eba1 docs(FEAT-025): draft Firebase removal spec for approval
-- fbb09d8 test(FEAT-016): port carried mobile recovery tests to the Neon editor (ISS-1)
-- 5f89454 test(FEAT-015): port carried page recovery tests to the Neon editor (ISS-1)
+- 7c59016 docs(FEAT-007..FEAT-024): step 15 test-only reopen notes for FEAT-025
+- 60d4645 docs(FEAT-003): ISS-2 port Security Rules tests to Neon API authorisation tests
+- 1e39b91 test(FEAT-025): red, Firebase removal checks (baseline b1)
 Features:
 - FEAT-001: accepted (baseline FEAT-001-b1)
 - FEAT-002: verified (baseline FEAT-002-b2)
-- FEAT-003: verified (baseline FEAT-003-b2)
+- FEAT-003: red-running (baseline FEAT-003-b2)
 - FEAT-004: verified (baseline FEAT-004-b5)
 - FEAT-005: verified (baseline FEAT-005-b3)
 - FEAT-006: verified (baseline FEAT-006-b2)
@@ -200,6 +200,6 @@ Features:
 - FEAT-022: accepted (baseline FEAT-022-b1)
 - FEAT-023: accepted (baseline FEAT-023-b1)
 - FEAT-024: accepted (baseline FEAT-024-b1)
-- FEAT-025: red-running
-Active run: FEAT-025-test-writer-01 (running)
+- FEAT-025: frozen (baseline FEAT-025-b1)
+Active run: FEAT-003-test-writer-05 (running)
 <!-- auto:end -->
