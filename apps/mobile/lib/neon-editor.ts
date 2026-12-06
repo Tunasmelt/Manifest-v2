@@ -4,7 +4,7 @@ import { discoveryAnswer, type DiscoveryCommand, type DiscoveryResults } from "@
 import type { NeonReaderCommand, NeonReaderResults } from "@manifest/db/highlights";
 import { interactionAnswer, type InteractionCommand, type InteractionResults } from "@manifest/db/interactions";
 import { requestNeonEditor, type NeonEditorCommand } from "@manifest/db/neon-editor";
-import type { Document, Page } from "@manifest/types";
+import type { ContentState, Document, Page } from "@manifest/types";
 import { accessToken } from "./neon-auth";
 
 // FEAT-008: collaborators and the shared list on the Neon editor.
@@ -32,7 +32,36 @@ type SharingResults = {
   shared: SharedDocument[];
 };
 
-type Result<C> = C extends NeonSharingCommand ? SharingResults[C["kind"]]
+// FEAT-013: the signed-in author's studio, writing sessions and home on the Neon editor.
+export interface WritingSession {
+  date: string;
+  wordCount: number;
+}
+export type StudioDocument = Document & {
+  highlightCount: number;
+  bookmarkCount: number;
+  commentCount: number;
+  pollVoteCount: number;
+};
+export type StudioGroups = Record<"private" | "draft" | "scheduled" | "public", StudioDocument[]>;
+export interface AuthorHome {
+  sessions: WritingSession[];
+  counts: { total: number; public: number };
+  archive: { id: string; title: string; format: Document["format"]; content_state: ContentState; word_count: number; created_at: string }[];
+}
+
+export type NeonStudioCommand = { kind: "studio" } | { kind: "dashboard" } | { kind: "sessions" } | { kind: "home" };
+
+type StudioResults = {
+  studio: StudioGroups;
+  dashboard: { documents: StudioDocument[]; totals: { highlights: number; bookmarks: number; comments: number } };
+  sessions: WritingSession[];
+  home: AuthorHome;
+};
+
+type Command = NeonEditorCommand | NeonSharingCommand | NeonReaderCommand | NeonStudioCommand;
+type Result<C> = C extends NeonStudioCommand ? StudioResults[C["kind"]]
+  : C extends NeonSharingCommand ? SharingResults[C["kind"]]
   : C extends NeonReaderCommand ? NeonReaderResults[C["kind"]]
   : C extends NeonEditorCommand ? Awaited<ReturnType<typeof requestNeonEditor<C & NeonEditorCommand>>> : never;
 
@@ -44,7 +73,7 @@ async function signedInToken(): Promise<string | null> {
   }
 }
 
-export async function mobileNeonEditor<C extends NeonEditorCommand | NeonSharingCommand | NeonReaderCommand>(command: C): Promise<Result<C>> {
+export async function mobileNeonEditor<C extends Command>(command: C): Promise<Result<C>> {
   const endpoint = process.env.EXPO_PUBLIC_MANIFEST_NEON_EDITOR_URL;
   const token = endpoint ? await signedInToken() : null;
   if (!endpoint || !token) throw new DbError("Sign in to edit documents.", "forbidden");

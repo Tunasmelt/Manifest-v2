@@ -22,6 +22,7 @@ import {
   revokeCollaborator, storedState, tokenMatches, DOCUMENT_FIELDS, type CollaboratorRole, type DocumentRow, type PageRow,
 } from "./sharing";
 import { IMAGE_EXTENSIONS, readImageBody, sniffImage, splitStoragePath, type ObjectStore } from "./storage";
+import { listWritingSessions, readAuthorHome, readDashboard, readStudio } from "./studio";
 
 const IMAGE_BUCKET = "document-images";
 
@@ -791,6 +792,11 @@ export function createNeonEditorHandler(pool: Pool, verify: VerifyToken, options
       if (command.kind === "list") return reply({ data: await listDocuments(pool, actor.uid, command.cursor) });
       if (command.kind === "shared") return reply({ data: await listSharedDocuments(pool, actor.uid) });
       if (READER_COMMANDS.has(command.kind as string)) return reply({ data: await readerCommand(pool, actor.uid, command) });
+      // FEAT-013: the signed-in author's studio, dashboard, writing sessions and home.
+      if (command.kind === "studio") return reply({ data: await readStudio(pool, actor.uid) });
+      if (command.kind === "dashboard") return reply({ data: await readDashboard(pool, actor.uid) });
+      if (command.kind === "sessions") return reply({ data: await listWritingSessions(pool, actor.uid) });
+      if (command.kind === "home") return reply({ data: await readAuthorHome(pool, actor.uid) });
       if (command.kind === "invite") {
         const id = command.documentId as string;
         return reply({ data: await inviteCollaborator(pool, actor.uid, id, command.username, command.role) });

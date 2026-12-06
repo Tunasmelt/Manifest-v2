@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
-import { listWritingSessions } from "../../../../../functions/src/sessions";
-import { readDashboard, type DashboardData } from "../../../../../functions/src/studio";
+import { currentAccount } from "@/lib/server/auth";
+import { webNeonEditor, type DashboardData } from "@/lib/server/neon-editor";
 import { redirect }       from "next/navigation";
 import { EngagementTable, type EngagementDoc } from "@/components/dashboard/EngagementTable";
 import { StatsStrip, WritingChart, StreakCalendar } from "@/components/dashboard/DynamicPanels";
@@ -12,16 +11,16 @@ export const metadata: Metadata = { title: "Dashboard · Manifest" };
 export default async function DashboardPage() {
   const account = await currentAccount();
   if (!account) redirect("/login");
-  const db = firebaseDb();
+  // FEAT-013 (ADR-008): totals and writing sessions come from the Neon editor's dashboard and sessions commands.
   const [{ documents, totals }, writingSessions] = await Promise.all([
-    readDashboard(db, account.uid), listWritingSessions(db, account.uid),
+    webNeonEditor({ kind: "dashboard" }), webNeonEditor({ kind: "sessions" }),
   ]);
   const sessions = writingSessions.map(session => ({ session_date: session.date, words_added: session.wordCount }));
   const engagementDocs: EngagementDoc[] = documents.map(document => ({
     id: document.id, title: document.title, format: document.format, content_state: document.contentState,
     page_count: document.pageCount, word_count: document.wordCount,
-    highlights: document.highlightCount ?? 0, bookmarks: document.bookmarkCount ?? 0,
-    comments: document.commentCount ?? 0, votes: document.pollVoteCount ?? 0,
+    highlights: document.highlightCount, bookmarks: document.bookmarkCount,
+    comments: document.commentCount, votes: document.pollVoteCount,
   }));
   const publishedCount = documents.filter(document => document.contentState === "public").length;
   return renderDashboard(sessions, engagementDocs, publishedCount, totals);

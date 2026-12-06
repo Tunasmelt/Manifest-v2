@@ -1,40 +1,20 @@
 import Link from "next/link";
-import { readStudio } from "../../../../../functions/src/studio";
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { currentAccount } from "@/lib/server/auth";
 import { webNeonEditor, type SharedDocument } from "@/lib/server/neon-editor";
-import type { NeonDocumentCursor } from "@manifest/db/neon-editor";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { StudioBoard } from "@/components/studio/StudioBoard";
 
 export const metadata: Metadata = { title: "Studio · Manifest" };
 
-// FEAT-008 (ADR-008): draft tokens and the shared list come from the Neon editor; a failed
-// Neon read leaves the board without draft links or shared documents instead of failing it.
-async function neonDraftTokens(): Promise<Map<string, string>> {
-  const tokens = new Map<string, string>();
-  let cursor: NeonDocumentCursor | undefined;
-  try {
-    do {
-      const { items, nextCursor } = await webNeonEditor({ kind: "list", ...(cursor && { cursor }) });
-      for (const document of items) {
-        if (document.contentState === "draft" && document.draftToken) tokens.set(document.id, document.draftToken);
-      }
-      cursor = nextCursor ?? undefined;
-    } while (cursor);
-  } catch {
-    // Keep the tokens read so far.
-  }
-  return tokens;
-}
-
+// FEAT-013 (ADR-008): the groups, counts and draft links come from the Neon editor's studio command;
+// a failed shared read leaves the board without shared documents instead of failing it.
 export default async function StudioPage() {
   const account = await currentAccount();
   if (!account) redirect("/login");
-  const [groups, shared, draftTokens] = await Promise.all([
-    readStudio(firebaseDb(), account.uid),
+  const [groups, shared] = await Promise.all([
+    webNeonEditor({ kind: "studio" }),
     webNeonEditor({ kind: "shared" }).catch((): SharedDocument[] => []),
-    neonDraftTokens(),
   ]);
   const ownedDocuments = Object.values(groups).flat().sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   const docs = ownedDocuments.map((document) => ({
@@ -44,10 +24,10 @@ export default async function StudioPage() {
     word_count: document.wordCount,
     content_state: document.contentState,
     scheduled_publish_at: document.scheduledPublishAt ?? null,
-    draft_token: document.contentState === "draft" ? draftTokens.get(document.id) ?? null : null,
+    draft_token: document.contentState === "draft" ? document.draftToken ?? null : null,
     updated_at: document.updatedAt,
-    highlights: document.highlightCount ?? 0,
-    bookmarks: document.bookmarkCount ?? 0,
+    highlights: document.highlightCount,
+    bookmarks: document.bookmarkCount,
   }));
 
   return (

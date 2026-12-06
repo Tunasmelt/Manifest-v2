@@ -50,8 +50,40 @@ type SharingResults = {
   shared: SharedDocument[];
 };
 
-type Command = NeonEditorCommand | NeonPublicationCommand | NeonSharingCommand | NeonReaderCommand;
+// FEAT-013: the signed-in author's studio, dashboard, writing sessions and home on the Neon editor.
+export interface WritingSession {
+  date: string;
+  wordCount: number;
+}
+export type StudioDocument = Document & {
+  highlightCount: number;
+  bookmarkCount: number;
+  commentCount: number;
+  pollVoteCount: number;
+};
+export type StudioGroups = Record<"private" | "draft" | "scheduled" | "public", StudioDocument[]>;
+export interface DashboardData {
+  documents: StudioDocument[];
+  totals: { highlights: number; bookmarks: number; comments: number };
+}
+export interface AuthorHome {
+  sessions: WritingSession[];
+  counts: { total: number; public: number };
+  archive: { id: string; title: string; format: Document["format"]; content_state: ContentState; word_count: number; created_at: string }[];
+}
+
+export type NeonStudioCommand = { kind: "studio" } | { kind: "dashboard" } | { kind: "sessions" } | { kind: "home" };
+
+type StudioResults = {
+  studio: StudioGroups;
+  dashboard: DashboardData;
+  sessions: WritingSession[];
+  home: AuthorHome;
+};
+
+type Command = NeonEditorCommand | NeonPublicationCommand | NeonSharingCommand | NeonReaderCommand | NeonStudioCommand;
 type Result<C> = C extends NeonPublicationCommand ? Publication
+  : C extends NeonStudioCommand ? StudioResults[C["kind"]]
   : C extends NeonSharingCommand ? SharingResults[C["kind"]]
   : C extends NeonReaderCommand ? NeonReaderResults[C["kind"]]
   : C extends NeonEditorCommand ? Awaited<ReturnType<typeof requestNeonEditor<C & NeonEditorCommand>>> : never;
