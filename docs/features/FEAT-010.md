@@ -86,6 +86,8 @@ Anyone can discover public documents by recency, mood, read time, keyword, peopl
 - Clients: the web explore page, search and feed routes, collection page, profile page, follow action and sitemap, and the mobile explore tab and the mobile home following feed, use `/editor/discover` through the web and mobile Neon editor clients and import no Firebase for these reads. Other mobile home and profile content (writing sessions, studio) stays until step 14.
 - Run-checked 2026-12-05: two Neon Auth `main` users against the bundled editor (loopback Postgres) and the web app on Next dev. Signed-out explore lists public documents only, newest first, without draft tokens; mood and read-time filters and cursor paging hold; web search finds a public title word and never a private one, finds a renamed title at once and drops the old word, matches the author username, and answers a query with no words with an empty list; following twice keeps counts at one, self-follow and signed-out follow are refused, the following feed holds only followed public documents, the web feed route is 401 signed out, profile counts and `following` (null signed out) are right, unfollow lowers counts; a collection returns entries in order with notes and skips a private document, a malformed slug is not found; the web collection, profile and explore pages and the sitemap render from Neon; an unpublished document leaves search (21/21). Applied to Neon `main` 2026-12-05: `008-discovery.sql` (follows, collections and collection entries with their columns and references checked; public and title-search indexes present).
 
+- ISS-2 (Phase 8 step 15, FEAT-025): `feat-010-explore.test.ts` (Firebase) is deleted: `feat-010-neon-explore.test.ts` covers every REQ and edge case. No REQ's behaviour is broken, so no test is new and none fails at red; the ISS is recorded here rather than under Issues because a listed issue needs a test that fails at red.
+
 ## Paths
 - functions/neon/008-discovery.sql
 - functions/neon/discovery.ts
@@ -121,7 +123,6 @@ Anyone can discover public documents by recency, mood, read time, keyword, peopl
 - apps/web/components/profile/ProfileHeader.tsx
 - apps/web/components/explore/DocumentCard.tsx
 - apps/web/app/api/explore/feed/route.ts
-- tests/acceptance/feat-010-explore.test.ts (planned)
 
 ## Open questions
 - none

@@ -41,6 +41,8 @@ Readers leave notes in the margin of public documents and vote in the author's p
 - Clients: the web comment and poll routes and the vote route, the web reader page's polls, and the mobile comments sheet and reader polls use `/editor/interact` through the web and mobile Neon editor clients and import no Firebase for these. The dashboard's comment and vote totals stay until step 14 (FEAT-013); the web reader page's anthology read stays until step 13 (FEAT-012).
 - Run-checked 2026-12-06: three Neon Auth `main` users against the bundled editor (loopback Postgres) and the web app on Next dev. The author adds a poll on a private draft and a reader cannot; commenting on the private document is refused; once public a reader's comment is trimmed and listed with the username, a 501-character comment and an unknown block are refused; the comment count reads 2 signed out and the web comments route lists both oldest first; another user cannot delete the comment, its writer can and the count drops to 1; voting signed out is refused, the same vote twice counts once, changing it moves one, an unknown option is refused, retracting lowers the tally and vote count; the web polls route shows tallies with no selection signed out; after a page reorder the poll follows its page and the reader sees their vote; the web reader renders the poll signed out; once private, comments and votes are refused (18/18). Applied to Neon `main` 2026-12-06: `009-interactions.sql` (prerequisites present; `comments`, `polls`, `poll_options` and `poll_votes` created with their keys, foreign keys and indexes, checked after the transaction).
 
+- ISS-2 (Phase 8 step 15, FEAT-025): `feat-011-comments-polls.test.ts` (Firebase) is deleted: `feat-011-neon-comments-polls.test.ts` covers every REQ and edge case. No REQ's behaviour is broken, so no test is new and none fails at red; the ISS is recorded here rather than under Issues because a listed issue needs a test that fails at red.
+
 ## Paths
 - functions/neon/009-interactions.sql
 - functions/neon/interactions.ts
@@ -65,7 +67,6 @@ Readers leave notes in the margin of public documents and vote in the author's p
 - apps/web/components/editor/PollCreator.tsx
 - apps/mobile/app/read/[id].tsx
 - apps/mobile/components/reader/CommentsSheet.tsx
-- tests/acceptance/feat-011-comments-polls.test.ts
 
 ## Open questions
 - none

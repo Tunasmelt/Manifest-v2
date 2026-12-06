@@ -42,6 +42,8 @@ An author signed in with Neon Auth creates, reopens and saves a text document th
 - Apply `functions/neon/001-editor.sql` and later editor migrations over the branch's direct Postgres connection. Deploy `functions/neon/index.ts` with `NEON_AUTH_JWKS_URL`, `NEON_AUTH_BASE_URL` and a pooled `MANIFEST_NEON_RUNTIME_DATABASE_URL` using a role that can read, insert and update editor rows.
 - The acceptance suites require PostgreSQL on loopback port 55417 with database `manifest_feat017_test` and the matching disposable test role and password `manifest_test`. The carried checks still use the Firebase Auth emulator started by the existing Vitest setup until FEAT-025.
 
+- ISS-2 (Phase 8 step 15, FEAT-025): `feat-017-neon-editor.test.ts` is rewritten in place to sign sessions with a local EdDSA key and JWKS server through `createTokenVerifier` instead of the Firebase Auth emulator, keeping each test's file and name so they stay carried checks; it imports no Firebase package. No REQ's behaviour is broken, so no test is new and none fails at red; the ISS is recorded here rather than under Issues because a listed issue needs a test that fails at red.
+
 ## Paths
 - functions/neon/editor.ts
 - functions/neon/index.ts

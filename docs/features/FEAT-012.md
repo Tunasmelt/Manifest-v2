@@ -40,6 +40,8 @@ An author binds their documents into an ordered volume with chapter titles and p
 - Clients: `apps/web/lib/actions/anthology.ts`, the studio anthologies page (its owned documents come from the editor's `list` command), the anthology page and the web reader page's chapter navigation use `/editor/anthology` and `/editor/images` through the web Neon editor client and import no Firebase for these. Mobile has no anthology screens.
 - Run-checked 2026-12-06: two Neon Auth `main` users against the bundled editor (loopback Postgres, in-memory image store) and the web app on Next dev. A new anthology is private and owned with its title trimmed; an empty title and creating signed out are refused; adding a document twice is a conflict, another writer's document is refused, another user cannot rename; a reorder missing an entry is refused, a full reorder keeps positions 0 to 2 and the chapter title and note; signed out a private anthology is not found, private to public directly is refused, once public signed out lists only its public documents; the owner uploads a cover, another user cannot, the web image proxy serves it signed out; the web anthology page and the reader's chapter navigation render signed out; deleting a document removes it and the positions stay contiguous; once draft the cover is refused signed out; the studio list has the anthology; deleting it removes the anthology and its entries (20/20). Applied to Neon `main` 2026-12-06: `010-anthologies.sql` (prerequisites present; `anthologies` and `anthology_entries` created with their keys, foreign keys and indexes, checked after the transaction).
 
+- ISS-2 (Phase 8 step 15, FEAT-025): `feat-012-anthologies.test.ts` (Firebase) is deleted: `feat-012-neon-anthologies.test.ts` covers every REQ and edge case. No REQ's behaviour is broken, so no test is new and none fails at red; the ISS is recorded here rather than under Issues because a listed issue needs a test that fails at red.
+
 ## Paths
 - functions/neon/010-anthologies.sql
 - functions/neon/anthologies.ts
@@ -55,7 +57,6 @@ An author binds their documents into an ordered volume with chapter titles and p
 - apps/web/app/(reader)/read/[id]/page.tsx
 - apps/web/app/sitemap.ts
 - apps/web/components/anthology/AnthologyManager.tsx
-- tests/acceptance/feat-012-anthologies.test.ts
 
 ## Open questions
 - none

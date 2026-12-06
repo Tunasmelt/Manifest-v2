@@ -42,6 +42,8 @@ An author moves a document private → draft → public, can roll back at any ti
 - Run-checked 2026-12-05: two Neon Auth `main` users against the bundled editor (loopback Postgres) and the bundled `publish` entry. Private to public refused; draft to public with mood; a reader opens the public document without its draft token, cannot save or roll back, and gets 403 after rollback; a scheduled draft stays a draft before its time, the publish function makes it public after it, keeps the first published time, and a rerun publishes nothing; cancel leaves a plain draft (13/13). `neon.ts` passes the `@neon/config` schema. REQ-030.b still needs a browser review of the web controls.
 - Deployed 2026-12-05: editor migrations 001 to 005 applied to Neon `main` (it had no `manifest_editor` schema), then `neon deploy` added the `publish` function and the `publisheveryminute` trigger. The function URL answers `{ data: { published: 0 } }`. Live check: a draft scheduled on `main` through the editor became public with no local publish call, 56.5 s after its time, schedule cleared. The trigger fires at the top of each minute, so the margin under 60 s depends on scheduled times; a cold start could exceed it.
 
+- ISS-2 (Phase 8 step 15, FEAT-025): `feat-007-publish.test.ts` (Firebase) is deleted: `feat-007-neon-publish.test.ts` covers every REQ and edge case. `feat-007-neon-publish.test.ts` is rewritten in place to sign sessions with a local EdDSA key and JWKS server through `createTokenVerifier` instead of the Firebase Auth emulator, keeping each test's file and name so they stay carried checks; it imports no Firebase package. No REQ's behaviour is broken, so no test is new and none fails at red; the ISS is recorded here rather than under Issues because a listed issue needs a test that fails at red.
+
 ## Paths
 - functions/neon/005-publish.sql
 - functions/neon/publish.ts
@@ -67,7 +69,6 @@ An author moves a document private → draft → public, can roll back at any ti
 - apps/web/components/editor/EditorShell.tsx
 - apps/mobile/app/editor/[id].tsx
 - apps/web/app/(editor)/editor/[id]/page.tsx
-- tests/acceptance/feat-007-publish.test.ts (planned)
 
 ## Open questions
 - none

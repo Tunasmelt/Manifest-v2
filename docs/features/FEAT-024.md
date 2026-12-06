@@ -28,6 +28,9 @@ An author can change the typography preset of an existing private Neon preview d
 
 ## Issues
 
+## Neon (ADR-008, Phase 8 step 15)
+- ISS-1 (Phase 8 step 15, FEAT-025): `feat-024-neon-typography.test.ts` is rewritten in place to sign sessions with a local EdDSA key and JWKS server through `createTokenVerifier` instead of the Firebase Auth emulator, keeping each test's file and name so they stay carried checks; it imports no Firebase package. No REQ's behaviour is broken, so no test is new and none fails at red; the ISS is recorded here rather than under Issues because a listed issue needs a test that fails at red.
+
 ## Paths
 - functions/neon/editor.ts
 - packages/db/src/neon-editor.ts

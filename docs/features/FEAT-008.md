@@ -43,6 +43,8 @@ An author shares a draft with a secret link, or invites specific people with a r
 - Clients: the web reader page loads the document through `/editor/read` (signed-in token when there is one, `?token=` as the draft token); the reader's highlights, polls, anthology and reader state stay on Firebase until steps 10 to 13 and must not stop the page rendering when they fail. Web collaborator actions and the studio's shared list and draft links go through `webNeonEditor`. The mobile reader opens through `/editor/read` and the mobile library lists own documents with `list` and shared ones with `shared` through `mobileNeonEditor`. None of these import Firebase for the document, collaborator or shared reads they now make. Images in a draft read by a signed-out reader stay unavailable until the reader moves in step 10.
 - Run-checked 2026-12-05: two Neon Auth `main` users against the bundled editor (loopback Postgres with `manifest.profiles` rows) and the web app on Next dev. First draft issues a token; signed-out `/editor/read` with it returns the pages without the token, a wrong token gets 403; the web reader at `/read/{id}?token=` renders the draft's text signed out and hides it for a wrong token; invite by username (trimmed, any case), unknown username 404, shared list and own list kept apart, viewer cannot save, re-invite as editor can save, editor cannot publish, collaborator list, revoke ends the shared entry and access; the token is refused while public and private and works again on the next draft (18/18). Applied to Neon `main` 2026-12-05: `006-collaborators.sql` (columns, references to `manifest_editor.documents` and `manifest.profiles`, user index checked). The studio's own board still reads Firebase until step 14.
 
+- ISS-3 (Phase 8 step 15, FEAT-025): `feat-008-sharing.test.ts` (Firebase) is deleted: `feat-008-neon-sharing.test.ts` covers every REQ and edge case. `feat-008-neon-sharing.test.ts` is rewritten in place to sign sessions with a local EdDSA key and JWKS server through `createTokenVerifier` instead of the Firebase Auth emulator, keeping each test's file and name so they stay carried checks; it imports no Firebase package. No REQ's behaviour is broken, so no test is new and none fails at red; the ISS is recorded here rather than under Issues because a listed issue needs a test that fails at red.
+
 ## Paths
 - functions/neon/006-collaborators.sql
 - functions/neon/sharing.ts
@@ -69,7 +71,6 @@ An author shares a draft with a secret link, or invites specific people with a r
 - apps/mobile/app/(tabs)/library/index.tsx
 - apps/mobile/app/_layout.tsx
 - apps/web/app/(app)/studio/page.tsx
-- tests/acceptance/feat-008-sharing.test.ts (planned)
 
 ## Open questions
 - Should invitations to people without an account (by email) be added later, as Manifest v1 planned?

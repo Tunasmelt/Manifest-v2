@@ -28,6 +28,9 @@ An author can find and reopen their private Neon documents from the web and mobi
 
 ## Issues
 
+## Neon (ADR-008, Phase 8 step 15)
+- ISS-1 (Phase 8 step 15, FEAT-025): `feat-019-neon-document-list.test.ts` is rewritten in place to sign sessions with a local EdDSA key and JWKS server through `createTokenVerifier` instead of the Firebase Auth emulator, keeping each test's file and name so they stay carried checks; it imports no Firebase package. No REQ's behaviour is broken, so no test is new and none fails at red; the ISS is recorded here rather than under Issues because a listed issue needs a test that fails at red.
+
 ## Paths
 - functions/neon/003-document-list.sql
 - functions/neon/editor.ts
