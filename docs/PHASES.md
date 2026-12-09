@@ -24,4 +24,5 @@
   14. (done, no migration) FEAT-013 Writing sessions, streaks, studio and dashboard
   15. (implemented; local verification) FEAT-014 and FEAT-025 Remove Firebase: legacy source, configuration and dependencies removed. Tests use local Postgres and signed Neon sessions. The design system from FEAT-026 is integrated with the Neon flows.
 - Design system — FEAT-026 merged from main into the Neon migration branch, preserving the tokens, native primitives, fonts and mobile screen styles.
+- Native authentication and mobile review — FEAT-027 adds system-browser Google OAuth through Neon's challenge/verifier protocol, a fixed HTTPS callback relay and SecureStore session restoration. Android review uses dedicated local Postgres; hosted Google consent and iOS require separate evidence.
 - Later (not specified yet): offline navigation, notifications, ePub export, soundscapes, discover-similar, mobile canvas editor steps 2–5, Expo 54 upgrade (Next 16 done under ADR-009)
