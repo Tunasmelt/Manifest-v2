@@ -1,5 +1,16 @@
 # Handoff
 
+## Current state — 2026-12-09
+
+- FEAT-025 removes the Firebase runtime, legacy adapters, Functions source, rules, project configuration and dependencies. Neon is the application backend.
+- Merge commit 4246c5e integrates GitHub main at 7bcbe8f, including FEAT-026 tokens, native primitives, fonts and mobile styling, with the Neon flows.
+- Under Node 22, Solo Harness refreshed and verified FEAT-001 through FEAT-025 against local Postgres. FEAT-025-b2 passed nine frozen cases and 117 unit tests. Web builds without a configured editor API, web/mobile/Functions typechecks, the Neon Functions build and architecture checks passed.
+- Tests use dedicated loopback databases and ephemeral EdDSA sessions with a local JWKS server. Pure Reader contrast and writing-streak assertions were preserved.
+- Studio read failures surface an error, web sign-out uses Neon Auth, and sitemap data is loaded at request time.
+- Fresh native device review is pending. Two optional Android JavaScript exports stalled at Metro startup and were stopped. Native Neon Google sign-in remains open from the migration branch.
+- Verification and resource changes were local. No hosted deployment was performed.
+
+
 The Stop hook rewrites the auto block below. Read it at session start; never @-import it.
 
 ## FEAT-004 review
