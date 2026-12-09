@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect }      from "next/navigation";
-import { currentAccount, getAccountProfile } from "@/lib/server/firebase";
+import { currentAccount, profileForAccount } from "@/lib/server/auth";
 import { onboardingPath, sanitiseNext } from "@/lib/auth-navigation";
 import { InterestsPicker }    from "@/components/auth/InterestsPicker";
 import { OnboardingProgress } from "@/components/auth/OnboardingProgress";
@@ -14,7 +14,7 @@ export default async function OnboardingInterestsPage({ searchParams }: Props) {
   const user = await currentAccount();
   if (!user) redirect("/login");
 
-  const profile = await getAccountProfile(user.uid);
+  const profile = await profileForAccount(user);
   if (!profile || profile.username.startsWith("user_")) redirect(onboardingPath("username", next));
   const destination = sanitiseNext(next);
   if (profile.interests != null) redirect(destination);

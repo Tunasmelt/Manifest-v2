@@ -1,8 +1,7 @@
 "use server";
 
-
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
-import { saveReadingProgress, setDocumentBookmark } from "../../../../functions/src/reader";
+// FEAT-009 ISS-1: bookmarks and reading progress go through the Neon editor (ADR-008, Phase 8 step 10).
+import { webNeonEditor } from "@/lib/server/neon-editor";
 import { DbError } from "../../../../packages/db/src/errors";
 
 function readerError(error: unknown): { error: string } {
@@ -11,8 +10,7 @@ function readerError(error: unknown): { error: string } {
 
 export async function saveReaderProgress(documentId: string, pageNumber: number) {
   try {
-    const account = await currentAccount();
-    await saveReadingProgress(firebaseDb(), account?.uid ?? null, documentId, pageNumber);
+    await webNeonEditor({ kind: "progress", documentId, pageNumber });
     return { success: true };
   } catch (error) {
     return readerError(error);
@@ -25,8 +23,7 @@ export async function toggleBookmark(
 ): Promise<{ bookmarked: boolean } | { error: string }> {
   if (desired === undefined) return { error: "Bookmark state is required." };
   try {
-    const account = await currentAccount();
-    return await setDocumentBookmark(firebaseDb(), account?.uid ?? null, documentId, desired);
+    return await webNeonEditor({ kind: "bookmark", documentId, bookmarked: desired });
   } catch (error) {
     return readerError(error);
   }

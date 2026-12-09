@@ -22,12 +22,16 @@ An author can change the order of existing pages in a private preview document a
 - Send `{ kind: "reorder", documentId: string, pageIds: string[] }` to POST /editor. Return `{ data: { pages: Page[] } }` on 200 in the requested order. Use the existing Firebase identity and editor error envelope.
 - The list must be a complete permutation of the document's current page IDs. Reject malformed IDs, duplicates and empty arrays as invalid. Reject a well-formed list that differs from the current page set as a conflict. An identical order keeps its current update time.
 - Serialize the reorder with page saves and appends using the existing document row lock. Update positions atomically under the existing uniqueness constraint, advance the document update time when order changes, and leave page revisions tied to content edits.
-- Reuse the web sidebar's reorder flow and add accessible page movement controls in the mobile preview. Keep selection attached to the same page ID. The existing preview opt-in applies. Page deletion and the production Firebase path stay outside this slice.
+- Reuse the web sidebar's reorder flow and add accessible page movement controls in the mobile preview. Keep selection attached to the same page ID. Since FEAT-017 ISS-1 the Neon editor is the only editor, authenticated by Neon Auth. Page deletion and the production Firebase path stay outside this slice.
 
 ## Running acceptance tests
 - Use the disposable loopback Postgres database `manifest_feat021_test` on port 55417 with the `manifest_test` role and password. Apply migrations 001 through 003. Vitest starts the Firebase Auth emulator.
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
+
+## Neon (ADR-008, Phase 8 step 15)
+- ISS-1 (Phase 8 step 15, FEAT-025): `feat-021-neon-reorder.test.ts` is rewritten in place to sign sessions with a local EdDSA key and JWKS server through `createTokenVerifier` instead of the Firebase Auth emulator, keeping each test's file and name so they stay carried checks; it imports no Firebase package. No REQ's behaviour is broken, so no test is new and none fails at red; the ISS is recorded here rather than under Issues because a listed issue needs a test that fails at red.
 
 ## Paths
 - functions/neon/editor.ts

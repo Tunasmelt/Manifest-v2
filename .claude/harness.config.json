@@ -115,11 +115,7 @@
     ],
     "env_set": {
       "CI": "1",
-      "NO_COLOR": "1",
-      "GCLOUD_PROJECT": "demo-manifest",
-      "FIRESTORE_EMULATOR_HOST": "127.0.0.1:8080",
-      "FIREBASE_AUTH_EMULATOR_HOST": "127.0.0.1:9099",
-      "FIREBASE_STORAGE_EMULATOR_HOST": "127.0.0.1:9199"
+      "NO_COLOR": "1"
     },
     "acceptance_globs": [
       "tests/acceptance/**"
@@ -132,7 +128,8 @@
     ],
     "frozen_extra": [
       "vitest.config.ts",
-      "tests/support/global-setup.ts"
+      "tests/support/global-setup.ts",
+      "tests/support/local-auth.ts"
     ],
     "invalid_red_pattern": "ReferenceError|SyntaxError|Cannot find module|Failed to load url|does not provide an export",
     "lockfiles": [
@@ -142,6 +139,6 @@
       "node",
       "--version"
     ],
-    "timeout_s": 300
+    "timeout_s": 900
   }
 }

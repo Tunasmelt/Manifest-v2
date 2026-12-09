@@ -19,14 +19,13 @@ import Animated, {
 } from "react-native-reanimated";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { openReaderDocument } from "@manifest/db/collaborators";
-import { sendReaderInteraction, type Poll } from "@manifest/db/interactions";
+import { mobileNeonEditor, mobileNeonInteract, mobileNeonRead } from "@/lib/neon-editor";
+import type { Poll } from "@manifest/db/interactions";
 import { CommentsSheet } from "@/components/reader/CommentsSheet";
-import { readerHighlightRow, sendReaderActivity, type ReaderHighlightRow } from "@manifest/db/highlights";
+import { readerHighlightRow, type ReaderHighlightRow } from "@manifest/db/highlights";
 import { elevation, fonts, motion, palette, paperTones, radius, typeScale } from "@manifest/config/tokens";
 import { Button } from "@manifest/ui";
 import { readerBlockText } from "@manifest/types";
-import { mobileFirebase } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
 
 
@@ -203,14 +202,16 @@ export default function MobileReaderScreen() {
       setInitialIndex(0);
       setBookmarked(false);
 
+      // FEAT-008 (ADR-008): the document and pages load from the Neon editor.
       try {
-        const { functions } = mobileFirebase();
-        const { document, pages: firebasePages } = await openReaderDocument(functions, readerId, token);
-        if (active) {
-          setDoc({ title: document.title, isPublic: document.contentState === "public" });
-          setPages(firebasePages);
-          if (userId && token === undefined) {
-            const state = await sendReaderActivity(functions, { kind: "state", documentId: readerId });
+        const { document, pages: documentPages } = await mobileNeonRead(readerId, token);
+        if (!active) return;
+        setDoc({ title: document.title, isPublic: document.contentState === "public" });
+        setPages(documentPages);
+        // FEAT-009 ISS-1: reader state comes from the Neon editor; a failure leaves it empty and keeps the pages.
+        if (userId && token === undefined) {
+          try {
+            const state = await mobileNeonEditor({ kind: "readerState", documentId: readerId });
             if (active) {
               const index = Math.max(0, (state.pageNumber ?? 1) - 1);
               setInitialIndex(index);
@@ -218,6 +219,8 @@ export default function MobileReaderScreen() {
               setBookmarked(state.bookmarked);
               setHighlights(state.highlights.map(readerHighlightRow));
             }
+          } catch {
+            // Keep reading without saved highlights, bookmark or position.
           }
         }
       } catch {
@@ -234,7 +237,7 @@ export default function MobileReaderScreen() {
   useEffect(() => {
     if (!id || !doc?.isPublic || token !== undefined) return;
     let active = true;
-    sendReaderInteraction(mobileFirebase().functions, { kind: "listPolls", documentId: id })
+    mobileNeonInteract({ kind: "polls", documentId: id })
       .then(result => { if (active) setPolls(result); })
       .catch(() => { if (active) setPollError(true); });
     return () => { active = false; };
@@ -244,8 +247,8 @@ export default function MobileReaderScreen() {
     if (!canSave || !id || pendingPoll) return;
     setPendingPoll(poll.id);
     try {
-      const updated = await sendReaderInteraction(mobileFirebase().functions, {
-        kind: "setPollVote", documentId: id, pollId: poll.id, optionId: optionId === poll.myVotedOption ? null : optionId,
+      const updated = await mobileNeonInteract({
+        kind: "vote", documentId: id, pollId: poll.id, optionId: optionId === poll.myVotedOption ? null : optionId,
       });
       setPolls(current => current.map(item => item.id === updated.id ? updated : item));
     } catch {
@@ -261,7 +264,7 @@ export default function MobileReaderScreen() {
     setCurrentPage(pageNumber - 1);
     if (!canSave || !id) return;
     pendingProgress.current = pendingProgress.current
-      .then(async () => { await sendReaderActivity(mobileFirebase().functions, { kind: "progress", documentId: id, pageNumber }); })
+      .then(async () => { await mobileNeonEditor({ kind: "progress", documentId: id, pageNumber }); })
       .catch(() => undefined);
   }
 
@@ -269,7 +272,7 @@ export default function MobileReaderScreen() {
     if (!canSave || !id || bookmarkPending) return;
     setBookmarkPending(true);
     try {
-      const result = await sendReaderActivity(mobileFirebase().functions, { kind: "bookmark", documentId: id, bookmarked: !bookmarked });
+      const result = await mobileNeonEditor({ kind: "bookmark", documentId: id, bookmarked: !bookmarked });
       setBookmarked(result.bookmarked);
     } catch {
       Alert.alert("Could not update the bookmark.");
@@ -283,7 +286,7 @@ export default function MobileReaderScreen() {
   ) {
     if (!canSave || !id || blockId === undefined) return;
     try {
-      const highlight = await sendReaderActivity(mobileFirebase().functions, {
+      const highlight = await mobileNeonEditor({
         kind: "highlight", documentId: id, pageId, blockId, startOffset: start, endOffset: end, quote: selectedText, color,
       });
       setHighlights(previous => [...previous, readerHighlightRow(highlight)]);
@@ -295,7 +298,7 @@ export default function MobileReaderScreen() {
   async function deleteHighlight(highlightId: string) {
     if (!canSave || !id) return;
     try {
-      await sendReaderActivity(mobileFirebase().functions, { kind: "remove", documentId: id, highlightId });
+      await mobileNeonEditor({ kind: "removeHighlight", documentId: id, highlightId });
       setHighlights((previous) => previous.filter((highlight) => highlight.id !== highlightId));
     } catch {
       Alert.alert("Could not remove the highlight.");

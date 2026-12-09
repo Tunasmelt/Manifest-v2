@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { onboardingPath, sanitiseNext } from "./lib/auth-navigation";
-import { accountForSession, getAccountProfile, sessionCookieName } from "./lib/server/firebase";
+import { accountForRequest, profileForAccount } from "./lib/server/auth";
 
 const publicPaths = [
   "/login", "/signup", "/forgot-password", "/explore", "/read", "/auth",
@@ -13,12 +13,11 @@ function includesPath(path: string, prefix: string) {
 
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  if (pathname === "/api/auth/session") return NextResponse.next();
+  if (includesPath(pathname, "/api/auth")) return NextResponse.next();
   const isOnboarding = includesPath(pathname, "/onboarding");
   const publicInteraction = request.method === "GET" && ["/api/comments", "/api/polls"].includes(pathname);
   const isPublic = pathname === "/" || publicInteraction || publicPaths.some((prefix) => includesPath(pathname, prefix));
-  const session = request.cookies.get(sessionCookieName)?.value;
-  const account = await accountForSession(session);
+  const account = await accountForRequest(request);
 
   if (!account) {
     if (isPublic) return NextResponse.next();
@@ -42,7 +41,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (!isPublic && !isOnboarding && !includesPath(pathname, "/api")) {
-    const profile = await getAccountProfile(account.uid);
+    const profile = await profileForAccount(account);
     if (!profile || profile.username.startsWith("user_")) {
       return NextResponse.redirect(new URL(onboardingPath("username", pathname + search), request.url));
     }

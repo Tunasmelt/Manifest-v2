@@ -1,7 +1,6 @@
 import { cache } from "react";
 import { discoveryCard } from "@manifest/db/explore";
-import { firebaseDb } from "@/lib/server/firebase";
-import { getCollection } from "../../../../../../functions/src/discovery";
+import { webNeonDiscover } from "@/lib/server/neon-editor";
 import { DbError } from "../../../../../../packages/db/src/errors";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -30,9 +29,9 @@ type Piece = {
   } | null;
 };
 
-const firebaseCollection = cache(async (slug: string) => {
+const neonCollection = cache(async (slug: string) => {
   try {
-    return await getCollection(firebaseDb(), slug);
+    return await webNeonDiscover({ kind: "collection", slug });
   } catch (error) {
     if (error instanceof DbError && error.kind === "not-found") return null;
     throw error;
@@ -43,7 +42,7 @@ const firebaseCollection = cache(async (slug: string) => {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const data = await firebaseCollection(slug);
+  const data = await neonCollection(slug);
 
   if (!data) return { title: "Manifest" };
 
@@ -62,7 +61,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CollectionPage({ params }: Props) {
   const { slug } = await params;
-  const collection = await firebaseCollection(slug);
+  const collection = await neonCollection(slug);
   if (!collection) notFound();
   const pieces = collection.entries.map(({ document, position, note }) => {
     const card = discoveryCard(document);

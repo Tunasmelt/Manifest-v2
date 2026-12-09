@@ -1,17 +1,17 @@
 # Manifest — spec
 
 ## Intent
-Manifest is a platform for writing and sharing notes, stories, novels and designed pages, on web and mobile: Canva meets iA Writer meets Wattpad, with a best-in-class reading experience. A writer designs pages (portrait, landscape, square), moves each document through private → draft → public, and readers read it in an immersive reader. This codebase merges the two earlier Manifest codebases (the broad Supabase app in this repo and the stricter "Manifest v1" rewrite) into one app on Firebase, keeping every feature of both.
+Manifest is a platform for writing and sharing notes, stories, novels and designed pages, on web and mobile: Canva meets iA Writer meets Wattpad, with a best-in-class reading experience. A writer designs pages (portrait, landscape, square), moves each document through private → draft → public, and readers read it in an immersive reader. This codebase merges the two earlier Manifest codebases (the broad Supabase app in this repo and the stricter "Manifest v1" rewrite) into one app, keeping every feature of both. Its backend runs on Neon (ADR-008).
 
 ## Tech stack
 - Monorepo: Turborepo + pnpm workspaces.
-- Web: Next.js 15 (App Router), React 19, Tailwind CSS v4, TipTap editor.
+- Web: Next.js 16 (App Router, ADR-009), React 19, Tailwind CSS v4, TipTap editor.
 - Mobile: Expo SDK 52, Expo Router v4, React Native 0.77, NativeWind v4, React Native Skia for the canvas.
-- Backend: Firebase — Firestore, Firebase Auth (email/password + Google), Cloud Storage, Cloud Functions, Security Rules.
-- Shared: `packages/core` (pure logic), `packages/types` (Zod schemas), `packages/db` (Firebase data access + Zustand stores), `packages/ui`, `packages/config`.
+- Backend: Neon Postgres, Neon Auth (email/password and Google), Object Storage and Neon Functions. Web and mobile use the authenticated HTTP API.
+- Shared: `packages/core` (pure logic), `packages/types` (Zod schemas), `packages/db` (Postgres data access, API clients and Zustand stores), `packages/ui`, `packages/config`.
 - State: TanStack Query for server state, Zustand for local state.
-- Tests: Vitest, run against the Firebase Emulator Suite (Auth, Firestore, Storage, Functions); `@firebase/rules-unit-testing` for Security Rules. Playwright for end-to-end later.
-- Framework upgrades (Next 16, Expo 54) are out of this spec and need an ADR.
+- Tests: Vitest against dedicated loopback Postgres databases. Local EdDSA sessions and a JWKS server exercise API authentication without a hosted auth service.
+- Web runs Next 16 (ADR-009). The Expo 54 upgrade is out of this spec and needs an ADR.
 
 ## Terminology
 One meaning per term. Code, tests, tickets and docs use these words and no synonyms. `harness analyze` fails if this table is empty.
@@ -52,11 +52,11 @@ One meaning per term. Code, tests, tickets and docs use these words and no synon
 | streak | Consecutive local dates with a writing session | writing session |
 | studio | The author's board of documents grouped by content state | dashboard |
 | dashboard | The author's statistics page: streaks, reads, highlights, comments | studio |
-| emulator | The local Firebase Emulator Suite used by every test | staging |
+| local database | Dedicated loopback Postgres used by integration tests | staging |
 
 ## Features
 - FEAT-001 Test foundation and core logic (see docs/features/FEAT-001.md)
-- FEAT-002 Firebase data layer (see docs/features/FEAT-002.md)
+- FEAT-002 Postgres data layer (see docs/features/FEAT-002.md)
 - FEAT-003 Security Rules (see docs/features/FEAT-003.md)
 - FEAT-004 Auth and profiles (see docs/features/FEAT-004.md)
 - FEAT-005 Documents and pages (see docs/features/FEAT-005.md)
@@ -69,6 +69,17 @@ One meaning per term. Code, tests, tickets and docs use these words and no synon
 - FEAT-012 Anthologies (see docs/features/FEAT-012.md)
 - FEAT-013 Writing sessions, streaks, studio and dashboard (see docs/features/FEAT-013.md)
 - FEAT-014 Remove Supabase and AI assist (see docs/features/FEAT-014.md)
+- FEAT-015 Same-tab page recovery (see docs/features/FEAT-015.md)
+- FEAT-016 Mobile page text recovery (see docs/features/FEAT-016.md)
+- FEAT-017 Neon text editor preview (see docs/features/FEAT-017.md)
+- FEAT-018 Multiple preview pages (see docs/features/FEAT-018.md)
+- FEAT-019 Private preview document list (see docs/features/FEAT-019.md)
+- FEAT-020 Preview document titles (see docs/features/FEAT-020.md)
+- FEAT-021 Preview page reordering (see docs/features/FEAT-021.md)
+- FEAT-022 Preview page deletion (see docs/features/FEAT-022.md)
+- FEAT-023 Preview document deletion (see docs/features/FEAT-023.md)
+- FEAT-024 Preview typography (see docs/features/FEAT-024.md)
+- FEAT-025 Remove Firebase (see docs/features/FEAT-025.md)
 - FEAT-026 Design system and mobile restyle (see docs/features/FEAT-026.md)
 
 ## Non-goals

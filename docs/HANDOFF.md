@@ -1,5 +1,16 @@
 # Handoff
 
+## Current state — 2026-12-09
+
+- FEAT-025 removes the Firebase runtime, legacy adapters, Functions source, rules, project configuration and dependencies. Neon is the application backend.
+- Merge commit 4246c5e integrates GitHub main at 7bcbe8f, including FEAT-026 tokens, native primitives, fonts and mobile styling, with the Neon flows.
+- Under Node 22, Solo Harness refreshed and verified FEAT-001 through FEAT-025 against local Postgres. FEAT-025-b2 passed nine frozen cases and 117 unit tests. Web builds without a configured editor API, web/mobile/Functions typechecks, the Neon Functions build and architecture checks passed.
+- Tests use dedicated loopback databases and ephemeral EdDSA sessions with a local JWKS server. Pure Reader contrast and writing-streak assertions were preserved.
+- Studio read failures surface an error, web sign-out uses Neon Auth, and sitemap data is loaded at request time.
+- Fresh native device review is pending. Two optional Android JavaScript exports stalled at Metro startup and were stopped. Native Neon Google sign-in remains open from the migration branch.
+- Verification and resource changes were local. No hosted deployment was performed.
+
+
 The Stop hook rewrites the auto block below. Read it at session start; never @-import it.
 
 ## FEAT-004 review
@@ -167,3 +178,39 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Chrome and the Android emulator changed presets and reopened with Magazine selected. The saved page remained intact in both previews.
 - Solo Harness verified FEAT-024-b1 with three frozen acceptance cases and 40 unit tests. All 179 regression tests passed, along with the web, mobile and Functions typechecks and architecture checks.
 - Verification used local Postgres and the demo Firebase emulators with the existing migrations. Production stays on Firebase Spark.
+
+<!-- auto:start -->
+Updated: 2026-12-06T20:59:06.647Z
+Branch: feat/feat-025-remove-firebase · HEAD 7c59016
+Last commits:
+- 7c59016 docs(FEAT-007..FEAT-024): step 15 test-only reopen notes for FEAT-025
+- 60d4645 docs(FEAT-003): ISS-2 port Security Rules tests to Neon API authorisation tests
+- 1e39b91 test(FEAT-025): red, Firebase removal checks (baseline b1)
+Features:
+- FEAT-001: accepted (baseline FEAT-001-b1)
+- FEAT-002: verified (baseline FEAT-002-b2)
+- FEAT-003: red-running (baseline FEAT-003-b2)
+- FEAT-004: verified (baseline FEAT-004-b5)
+- FEAT-005: verified (baseline FEAT-005-b3)
+- FEAT-006: verified (baseline FEAT-006-b2)
+- FEAT-007: verified (baseline FEAT-007-b2)
+- FEAT-008: verified (baseline FEAT-008-b3)
+- FEAT-009: verified (baseline FEAT-009-b2)
+- FEAT-010: verified (baseline FEAT-010-b2)
+- FEAT-011: verified (baseline FEAT-011-b2)
+- FEAT-012: verified (baseline FEAT-012-b2)
+- FEAT-013: verified (baseline FEAT-013-b2)
+- FEAT-014: verified (baseline FEAT-014-b1)
+- FEAT-015: verified (baseline FEAT-015-b2)
+- FEAT-016: verified (baseline FEAT-016-b2)
+- FEAT-017: verified (baseline FEAT-017-b2)
+- FEAT-018: accepted (baseline FEAT-018-b1)
+- FEAT-019: accepted (baseline FEAT-019-b1)
+- FEAT-020: accepted (baseline FEAT-020-b1)
+- FEAT-021: accepted (baseline FEAT-021-b1)
+- FEAT-022: accepted (baseline FEAT-022-b1)
+- FEAT-023: accepted (baseline FEAT-023-b1)
+- FEAT-024: accepted (baseline FEAT-024-b1)
+- FEAT-025: frozen (baseline FEAT-025-b1)
+Active run: FEAT-003-test-writer-05 (running)
+<!-- auto:end -->

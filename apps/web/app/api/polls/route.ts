@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+import { currentAccount } from "@/lib/server/auth";
+import { webNeonInteract } from "@/lib/server/neon-editor";
 import { pollRow } from "@manifest/db/interactions";
-import { createPoll, listPolls } from "../../../../../functions/src/counters";
 import { DbError } from "../../../../../packages/db/src/errors";
 
 export const runtime = "nodejs";
 
+// FEAT-011 (ADR-008): polls come from the Neon editor through POST /editor/interact.
+
 function interactionError(error: unknown) {
   if (!(error instanceof DbError)) throw error;
-  const status = error.kind === "forbidden" ? 403 : error.kind === "not-found" ? 404 : error.kind === "invalid" ? 400 : 500;
+  const status = error.kind === "forbidden" ? 403 : error.kind === "not-found" ? 404 : error.kind === "invalid" ? 400
+    : error.kind === "network" ? 503 : 500;
   return NextResponse.json({ error: error.message }, { status });
 }
 
@@ -23,8 +26,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const account = await currentAccount();
-    const polls = await listPolls(firebaseDb(), documentId, account?.uid);
+    const polls = await webNeonInteract({ kind: "polls", documentId });
     return NextResponse.json({ polls: polls.map(pollRow) }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return interactionError(error);
@@ -35,8 +37,7 @@ export async function GET(request: NextRequest) {
 // Body: { documentId, question, afterPageIndex, options: string[] }
 
 export async function POST(request: NextRequest) {
-  const uid = (await currentAccount())?.uid;
-  if (!uid) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+  if (!(await currentAccount().catch(() => null))) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
 
   let body: { documentId?: string; question?: string; afterPageIndex?: number; options?: string[] };
   try {
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const poll = await createPoll(firebaseDb(), uid, { documentId, question, afterPageIndex, options });
+    const poll = await webNeonInteract({ kind: "createPoll", documentId, question, afterPageIndex, options });
     return NextResponse.json({ pollId: poll.id }, { status: 201 });
   } catch (error) {
     return interactionError(error);

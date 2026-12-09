@@ -5,12 +5,9 @@ import { useRouter } from "expo-router";
 import { Avatar, Button, EmptyState, SkeletonCard } from "@manifest/ui";
 import { DocumentRow, SectionHeader } from "@/components/library/DocumentRow";
 import { useAuth } from "@/lib/auth-context";
-import { collection, getDocs, orderBy, query, where } from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
 import { computeStreaks, localDateKey } from "@manifest/core";
 import { discoveryCard } from "@manifest/db/explore";
-import { DocumentSchema } from "@manifest/types";
-import { mobileFirebase } from "@/lib/firebase";
+import { mobileNeonEditor } from "@/lib/neon-editor";
 
 type Document = ReturnType<typeof discoveryCard>;
 
@@ -38,17 +35,12 @@ export default function ProfileScreen() {
     let active = true;
     setLoading(true);
     setFetchError(false);
-    const { db, functions } = mobileFirebase();
-    const home = httpsCallable<Record<string, never>, { sessions: { date: string; wordCount: number }[] }>(functions, "authorHome");
-    const owned = query(collection(db, "documents"), where("ownerId", "==", uid), orderBy("updatedAt", "desc"));
-    Promise.all([getDocs(owned), home({})]).then(([snapshots, activity]) => {
+    // FEAT-013 (ADR-008): the author's documents and writing sessions come from the Neon editor.
+    Promise.all([mobileNeonEditor({ kind: "studio" }), mobileNeonEditor({ kind: "sessions" })]).then(([groups, sessions]) => {
       if (!active) return;
-      const docs = snapshots.docs.flatMap(snapshot => {
-        if (snapshot.get("deleting")) return [];
-        const parsed = DocumentSchema.safeParse({ ...snapshot.data(), id: snapshot.id });
-        return parsed.success ? [discoveryCard(parsed.data)] : [];
-      });
-      const { sessions } = activity.data;
+      const docs = Object.values(groups).flat()
+        .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+        .map(({ draftToken: _token, ...document }) => discoveryCard(document));
       const today = localDateKey(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
       setDocuments(docs);
       setStats({

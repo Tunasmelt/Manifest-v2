@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { updateContentState, schedulePublish, cancelScheduledPublish } from "@/lib/actions/publish";
 import { MoodPicker, type MoodTag } from "./MoodPicker";
 import type { ContentState } from "@manifest/types";
-import type { Publication } from "@manifest/db/publish";
+import type { Publication } from "./EditorShell";
 
 type Props = {
   documentId:  string;

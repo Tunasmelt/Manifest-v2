@@ -1,6 +1,6 @@
 import { discoveryCard } from "@manifest/db/explore";
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
-import { getCollection, listExplore } from "../../../../../functions/src/discovery";
+import { currentAccount } from "@/lib/server/auth";
+import { webNeonDiscover } from "@/lib/server/neon-editor";
 import type { Metadata }          from "next";
 import { ExploreClient }           from "@/components/explore/ExploreClient";
 import type { FeaturedCollection } from "@/components/explore/EditorLetterCard";
@@ -26,20 +26,17 @@ export const metadata: Metadata = {
 const PAGE_SIZE = 24;
 
 export default async function ExplorePage() {
-  const db = firebaseDb();
   const [page, rows, account] = await Promise.all([
-    listExplore(db, { pageSize: PAGE_SIZE }),
-    db.collection("collections").limit(10).get(),
-    currentAccount(),
+    webNeonDiscover({ kind: "explore", pageSize: PAGE_SIZE }),
+    webNeonDiscover({ kind: "collections" }),
+    currentAccount().catch(() => null),
   ]);
-  const collections: CollectionSummary[] = rows.docs.flatMap((row) => {
-    const { title, tagline } = row.data();
-    return typeof title === "string" ? [{ id: row.id, slug: row.id, title, tagline: typeof tagline === "string" ? tagline : null }] : [];
-  });
-  const featured = rows.docs.find((row) => row.get("isFeatured") === true && typeof row.get("title") === "string");
+  const collections: CollectionSummary[] = rows.map(({ slug, title, tagline }) => ({ id: slug, slug, title, tagline: tagline ?? null }));
+  // The newest collection is the featured one.
+  const featured = rows[0];
   let featuredCollection: FeaturedCollection | null = null;
   if (featured) {
-    const collection = await getCollection(db, featured.id);
+    const collection = await webNeonDiscover({ kind: "collection", slug: featured.slug });
     const entry = collection.entries[0];
     const first = entry && discoveryCard(entry.document);
     featuredCollection = {

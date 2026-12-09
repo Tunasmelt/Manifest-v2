@@ -13,12 +13,10 @@ import { Button, Skeleton } from "@manifest/ui";
 import { ScreenTitle } from "@/components/ui/Chip";
 import { DocumentRow, SectionHeader, relativeTime } from "@/components/library/DocumentRow";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { mobileFirebase } from "@/lib/firebase";
 import { DbError } from "@manifest/db";
-import { sendDocumentCommand } from "@manifest/db/documents";
 import type { NeonDocumentCursor, NeonDocumentList } from "@manifest/db/neon-editor";
 import { useAuth } from "@/lib/auth-context";
-import { mobileNeonEditor, neonEditorPreview } from "@/lib/neon-editor";
+import { mobileNeonEditor } from "@/lib/neon-editor";
 
 type CanvasFormat = "portrait" | "landscape" | "square";
 
@@ -83,10 +81,7 @@ export default function CreateScreen() {
     setCreating(format);
 
     try {
-      const command = { kind: "create", format, typographyPreset: preset } as const;
-      const { document } = await (neonEditorPreview
-        ? mobileNeonEditor(command)
-        : sendDocumentCommand(mobileFirebase().functions, command));
+      const { document } = await mobileNeonEditor({ kind: "create", format, typographyPreset: preset });
       router.push(`/editor/${document.id}`);
     } catch {
       Alert.alert("Error", "Couldn't create the document. Please try again.");
@@ -167,13 +162,13 @@ export default function CreateScreen() {
             );
           })}
         </View>
-        {neonEditorPreview && user && <PreviewDocuments key={user.id} ownerId={user.id} />}
+        {user && <YourDocuments key={user.id} ownerId={user.id} />}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function PreviewDocuments({ ownerId }: { ownerId: string }) {
+function YourDocuments({ ownerId }: { ownerId: string }) {
   const router = useRouter();
   const [documents, setDocuments] = useState<NeonDocumentList>({ items: [], nextCursor: null });
   const [loading, setLoading] = useState(true);
@@ -242,7 +237,7 @@ function PreviewDocuments({ ownerId }: { ownerId: string }) {
 
   return (
     <View className="mt-2">
-      <SectionHeader label="Preview documents" {...(!loading ? { count: documents.items.length } : {})} />
+      <SectionHeader label="Your documents" {...(!loading ? { count: documents.items.length } : {})} />
       {documents.items.map((document) => (
         <View key={document.id} className="flex-row items-center">
           <View className="flex-1">
@@ -268,18 +263,18 @@ function PreviewDocuments({ ownerId }: { ownerId: string }) {
         </View>
       ))}
       {loading && (
-        <View className="gap-3 pt-3" accessibilityLabel="Loading preview documents">
+        <View className="gap-3 pt-3" accessibilityLabel="Loading documents">
           <Skeleton height={56} rounded="md" />
           <Skeleton height={56} rounded="md" />
         </View>
       )}
       {error && (
         <Text accessibilityRole="alert" className="pt-4 font-sans text-[14px] text-danger">
-          Could not load preview documents.
+          Could not load documents.
         </Text>
       )}
       {!loading && !error && documents.items.length === 0 && (
-        <Text className="pt-4 font-sans text-[14px] text-content-muted">No preview documents yet.</Text>
+        <Text className="pt-4 font-sans text-[14px] text-content-muted">No documents yet.</Text>
       )}
       {!loading && (error || documents.nextCursor) && (
         <View className="items-start pt-3">

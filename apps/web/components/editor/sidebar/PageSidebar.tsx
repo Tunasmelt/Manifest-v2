@@ -1,6 +1,6 @@
 "use client";
 
-import type { CanvasFormat, Page } from "@manifest/types";
+import type { CanvasFormat } from "@manifest/types";
 import { useRef, useState } from "react";
 import { useEditorStore } from "@manifest/db/stores/editor";
 import { appendDocumentPage, deletePage, reorderPagePositions } from "@/lib/actions/documents";
@@ -17,18 +17,16 @@ const ASPECT: Record<Format, string> = {
 type Props = {
   format: Format;
   documentId: string;
-  preview?: boolean;
 };
 
-export function PageSidebar({ format, documentId, preview = false }: Props) {
+// Page actions call only the Neon editor (ADR-008); the store takes the server's page order.
+export function PageSidebar({ format, documentId }: Props) {
   const {
     pages,
     activePageIndex,
     setActivePageIndex,
     setSelectedBlockId,
     addPage,
-    removePage,
-    reorderPages,
   } = useEditorStore();
 
   // ── Drag-to-reorder state ─────────────────────────────────────────────────
@@ -67,10 +65,6 @@ export function PageSidebar({ format, documentId, preview = false }: Props) {
     await changePages(async () => {
       const result = await reorderPagePositions(documentId, orderedIds);
       if (result.error) return result.error;
-      if (!preview) {
-        reorderPages(from, to);
-        return;
-      }
       const pageIds = result.pageIds;
       if (!pageIds) return "Couldn't move pages. Try again.";
       useEditorStore.setState((state) => {
@@ -103,17 +97,13 @@ export function PageSidebar({ format, documentId, preview = false }: Props) {
   // ── Remove page ───────────────────────────────────────────────────────────
   async function handleRemovePage(pageId: string) {
     if (pages.length <= 1 || busy.current) return;
-    if (preview && !window.confirm("Delete this page? It will be permanently deleted.")) return;
+    if (!window.confirm("Delete this page? It will be permanently deleted.")) return;
 
     await changePages(async () => {
       const page = useEditorStore.getState().pages.find((item) => item.id === pageId);
       if (!page) return "Page not found.";
       const result = await deletePage(pageId, documentId, page.updatedAt);
       if (result.error) return result.error;
-      if (!preview) {
-        removePage(pageId);
-        return;
-      }
       const remaining = result.pages;
       if (!remaining?.length) return "Couldn't delete the page. Reopen the document.";
       useEditorStore.setState((state) => {
@@ -210,18 +200,7 @@ export function PageSidebar({ format, documentId, preview = false }: Props) {
                 </span>
               </button>
 
-              {/* Delete button */}
-              {!preview && pages.length > 1 && (
-                <button
-                  className="absolute top-1 right-1 w-5 h-5 rounded flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                  style={{ background: "rgba(20,17,15,0.8)", color: "#C4BBA9", fontSize: 10, border: "none", cursor: "pointer" }}
-                  onClick={(e) => { e.stopPropagation(); void handleRemovePage(page.id); }}
-                  title="Delete page"
-                >
-                  ✕
-                </button>
-              )}
-              {preview && pages.length > 1 && (
+              {pages.length > 1 && (
                 <div className="flex justify-center gap-2 py-1">
                   <button type="button" aria-label={`Move page ${index + 1} earlier`}
                     className="h-7 w-9 rounded text-sm text-[#C4BBA9] hover:bg-[#332C25] disabled:opacity-30"
@@ -251,7 +230,7 @@ export function PageSidebar({ format, documentId, preview = false }: Props) {
       <div className="p-2 shrink-0" style={{ borderTop: "1px solid #332C25" }}>
         <button
           onClick={handleAddPage}
-          disabled={preview && changingPages}
+          disabled={changingPages}
           className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg transition-colors"
           style={{
             fontFamily: "var(--font-mono)",

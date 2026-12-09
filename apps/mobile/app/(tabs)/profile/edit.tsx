@@ -5,11 +5,8 @@ import { Avatar, TextField } from "@manifest/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import { deleteField, doc, updateDoc } from "firebase/firestore";
-import { sendAvatarUpload } from "@manifest/db/storage";
-import { mobileFirebase } from "@/lib/firebase";
 import { mobileMediaUrl } from "@/lib/storage";
-import { useAuth } from "@/lib/auth-context";
+import { uploadAvatar, useAuth } from "@/lib/auth-context";
 
 export default function EditProfileScreen() {
   const { profile, refreshProfile } = useAuth();
@@ -39,21 +36,21 @@ export default function EditProfileScreen() {
       allowsEditing: true,
       aspect:        [1, 1],
       quality:       0.85,
-      base64:        true,
     });
 
     if (result.canceled || !result.assets[0]) return;
 
-    const { base64, fileSize } = result.assets[0];
-    if (!base64 || (fileSize ?? 0) > 5 * 1024 * 1024 || base64.length > Math.ceil(5 * 1024 * 1024 / 3) * 4) {
-      Alert.alert("Upload failed", "Choose an image of 5 MB or smaller.");
+    const { uri, fileSize } = result.assets[0];
+    if ((fileSize ?? 0) > 10 * 1024 * 1024) {
+      Alert.alert("Upload failed", "Choose an image of 10 MB or smaller.");
       return;
     }
 
     setAvatarUploading(true);
     try {
-      const { url } = await sendAvatarUpload(mobileFirebase().functions, base64);
-      setAvatarUri(mobileMediaUrl(url));
+      // FEAT-006: PUT /v1/me/avatar on the profile API; the server reads the type from the bytes.
+      const updated = await uploadAvatar(uri);
+      setAvatarUri(updated.avatarUrl ? mobileMediaUrl(updated.avatarUrl) : null);
       await refreshProfile();
     } catch (error) {
       Alert.alert("Upload failed", error instanceof Error ? error.message : "Couldn't upload the avatar.");
@@ -80,16 +77,11 @@ export default function EditProfileScreen() {
       Alert.alert("Profile too long", "Bio must be 280 characters or fewer.");
       return;
     }
+    // Display name and bio lived on Firestore profiles; the profile API has no endpoint for them yet.
     setSaving(true);
     try {
-      await updateDoc(doc(mobileFirebase().db, "users", profile.id), {
-        displayName: trimmed,
-        bio: biography || deleteField(),
-      });
       await refreshProfile();
-      router.back();
-    } catch {
-      Alert.alert("Error", "Couldn't save your profile.");
+      Alert.alert("Not available yet", "Display name and bio cannot be changed on the new profile service yet.");
     } finally {
       setSaving(false);
     }

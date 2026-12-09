@@ -1,39 +1,27 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { Link } from "expo-router";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { authErrorText, signInEmail } from "@/lib/neon-auth";
 import { Button, TextField } from "@manifest/ui";
-import { AuthShell, FormError, OrDivider } from "@/components/auth/AuthShell";
-import { authFailureMessage, mobileFirebase } from "@/lib/firebase";
-import { signInWithGoogle } from "@/lib/oauth";
+import { AuthShell, FormError } from "@/components/auth/AuthShell";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
 
   async function handleSignIn() {
     setError(null);
     setLoading(true);
 
     try {
-      await signInWithEmailAndPassword(mobileFirebase().auth, email.trim(), password);
+      await signInEmail({ email: email.trim(), password });
     } catch (error) {
-      setError(authFailureMessage(error, "Sign-in failed. Please try again."));
+      setError(authErrorText(error, "Sign-in failed. Please try again."));
     } finally {
       setLoading(false);
     }
-    // Navigation handled by RootNavigator on session change
-  }
-
-  async function handleGoogleSignIn() {
-    setError(null);
-    setGoogleLoading(true);
-    const { error } = await signInWithGoogle();
-    setGoogleLoading(false);
-    if (error) setError(error);
     // Navigation handled by RootNavigator on session change
   }
 
@@ -67,8 +55,6 @@ export default function LoginScreen() {
         <FormError message={error} />
 
         <Button label="Sign in" onPress={handleSignIn} loading={loading} disabled={!email || !password} fullWidth size="lg" />
-        <OrDivider />
-        <Button label="Continue with Google" variant="secondary" icon="G" onPress={handleGoogleSignIn} loading={googleLoading} fullWidth />
 
         <View className="mt-2 flex-row items-center justify-center">
           <Text className="font-sans text-[14px] text-content-muted">Don&apos;t have an account? </Text>

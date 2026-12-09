@@ -1,14 +1,14 @@
 import { redirect } from "next/navigation";
 import { onboardingPath } from "@/lib/auth-navigation";
-import { currentAccount, getAccountProfile } from "@/lib/server/firebase";
+import { currentAccount, profileForAccount } from "@/lib/server/auth";
 import { AppNav } from "@/components/nav/AppNav";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const account = await currentAccount();
   let navProfile: Parameters<typeof AppNav>[0]["profile"] | null = null;
 
-  if (account && !process.env.MANIFEST_NEON_EDITOR_URL) {
-    const profile = await getAccountProfile(account.uid);
+  if (account) {
+    const profile = await profileForAccount(account);
     if (!profile || profile.username.startsWith("user_")) redirect(onboardingPath("username"));
     if (profile.interests == null) redirect(onboardingPath("interests"));
     navProfile = {

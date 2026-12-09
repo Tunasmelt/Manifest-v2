@@ -2,20 +2,15 @@ import { useState, useEffect } from "react";
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { mobileFirebase } from "@/lib/firebase";
-import { readDocument } from "@manifest/db/documents";
-import { listDocumentPages } from "@manifest/db/pages";
+import { mobileNeonEditor } from "@/lib/neon-editor";
 import { CanvasPreview } from "@/components/editor/canvas/CanvasPreview";
 import type { Document, Page } from "@manifest/types";
 import { palette } from "@manifest/config/tokens";
 
 /**
- * M8 Phase 1 read-only proof: renders a document's real pages through the
- * new Skia CanvasPreview, side by side with the plain-text editor at
- * /editor/[id]. Reachable from there via "Preview canvas" — not wired into
- * navigation as a replacement, since text editing (phase 3) doesn't exist
- * here yet and the existing editor is the only way to actually write on
- * mobile today.
+ * Read-only canvas preview of a document's pages through the Skia CanvasPreview.
+ * FEAT-005 (ADR-008): opens the document through the Neon editor; image zones load
+ * through the editor's image route (FEAT-006).
  */
 export default function CanvasPreviewScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -35,8 +30,7 @@ export default function CanvasPreviewScreen() {
       setError(null);
       setPageIndex(0);
       try {
-        const { db } = mobileFirebase();
-        const [document, documentPages] = await Promise.all([readDocument(db, id), listDocumentPages(db, id)]);
+        const { document, pages: documentPages } = await mobileNeonEditor({ kind: "open", documentId: id });
         if (cancelled) return;
         setDoc(document);
         setPages(documentPages);

@@ -16,7 +16,6 @@ import { JetBrainsMono_500Medium } from "@expo-google-fonts/jetbrains-mono/500Me
 import { palette } from "@manifest/config/tokens";
 import { ToastProvider } from "@manifest/ui";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
-import { neonEditorPreview } from "@/lib/neon-editor";
 
 function RootNavigator() {
   const { user, profile, loading, signOut } = useAuth();
@@ -25,13 +24,9 @@ function RootNavigator() {
   const [group, page] = segments as readonly string[];
 
   useEffect(() => {
-    if (loading || (!neonEditorPreview && group === "read")) return;
+    if (loading || group === "read") return;
     if (!user) {
       if (group !== "(auth)") router.replace("/(auth)/login");
-      return;
-    }
-    if (neonEditorPreview) {
-      if (group !== "editor" && !(group === "(tabs)" && page === "create")) router.replace("/(tabs)/create");
       return;
     }
     if (!profile) return;
@@ -51,7 +46,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="read/[id]" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
       </Stack>
-      {group !== "read" && (loading || (!neonEditorPreview && user && !profile)) && (
+      {group !== "read" && (loading || (user && !profile)) && (
         <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center", gap: 16, backgroundColor: palette.dark.bg }]}>
           <Text className="font-display text-[34px] text-content">Manifest</Text>
           <ActivityIndicator color={palette.dark.accent} accessibilityLabel="Loading account" />

@@ -21,6 +21,7 @@ Nothing in the shipped code depends on Supabase or the dropped AI assistant.
 - EC-1: the web build and both typechecks still pass after removal
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 
 ## Agreed checks
 

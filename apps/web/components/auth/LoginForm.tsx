@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { signIn, signInWithGoogle } from "@/lib/firebase-auth";
+import { authClient } from "@/lib/auth/client";
+import { authErrorText } from "@/lib/auth/errors";
+import { onboardingPath, signedInCallbackURL } from "@/lib/auth-navigation";
 
 export function LoginForm({ next }: { next?: string | undefined }) {
   const [email, setEmail] = useState("");
@@ -13,14 +15,32 @@ export function LoginForm({ next }: { next?: string | undefined }) {
     e.preventDefault();
     setError(null);
 
-    const fd = new FormData();
-    fd.append("email", email);
-    fd.append("password", password);
-    if (next) fd.append("next", next);
-
     startTransition(async () => {
-      const result = await signIn(fd);
-      if (result?.error) setError(result.error);
+      try {
+        const { error: failure } = await authClient.signIn.email({ email: email.trim(), password });
+        if (failure) {
+          setError(authErrorText(failure, "Sign-in failed. Please try again."));
+          return;
+        }
+        window.location.assign(onboardingPath("username", next));
+      } catch (thrown) {
+        setError(authErrorText(thrown, "Sign-in failed. Please try again."));
+      }
+    });
+  }
+
+  function handleGoogle() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const { error: failure } = await authClient.signIn.social({
+          provider: "google",
+          callbackURL: signedInCallbackURL(window.location.origin, next),
+        });
+        if (failure) setError(failure.message || "Google sign-in failed. Please try again.");
+      } catch {
+        setError("Google sign-in failed. Please try again.");
+      }
     });
   }
 
@@ -85,11 +105,7 @@ export function LoginForm({ next }: { next?: string | undefined }) {
 
       <button
         type="button"
-        onClick={() => startTransition(async () => {
-          setError(null);
-          const result = await signInWithGoogle(next);
-          if (result.error) setError(result.error);
-        })}
+        onClick={handleGoogle}
         disabled={isPending}
         className="w-full py-2.5 border border-ink4 text-paper-dim rounded-lg font-medium hover:bg-ink3 hover:border-ink-line transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
       >

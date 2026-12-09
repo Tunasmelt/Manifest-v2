@@ -1,0 +1,15 @@
+captured-from: @neon/auth 0.8.2 createAuthClient signUp.email existing email (thrown) 2026-12-04
+{
+  "thrown": {
+    "name": "AuthApiError",
+    "message": "User already exists. Use another email.",
+    "status": 422,
+    "statusText": "",
+    "code": "validation_failed",
+    "error": {
+      "message": "User already exists. Use another email.",
+      "code": "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
+      "status": 422
+    }
+  }
+}

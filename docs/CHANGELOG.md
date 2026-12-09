@@ -105,3 +105,114 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 
 - The opt-in web and mobile previews use Firebase accounts and a Neon Function to create, reopen, and save private text documents in Postgres.
 - A save checks the page revision and updates the page, document totals, and writing activity together. The editors retain their draft recovery behavior in the preview.
+
+## 2026-12-04 — FEAT-018–024 Neon editor preview
+- FEAT-018: add, edit and reorder-on-reopen multiple pages in a private preview document.
+- FEAT-019: list and reopen private Neon documents on web and mobile.
+- FEAT-020: name a private preview document.
+- FEAT-021: reorder pages.
+- FEAT-022: delete a page.
+- FEAT-023: permanently delete a document and its pages.
+- FEAT-024: change the typography preset.
+- All run in Postgres through the Neon Function in `functions/neon`, with Firebase accounts until Phase 8 step 3.
+
+## 2026-12-04 — ADR-008: Neon replaces Firebase (Phase 8)
+- Firebase Spark has no Cloud Functions, so production callables answered 404. Decided to move all data, auth, storage and functions to Neon, feature by feature on `neon/integration`, and remove Firebase in FEAT-025.
+
+## 2026-12-04 — FEAT-002 Postgres data layer (Phase 8 step 1)
+- `packages/db/src/sql`: connection pool, transactions, validated row reads, keyset pagination, migration runner with checksums and an advisory lock, and `DbError` mapped from SQLSTATE and socket errors.
+- Tests run on a local Postgres on port 55417 with one disposable database per feature.
+
+## 2026-12-04 — FEAT-004 Neon Auth and Postgres profiles (Phase 8 step 2, web)
+- Neon project `cold-block-07615407` linked with `neon init`; Neon Auth (Managed Better Auth) on branch `main` with email/password and Google.
+- Profile API in `functions/neon` (`GET /v1/me`, `PUT /v1/me/username`, `PUT /v1/me/interests`) with a `manifest.profiles` table; the database enforces username rules and reserved names. `api-entry.ts` is the Neon Function entry.
+- Web sign-up, login, Google, emailed-code password reset, onboarding and the route guard use `@neon/auth`; the Firebase session route, auth callback and `lib/firebase-auth.ts` are gone.
+- ISS-2: real Neon Auth tokens carry the Auth origin as `iss`; web and the API check that origin.
+- Auth error codes map to clear messages ("Wrong email or password.", "An account with this email already exists.").
+- Checked end to end in the browser against Neon `main`. Mobile sign-in (REQ-018) is still on Firebase.
+
+## 2026-12-04 — Web on Next 16 (ADR-009)
+- `apps/web` on Next 16.5 and React 19.2 for `@neon/auth`; ESLint flat config; `next dev` no longer writes `AGENTS.md`.
+
+## 2026-12-04 — FEAT-004 mobile sign-in on Neon Auth
+- ISS-3: mobile email/password sign-up, sign-in, sign-out, emailed-code reset and onboarding call Neon Auth directly (`apps/mobile/lib/neon-auth.ts`), keeping the signed session cookie in `expo-secure-store`. Google on mobile is deferred (no Expo proxy in Managed Auth).
+- Contract fixtures captured from the real service (`tests/contract/neon-auth/`) back the unit tests for token claims, error text and cookie extraction.
+- Flow run-checked against Neon `main` with the mobile module in Node; screens rendered on Expo web. Device run of REQ-018.a still open.
+
+## 2026-12-04 — FEAT-017 Neon editor on Neon Auth (Phase 8 step 3)
+- ISS-1: the editor entry `functions/neon/index.ts` verifies Neon Auth access tokens (Auth origin as issuer); the Firebase verifier, the `Manifest-Web` assertion and `MANIFEST_NEON_WEB_SECRET` are gone.
+- The Neon editor is the only editor: web forwards the session's access token, mobile sends `accessToken()`; the preview switch and Firebase document, page and publish calls in the editor screens are removed. Publishing, sharing, image zones and polls stay hidden until their Phase 8 steps.
+- FEAT-018–024 frozen suites pass unchanged. Web checked end to end against Neon Auth `main` with a local editor entry: create, list, open, signed-out redirect, `Manifest-Web` rejected.
+
+## 2026-12-04 — FEAT-003 Neon access policy (Phase 8 step 4)
+- ISS-1: `functions/neon/access.ts` is the one access policy for the Neon API: `documentAccess` (owner, viewer, commenter, editor, public read), `documentChangeAllowed` (fixed owner, owner-only collaborators and content state, no private to public without draft), `ownRecordAccess`, `writingSessionChangeAllowed` and `storageUploadAllowed` (own folder, images only, up to 10 MiB).
+- The Neon editor decides document access through it (read to open, manage to delete, write otherwise). Collaborators and public reads take effect when those records move to Postgres (steps 8–10); uploads use it in FEAT-006 (step 5).
+- Security Rules stay in force for data still on Firebase until FEAT-025; their tests are carried.
+
+## 2026-12-05 — FEAT-006 uploads on Neon Object Storage (Phase 8 step 5)
+- ISS-1: buckets `document-images` (private) and `avatars` (public_read) in `neon.ts`; `functions/neon/storage.ts` wraps `@aws-sdk/client-s3` (path-style) and reads the image type from the bytes (JPEG, PNG, GIF, WebP).
+- Editor: `POST /editor/images` and `GET /editor/images/{storagePath}` with a `manifest_editor.images` table; saves keep only images uploaded to that page and set their dimensions; removed images, pages and documents delete their objects. Profile API: `PUT /v1/me/avatar` with `avatar_url` on the profile; the previous avatar is deleted.
+- Every upload passes FEAT-003 `storageUploadAllowed`. Web reads images through `/api/images/...` with the session token; mobile uploads avatars through the API. Author summaries are no longer copied; documents read the avatar from the profile.
+- Lockfile: adds `@aws-sdk/client-s3`; pnpm also deduplicated eslint resolver entries left from the Next 16 lint upgrade.
+- Tests use an in-memory object store. Run-checked on Neon `main` (buckets deployed 2026-12-05): private reads refused, public avatar reads, avatar replace and delete, byte-based type check.
+
+## 2026-12-05 — FEAT-005 documents on the Neon editor (Phase 8 step 6)
+- ISS-1: the web editor drops the former preview switch and its dead Firebase branches; the canvas offers text, image zone, quote and highlight blocks. Publishing, collaborators, focus mode and polls stay hidden until their steps.
+- The mobile canvas preview opens through the Neon editor; mobile text saves keep non-text blocks.
+- REQ-019 to REQ-022 run in the Neon editor (FEAT-017 to FEAT-024); a document's format is fixed at creation. The Firebase document tests stay as carried checks until FEAT-025.
+
+## 2026-12-05 — FEAT-015, FEAT-016 page recovery on Neon (Phase 8 step 7)
+- No code change: since FEAT-017 the web and mobile editors save, and replay recovered drafts, through the Neon editor's revision check (FEAT-017 REQ-073 and EC-1).
+- Their frozen Firebase tests stay as carried checks; FEAT-025 ports them, with FEAT-005's, before removing `functions/src`.
+
+## 2026-12-05 — FEAT-007 publish pipeline on Neon (Phase 8 step 8)
+- `functions/neon/005-publish.sql` adds content state, draft token, scheduled and published times and mood to editor documents. `functions/neon/publish.ts` moves transition, schedule, cancel and scheduled publish to Postgres; the editor gains `publication`, `schedulePublish` and `cancelSchedule` commands and grants reads by stored content state.
+- `neon.ts` declares the `publish` Neon Function and a schedule trigger every minute. Web publish actions use the Neon editor; the editor shows publish controls again.
+- Firebase tests in `feat-007-publish.test.ts` stay as carried checks until FEAT-025. Not yet deployed to Neon `main`.
+- Deployed to Neon `main` (2026-12-05): editor migrations 001 to 005, the `publish` function and its every-minute trigger. A live scheduled draft was published 56.5 s after its time with no local call.
+
+## 2026-12-05 — FEAT-008 draft links and collaborators on Neon (Phase 8 step 9)
+- `functions/neon/006-collaborators.sql` adds `manifest_editor.collaborators` (grant and library entry in one row, keyed to `manifest.profiles`). `functions/neon/sharing.ts` invites by username, revokes, lists collaborators and shared documents, and reads a document for the owner, a collaborator, anyone while public, or a draft-token holder while draft.
+- The editor applies collaborator roles, adds `invite`, `revoke`, `collaborators` and `shared` commands, and serves `POST /editor/read` with or without a session. Web collaborator actions, the studio's shared list and draft links, the web and mobile reader and the mobile library use the Neon editor.
+- ISS-2: the first Neon EC-1 test moved public straight to private, which REQ-027 forbids; it now rolls back through draft.
+- `006-collaborators.sql` applied to Neon `main` (2026-12-05).
+
+## 2026-12-05 — FEAT-009 reader, highlights and bookmarks on Neon (Phase 8 step 10)
+- `functions/neon/007-reader.sql` adds highlights, bookmarks and reading progress (counts from joins). `functions/neon/reader.ts` saves, lists (re-anchored), recolours and removes highlights, sets bookmarks, and saves and reads progress; the editor exposes them as reader commands.
+- The editor's image route serves signed-out readers of public documents and of drafts with their token; the web image proxy forwards them. Web and mobile readers use the Neon editor; `packages/db/src/highlights.ts` no longer imports Firebase.
+- The local test Postgres was rebuilt at `C:\Users\user\.manifest-postgres` (Postgres 18.7, `start.ps1`) after a Temp cleanup removed the old one; every Neon-ported feature re-verified on it.
+- `007-reader.sql` applied to Neon `main` (2026-12-05).
+
+## 2026-12-05 — FEAT-010 explore, search, follows and collections on Neon (Phase 8 step 11)
+- `functions/neon/008-discovery.sql` adds follows, collections and collection entries, a partial index for public documents and a GIN title index. `functions/neon/discovery.ts` lists and searches public documents (Postgres full-text search over current rows, so renames and unpublishing show at once), follows, the following feed, collections and profiles; the editor serves them at `POST /editor/discover`.
+- Web explore, search and feed routes, collection and profile pages, the follow action and the sitemap, and the mobile explore tab, use the Neon editor. The sitemap no longer lists Firebase anthologies; the featured collection is the newest one.
+
+## 2026-12-05 — FEAT-002 dropped-connection mapping
+- `DbError.from` maps pg's codeless "Client has encountered a connection error and is not queryable" to `network`. pg throws it instead of 57P01 when the termination is seen before the next query, which made REQ-007.a fail in three verify runs; a repro gave that form 39 times in 40. Unit test added.
+
+## 2026-12-06 — FEAT-011 comments and polls on Neon (Phase 8 step 12)
+- `functions/neon/009-interactions.sql` adds comments, polls, poll options and poll votes (a vote can only name an option of its own poll; counts and tallies from `count(*)`). `functions/neon/interactions.ts` adds, lists and deletes comments, creates and lists polls, sets votes and reads counts; the editor serves them at `POST /editor/interact`.
+- The web comment, poll and vote routes, the web reader's polls, and the mobile comments sheet and reader polls use the Neon editor; `packages/db/src/interactions.ts` no longer imports Firebase. Dashboard totals stay on Firebase until step 14.
+- Run-check helpers in the session scratchpad were rebuilt after a Temp cleanup removed them.
+
+## 2026-12-06 — FEAT-011 interactions migration on Neon main
+- `functions/neon/009-interactions.sql` applied to Neon `main` in one transaction; tables, foreign keys and indexes checked afterwards.
+
+## 2026-12-06 — FEAT-012 anthologies on Neon (Phase 8 step 13)
+- `functions/neon/010-anthologies.sql` adds anthologies and their entries (one entry per document; deleting a document deletes its entries). `functions/neon/anthologies.ts` creates, renames, publishes and deletes anthologies and adds, reorders, titles and removes entries; the editor serves them at `POST /editor/anthology` and anthology covers at `/editor/images?anthologyId=`.
+- The web anthology actions, studio anthologies page, anthology page and reader chapter navigation use the Neon editor; `packages/db/src/anthologies.ts` holds the types without Firebase.
+
+## 2026-12-06 — FEAT-012 anthologies migration on Neon main
+- `functions/neon/010-anthologies.sql` applied to Neon `main` in one transaction; tables, foreign keys and indexes checked afterwards.
+- The anthology cover read checks ownership through `ownRecordAccess` (FEAT-003 access rule).
+
+## 2026-12-06 — FEAT-013 studio, dashboard and writing sessions on Neon (Phase 8 step 14)
+- `functions/neon/studio.ts` reads writing sessions, studio groups, dashboard totals (per-document `count(*)` of highlights, bookmarks, comments and poll votes) and the author home; the editor serves the `studio`, `dashboard`, `sessions` and `home` commands. No migration.
+- The web studio and dashboard and the mobile home and profile use the Neon editor clients; the studio's draft links come from `studio` instead of paging `list`.
+
+## 2026-12-09 — FEAT-025 Firebase removal and design integration
+- Integrated the merged FEAT-026 design system with the Neon web/mobile backend changes.
+- Removed Firebase packages, legacy data adapters, Functions code, rules and emulator configuration. Local tests use Postgres and locally signed Neon sessions.
+- Preserved the carried assertions through Solo Harness test-only reopens and verified all 25 refreshed feature gates. FEAT-025 passed nine frozen checks and 117 unit tests under Node 22.
+- Fixed Studio failure handling, Neon sign-out and request-time sitemap loading. Web production builds, all app typechecks, the Functions build and architecture checks passed.
+- Android JavaScript export stalled at Metro startup. Fresh mobile device review remains open.

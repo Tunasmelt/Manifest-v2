@@ -1,0 +1,8 @@
+captured-from: POST /sign-up/email existing email 2026-12-04
+{
+  "status": 422,
+  "body": {
+    "message": "User already exists. Use another email.",
+    "code": "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"
+  }
+}

@@ -1,10 +1,13 @@
-import { firebaseDb } from "@/lib/server/firebase";
-import { publicDocument, publicDocuments } from "../../../functions/src/discovery";
+// FEAT-010 (ADR-008): public documents, collections and profiles come from the Neon editor's /editor/discover.
+import type { DiscoveryCursor, DiscoveryPage } from "@manifest/db/explore";
+import { webNeonDiscover } from "@/lib/server/neon-editor";
 import type { MetadataRoute } from "next";
 
 const BASE_URL = "https://manifest.so";
+const MAX_DOCUMENTS = 5000;
 
-export const revalidate = 3600; // regenerate every hour
+// Discover public content at request time; builds need no running API.
+export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // ── Static routes ────────────────────────────────────────────────────────────
@@ -23,33 +26,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  const db = firebaseDb();
-  const [docs, collections, anthologies] = await Promise.all([
-    publicDocuments(db).limit(5000).get(),
-    db.collection("collections").limit(500).get(),
-    db.collection("anthologies").where("contentState", "==", "public").limit(2000).get(),
-  ]);
   const profiles = new Map<string, Date>();
   const docRoutes: MetadataRoute.Sitemap = [];
-  for (const row of docs.docs) {
-    const document = publicDocument(row);
-    if (!document) continue;
-    const lastModified = new Date(document.updatedAt);
-    const username = document.authorSummary?.username;
-    if (username && !profiles.has(username)) profiles.set(username, lastModified);
-    docRoutes.push({ url: BASE_URL + "/read/" + document.id, lastModified, changeFrequency: "monthly", priority: 0.7 });
-  }
-  const collectionRoutes: MetadataRoute.Sitemap = collections.docs
-    .filter((row) => typeof row.get("title") === "string")
-    .map(({ id }) => ({ url: BASE_URL + "/collections/" + encodeURIComponent(id), changeFrequency: "weekly", priority: 0.8 }));
+  let cursor: DiscoveryCursor | null = null;
+  do {
+    const page: DiscoveryPage = await webNeonDiscover({ kind: "explore", pageSize: 100, ...(cursor ? { cursor } : {}) });
+    for (const document of page.items) {
+      const lastModified = new Date(document.updatedAt);
+      const username = document.authorSummary.username;
+      if (username && !profiles.has(username)) profiles.set(username, lastModified);
+      docRoutes.push({ url: BASE_URL + "/read/" + document.id, lastModified, changeFrequency: "monthly", priority: 0.7 });
+    }
+    cursor = page.nextCursor;
+  } while (cursor && docRoutes.length < MAX_DOCUMENTS);
+
+  const collections = await webNeonDiscover({ kind: "collections" });
+  const collectionRoutes: MetadataRoute.Sitemap = collections.map(({ slug }) => ({
+    url: BASE_URL + "/collections/" + encodeURIComponent(slug), changeFrequency: "weekly", priority: 0.8,
+  }));
   const profileRoutes: MetadataRoute.Sitemap = [...profiles].map(([username, lastModified]) => ({
     url: BASE_URL + "/profile/" + encodeURIComponent(username), lastModified, changeFrequency: "weekly", priority: 0.6,
   }));
-  const anthologyRoutes: MetadataRoute.Sitemap = anthologies.docs.map(row => ({
-    url: BASE_URL + "/anthologies/" + encodeURIComponent(row.id),
-    lastModified: row.get("updatedAt"),
-    changeFrequency: "weekly",
-    priority: 0.75,
-  }));
-  return [...staticRoutes, ...collectionRoutes, ...docRoutes, ...profileRoutes, ...anthologyRoutes];
+  return [...staticRoutes, ...collectionRoutes, ...docRoutes, ...profileRoutes];
 }

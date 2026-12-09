@@ -15,12 +15,31 @@ export class DbError extends Error {
     const code = typeof details.code === "string" ? details.code : undefined;
     const message = typeof details.message === "string" ? details.message : String(error);
 
-    return new DbError(message, classify(code?.split("/").pop()), code);
+    const kind = code === undefined && /^(Connection terminated|Client has encountered a connection error)/.test(message)
+      ? "network"
+      : classify(code?.split("/").pop());
+    return new DbError(message, kind, code);
   }
 }
 
 function classify(code: string | undefined): DbErrorKind {
+  if (code !== undefined && /^08[0-9A-Z]{3}$/.test(code)) return "network";
   switch (code) {
+    case "23505":
+    case "40001":
+    case "40P01":
+      return "conflict";
+    case "23503":
+    case "23514":
+    case "22P02":
+      return "invalid";
+    case "42501":
+      return "forbidden";
+    case "57P01":
+    case "ECONNREFUSED":
+    case "ECONNRESET":
+    case "ETIMEDOUT":
+      return "network";
     case "not-found":
     case "object-not-found":
     case "user-not-found":

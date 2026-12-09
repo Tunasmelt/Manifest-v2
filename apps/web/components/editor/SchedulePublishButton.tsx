@@ -2,23 +2,21 @@
 
 import { useState, useTransition } from "react";
 import { schedulePublish, cancelScheduledPublish } from "@/lib/actions/publish";
+import type { Publication } from "./EditorShell";
 
 type Props = {
   documentId: string;
   scheduledAt: string | null; // ISO string or null
   contentState: "private" | "draft" | "public";
-  /** Called with new ISO timestamp after a schedule is set. */
-  onScheduled?: (iso: string) => void;
-  /** Called after a schedule is cancelled. */
-  onCancelled?: () => void;
+  /** Called with the publication after a schedule is set or cancelled. */
+  onPublicationChange?: (publication: Publication) => void;
 };
 
 export function SchedulePublishButton({
   documentId,
   scheduledAt: initialScheduledAt,
   contentState,
-  onScheduled,
-  onCancelled,
+  onPublicationChange,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [scheduledAt, setScheduledAt] = useState<string | null>(initialScheduledAt);
@@ -48,9 +46,8 @@ export function SchedulePublishButton({
       if ("error" in res) {
         setError(res.error);
       } else {
-        const scheduled = res.publication.scheduledPublishAt;
-        setScheduledAt(scheduled);
-        if (scheduled) onScheduled?.(scheduled);
+        setScheduledAt(res.publication.scheduledPublishAt);
+        onPublicationChange?.(res.publication);
         setOpen(false);
       }
     });
@@ -64,7 +61,7 @@ export function SchedulePublishButton({
         setCancelError(res.error);
       } else {
         setScheduledAt(null);
-        onCancelled?.();
+        onPublicationChange?.(res.publication);
       }
     });
   }

@@ -21,12 +21,16 @@ An author can add a page to a private preview document, edit it, and reopen the 
 ## Agreed interfaces
 - Existing POST /editor command `{ kind: "append", documentId }` returns `{ data: Page }` on 200 and uses the existing auth and error envelope.
 - Versioned migration `functions/neon/002-pages.sql` adds page positions, backfills FEAT-017 pages as position 0, and replaces the single-page constraint with uniqueness of document and position. Appending and saving lock the document consistently and keep stored page and word counts current.
-- Keep append, open and save compatible with existing preview documents and clients. Page deletion, page reordering, title changes and publishing stay outside this slice. The editor remains opt-in with the production Firebase path in place.
+- Keep append, open and save compatible with existing preview documents and clients. Page deletion, page reordering, title changes and publishing stay outside this slice. Since FEAT-017 ISS-1 the Neon editor is the only editor, authenticated by Neon Auth.
 
 ## Running acceptance tests
 - Use PostgreSQL on loopback port 55417 with the disposable `manifest_feat018_test` database and the `manifest_test` role and password. The suite applies `001-editor.sql` and `002-pages.sql` and uses the Firebase Auth emulator started by Vitest.
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
+
+## Neon (ADR-008, Phase 8 step 15)
+- ISS-1 (Phase 8 step 15, FEAT-025): `feat-018-neon-pages.test.ts` is rewritten in place to sign sessions with a local EdDSA key and JWKS server through `createTokenVerifier` instead of the Firebase Auth emulator, keeping each test's file and name so they stay carried checks; it imports no Firebase package. No REQ's behaviour is broken, so no test is new and none fails at red; the ISS is recorded here rather than under Issues because a listed issue needs a test that fails at red.
 
 ## Paths
 - functions/neon/002-pages.sql

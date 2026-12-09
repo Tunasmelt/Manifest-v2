@@ -1,9 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { signUp, signInWithGoogle } from "@/lib/firebase-auth";
+import { authClient } from "@/lib/auth/client";
+import { authErrorText } from "@/lib/auth/errors";
+import { onboardingPath, signedInCallbackURL } from "@/lib/auth-navigation";
 
 export function SignUpForm({ next }: { next?: string | undefined }) {
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -19,18 +22,38 @@ export function SignUpForm({ next }: { next?: string | undefined }) {
       return;
     }
 
-    const fd = new FormData();
-    fd.append("email", email);
-    fd.append("password", password);
-    if (next) fd.append("next", next);
-
     startTransition(async () => {
-      const result = await signUp(fd);
-      if (!result) return;
-      if ("error" in result && result.error) {
-        setError(result.error);
-      } else if ("confirmEmail" in result && result.confirmEmail) {
-        setConfirmEmail(true);
+      try {
+        const { data, error: failure } = await authClient.signUp.email({
+          email: email.trim(), password, name: name.trim() || "New writer",
+        });
+        if (failure) {
+          setError(authErrorText(failure, "Sign-up failed. Please try again."));
+          return;
+        }
+        // No session token means Neon Auth wants the email confirmed first.
+        if (!data?.token) {
+          setConfirmEmail(true);
+          return;
+        }
+        window.location.assign(onboardingPath("username", next));
+      } catch (thrown) {
+        setError(authErrorText(thrown, "Sign-up failed. Please try again."));
+      }
+    });
+  }
+
+  function handleGoogle() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const { error: failure } = await authClient.signIn.social({
+          provider: "google",
+          callbackURL: signedInCallbackURL(window.location.origin, next),
+        });
+        if (failure) setError(failure.message || "Google sign-in failed. Please try again.");
+      } catch {
+        setError("Google sign-in failed. Please try again.");
       }
     });
   }
@@ -48,8 +71,8 @@ export function SignUpForm({ next }: { next?: string | undefined }) {
         </div>
         <p className="text-base font-medium text-paper">Check your inbox</p>
         <p className="mt-1 text-sm text-paper-muted">
-          We sent a confirmation link to <strong className="text-paper-dim">{email}</strong>.
-          <br />Click it to activate your account.
+          We sent a confirmation email to <strong className="text-paper-dim">{email}</strong>.
+          <br />Follow it to activate your account.
         </p>
         <a
           href="/login"
@@ -63,6 +86,22 @@ export function SignUpForm({ next }: { next?: string | undefined }) {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <div className="flex flex-col gap-1.5">
+        <label className="text-sm font-medium text-paper-dim" htmlFor="name">
+          Name
+        </label>
+        <input
+          id="name"
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Your name"
+          maxLength={60}
+          autoComplete="name"
+          className="w-full rounded-lg border border-ink4 px-3.5 py-2.5 text-base text-paper bg-ink2 placeholder:text-paper-soft outline-none focus:ring-2 focus:ring-gold/40 focus:border-gold transition-colors"
+        />
+      </div>
+
       <div className="flex flex-col gap-1.5">
         <label className="text-sm font-medium text-paper-dim" htmlFor="email">
           Email
@@ -117,11 +156,7 @@ export function SignUpForm({ next }: { next?: string | undefined }) {
 
       <button
         type="button"
-        onClick={() => startTransition(async () => {
-          setError(null);
-          const result = await signInWithGoogle(next);
-          if (result.error) setError(result.error);
-        })}
+        onClick={handleGoogle}
         disabled={isPending}
         className="w-full py-2.5 border border-ink4 text-paper-dim rounded-lg font-medium hover:bg-ink3 hover:border-ink-line transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
       >

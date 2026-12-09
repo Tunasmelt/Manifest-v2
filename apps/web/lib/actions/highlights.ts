@@ -1,17 +1,14 @@
 "use server";
 
-
-import type { HighlightColor as ManifestHighlightColor } from "@manifest/types";
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
+// FEAT-009 ISS-1: highlights go through the Neon editor (ADR-008, Phase 8 step 10).
+import type { HighlightColor } from "@manifest/types";
 import { readerHighlightRow, type ReaderHighlightRow } from "@manifest/db/highlights";
-import { changeHighlightColor, removeHighlight, saveHighlight } from "../../../../functions/src/reader";
+import { webNeonEditor } from "@/lib/server/neon-editor";
 import { DbError } from "../../../../packages/db/src/errors";
 
 function readerError(error: unknown): { error: string } {
   return { error: error instanceof DbError ? error.message : "Could not save the highlight." };
 }
-
-type HighlightColor = ManifestHighlightColor;
 
 // ── Create a new highlight ────────────────────────────────────────────────────
 export async function createHighlight(payload: {
@@ -28,9 +25,8 @@ export async function createHighlight(payload: {
 > {
   if (payload.blockId === undefined) return { error: "Select a passage first." };
   try {
-    const account = await currentAccount();
     const { selectedText: quote, blockId, ...selection } = payload;
-    const highlight = await saveHighlight(firebaseDb(), account?.uid ?? null, { ...selection, blockId, quote });
+    const highlight = await webNeonEditor({ kind: "highlight", ...selection, blockId, quote });
     return { data: readerHighlightRow(highlight) };
   } catch (error) {
     return readerError(error);
@@ -43,8 +39,7 @@ export async function deleteHighlight(
 ): Promise<{ success: true } | { error: string }> {
   if (documentId === undefined) return { error: "Document is required." };
   try {
-    const account = await currentAccount();
-    await removeHighlight(firebaseDb(), account?.uid ?? null, documentId, id);
+    await webNeonEditor({ kind: "removeHighlight", documentId, highlightId: id });
     return { success: true };
   } catch (error) {
     return readerError(error);
@@ -58,8 +53,7 @@ export async function updateHighlightColor(
 ): Promise<{ success: true } | { error: string }> {
   if (documentId === undefined) return { error: "Document is required." };
   try {
-    const account = await currentAccount();
-    await changeHighlightColor(firebaseDb(), account?.uid ?? null, documentId, id, color);
+    await webNeonEditor({ kind: "highlightColor", documentId, highlightId: id, color });
     return { success: true };
   } catch (error) {
     return readerError(error);

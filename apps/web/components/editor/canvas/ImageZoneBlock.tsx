@@ -95,8 +95,8 @@ export function ImageZoneBlock({ block, pageId, documentId, canvasRef, isSelecte
         setUploadError(result.error);
       } else {
         updateBlock(pageId, block.id, {
-          storagePath: result.path,
-          imageUrl: result.imageUrl,
+          storagePath: result.storagePath,
+          imageUrl: undefined,
           imageWidth: result.imageWidth,
           imageHeight: result.imageHeight,
         });
@@ -107,7 +107,8 @@ export function ImageZoneBlock({ block, pageId, documentId, canvasRef, isSelecte
     e.target.value = "";
   }
 
-  const imageUrl = block.imageUrl;
+  // Same-origin proxy to the Neon editor (FEAT-006); the session cookie authorises the read.
+  const imageUrl = block.storagePath ? `/api/images/${block.storagePath}` : undefined;
 
   return (
     <div

@@ -2,9 +2,7 @@
 
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { invite, revoke } from "@/lib/actions/collaborators";
-import type { CollaboratorRole } from "@manifest/db/collaborators";
-
-type Collaborator = { uid: string; username: string; role: CollaboratorRole };
+import type { Collaborator, CollaboratorRole } from "@/lib/server/neon-editor";
 
 export function CollaboratorPanel({ documentId, initial }: { documentId: string; initial: Collaborator[] }) {
   const titleId = useId();

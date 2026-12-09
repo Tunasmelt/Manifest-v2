@@ -1,8 +1,9 @@
 import { cache } from "react";
 import { discoveryCard } from "@manifest/db/explore";
-import { DocumentSchema, ProfileSchema } from "@manifest/types";
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
-import { publicDocument } from "../../../../../../functions/src/discovery";
+import { ProfileSchema, type Document } from "@manifest/types";
+import { currentAccount } from "@/lib/server/auth";
+import { webNeonDiscover, webNeonEditor } from "@/lib/server/neon-editor";
+import { DbError } from "../../../../../../packages/db/src/errors";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
@@ -11,27 +12,39 @@ import { OwnerDocumentList } from "@/components/profile/OwnerDocumentList";
 
 type Props = { params: Promise<{ username: string }> };
 
-const firebaseProfile = cache(async (username: string) => {
+const neonProfile = cache(async (username: string) => {
   if (!ProfileSchema.shape.username.safeParse(username).success) return null;
-  const db = firebaseDb();
-  const reservation = await db.collection("usernames").doc(username).get();
-  const uid = reservation.get("uid");
-  const profile = typeof uid === "string"
-    ? await db.collection("users").doc(uid).get()
-    : (await db.collection("users").where("username", "==", username).limit(1).get()).docs[0];
-  const parsed = ProfileSchema.safeParse(profile && { ...profile.data(), id: profile.id });
-  if (!parsed.success || parsed.data.username !== username) return null;
-  const data = parsed.data;
+  let view;
+  try {
+    view = await webNeonDiscover({ kind: "profile", username });
+  } catch (error) {
+    if (error instanceof DbError && error.kind === "not-found") return null;
+    throw error;
+  }
+  const { profile } = view;
   return {
-    id: data.id, username: data.username, display_name: data.displayName,
-    avatar_url: data.avatarUrl ?? null, bio: data.bio ?? null,
-    followerCount: data.followerCount ?? 0, followingCount: data.followingCount ?? 0,
+    id: profile.id, username: profile.username, display_name: profile.displayName,
+    avatar_url: profile.avatarUrl ?? null, bio: null as string | null,
+    followerCount: view.followerCount, followingCount: view.followingCount, following: view.following === true,
   };
 });
 
+// The owner's own documents in every state, through the editor's list command.
+async function ownDocuments() {
+  const documents: Document[] = [];
+  let cursor: { updatedAt: string; id: string } | null | undefined;
+  for (let page = 0; page < 10; page++) {
+    const result = await webNeonEditor({ kind: "list", ...(cursor ? { cursor } : {}) });
+    documents.push(...result.items);
+    cursor = result.nextCursor;
+    if (!cursor) break;
+  }
+  return documents;
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { username } = await params;
-  const profile = await firebaseProfile(username);
+  const profile = await neonProfile(username);
 
   const displayName  = profile?.display_name ?? username;
   const title        = `${displayName} (@${username})`;
@@ -60,26 +73,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProfilePage({ params }: Props) {
   const { username } = await params;
-  const [profile, account] = await Promise.all([firebaseProfile(username), currentAccount()]);
+  const [profile, account] = await Promise.all([neonProfile(username), currentAccount().catch(() => null)]);
   if (!profile) notFound();
-  const db = firebaseDb();
   const isOwner = account?.uid === profile.id;
-  const owned = db.collection("documents").where("ownerId", "==", profile.id);
-  const [rows, follow] = await Promise.all([
-    isOwner ? owned.orderBy("updatedAt", "desc").get()
-      : owned.where("contentState", "==", "public").orderBy("publishedAt", "desc").get(),
-    account && !isOwner ? db.collection("users").doc(account.uid).collection("following").doc(profile.id).get() : null,
-  ]);
-  const documents = rows.docs.flatMap((row) => {
-    if (!isOwner) {
-      const document = publicDocument(row);
-      return document ? [discoveryCard(document)] : [];
-    }
-    if (row.get("deleting")) return [];
-    const parsed = DocumentSchema.safeParse({ ...row.data(), id: row.id });
-    return parsed.success ? [discoveryCard(parsed.data)] : [];
-  });
-  return renderProfile(profile, documents, isOwner, !!account, profile.followerCount, profile.followingCount, !!follow?.exists);
+  const documents = isOwner
+    ? (await ownDocuments()).map(discoveryCard)
+    : (await webNeonDiscover({ kind: "explore", ownerId: profile.id, pageSize: 100 })).items.map(discoveryCard);
+  return renderProfile(profile, documents, isOwner, !!account, profile.followerCount, profile.followingCount, profile.following);
 }
 
 function renderProfile(

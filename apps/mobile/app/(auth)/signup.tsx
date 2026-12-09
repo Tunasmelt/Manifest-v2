@@ -1,18 +1,16 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { Link } from "expo-router";
-import { createUserWithEmailAndPassword } from "firebase/auth";
+import { authErrorText, signUpEmail } from "@/lib/neon-auth";
 import { Button, TextField } from "@manifest/ui";
-import { AuthShell, FormError, OrDivider } from "@/components/auth/AuthShell";
-import { authFailureMessage, mobileFirebase } from "@/lib/firebase";
-import { signInWithGoogle } from "@/lib/oauth";
+import { AuthShell, FormError } from "@/components/auth/AuthShell";
 
 export default function SignUpScreen() {
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
 
   async function handleSignUp() {
     setError(null);
@@ -24,27 +22,19 @@ export default function SignUpScreen() {
 
     setLoading(true);
     try {
-      await createUserWithEmailAndPassword(mobileFirebase().auth, email.trim(), password);
+      await signUpEmail({ email: email.trim(), password, name: name.trim() || "New writer" });
     } catch (error) {
-      setError(authFailureMessage(error, "Sign-up failed. Please try again."));
+      setError(authErrorText(error, "Sign-up failed. Please try again."));
     } finally {
       setLoading(false);
     }
     // Navigation handled by RootNavigator on session change → onboarding
   }
 
-  async function handleGoogleSignIn() {
-    setError(null);
-    setGoogleLoading(true);
-    const { error } = await signInWithGoogle();
-    setGoogleLoading(false);
-    if (error) setError(error);
-    // Navigation handled by RootNavigator on session change → onboarding
-  }
-
   return (
     <AuthShell kicker="Create account" title="Start writing" subtitle="Create your Manifest account.">
       <View className="gap-5">
+        <TextField label="Name" value={name} onChangeText={setName} placeholder="Your name" autoComplete="name" maxLength={60} />
         <TextField
           label="Email"
           value={email}
@@ -68,8 +58,6 @@ export default function SignUpScreen() {
         <FormError message={error} />
 
         <Button label="Create account" onPress={handleSignUp} loading={loading} disabled={!email || !password} fullWidth size="lg" />
-        <OrDivider />
-        <Button label="Continue with Google" variant="secondary" icon="G" onPress={handleGoogleSignIn} loading={googleLoading} fullWidth />
 
         <View className="mt-2 flex-row items-center justify-center">
           <Text className="font-sans text-[14px] text-content-muted">Already have an account? </Text>

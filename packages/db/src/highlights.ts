@@ -1,6 +1,5 @@
-import { httpsCallable, type Functions } from "firebase/functions";
+// Reader highlight rows and the Neon reader commands (FEAT-009). Imports no Firebase module.
 import type { HighlightColor, HighlightInput, ReaderHighlight } from "@manifest/types";
-import { DbError } from "./errors";
 
 export interface ReaderHighlightRow {
   id: string;
@@ -40,19 +39,28 @@ export type ReaderActivity =
   | { kind: "bookmark"; documentId: string; bookmarked: boolean }
   | { kind: "progress"; documentId: string; pageNumber: number };
 
-type ActivityResults = {
-  state: { highlights: ReaderHighlight[]; pageNumber: number | null; bookmarked: boolean };
+export interface ReaderState {
+  highlights: ReaderHighlight[];
+  pageNumber: number | null;
+  bookmarked: boolean;
+}
+
+// FEAT-009 ISS-1: the Neon editor's reader commands (ADR-008, Phase 8 step 10).
+export type NeonReaderCommand =
+  | ({ kind: "highlight" } & HighlightInput)
+  | { kind: "highlights"; documentId: string }
+  | { kind: "highlightColor"; documentId: string; highlightId: string; color: HighlightColor }
+  | { kind: "removeHighlight"; documentId: string; highlightId: string }
+  | { kind: "bookmark"; documentId: string; bookmarked: boolean }
+  | { kind: "progress"; documentId: string; pageNumber: number }
+  | { kind: "readerState"; documentId: string };
+
+export type NeonReaderResults = {
   highlight: ReaderHighlight;
-  colour: null;
-  remove: null;
+  highlights: ReaderHighlight[];
+  highlightColor: null;
+  removeHighlight: null;
   bookmark: { bookmarked: boolean; bookmarkCount: number };
   progress: null;
+  readerState: ReaderState;
 };
-
-export async function sendReaderActivity<C extends ReaderActivity>(functions: Functions, command: C): Promise<ActivityResults[C["kind"]]> {
-  try {
-    return (await httpsCallable<C, ActivityResults[C["kind"]]>(functions, "readerActivity")(command)).data;
-  } catch (error) {
-    throw DbError.from(error);
-  }
-}

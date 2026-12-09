@@ -1,33 +1,29 @@
-import { createHmac, randomBytes } from "node:crypto";
 import { expect, it } from "vitest";
 import { createEditorPool, createNeonEditorHandler } from "../../functions/neon/editor";
 
-it("accepts only authentic, unexpired, short-lived editor assertions from the web server", async () => {
-  const secret = randomBytes(32).toString("hex");
+it("reads only a Bearer token and answers 401 to any other scheme, including Manifest-Web", async () => {
   const pool = createEditorPool("postgresql://127.0.0.1:1/editor-test");
-  const handler = createNeonEditorHandler(pool, async () => { throw new Error("Unexpected Firebase verification"); }, secret);
-  const now = Math.floor(Date.now() / 1000);
+  const seen: string[] = [];
+  const handler = createNeonEditorHandler(pool, async (token) => {
+    seen.push(token);
+    if (token !== "good") throw new Error("The access token is not valid.");
+    return { uid: "author" };
+  });
 
-  function signed(exp: number) {
-    const payload = Buffer.from(JSON.stringify({ uid: "author", exp })).toString("base64url");
-    const signature = createHmac("sha256", secret).update(payload).digest("base64url");
-    return `${payload}.${signature}`;
-  }
-
-  async function status(assertion: string) {
-    const request = new Request("http://localhost/editor", {
-      method: "POST", headers: { authorization: `Manifest-Web ${assertion}` }, body: '{"kind":"invalid"}',
-    });
+  async function status(authorization?: string) {
+    const headers = new Headers();
+    if (authorization) headers.set("authorization", authorization);
+    const request = new Request("http://localhost/editor", { method: "POST", headers, body: '{"kind":"invalid"}' });
     return (await handler(request)).status;
   }
 
   try {
-    const valid = signed(now + 30);
-    const tampered = Buffer.from(JSON.stringify({ uid: "someone-else", exp: now + 30 })).toString("base64url");
-    expect(await status(`${tampered}.${valid.split(".")[1]}`)).toBe(401);
-    expect(await status(signed(now - 1))).toBe(401);
-    expect(await status(signed(now + 120))).toBe(401);
-    expect(await status(valid)).toBe(400);
+    expect(await status("Manifest-Web e30.c2ln")).toBe(401);
+    expect(await status("Basic Z29vZA==")).toBe(401);
+    expect(await status()).toBe(401);
+    expect(await status("Bearer bad")).toBe(401);
+    expect(await status("Bearer good")).toBe(400);
+    expect(seen).toEqual(["bad", "good"]);
   } finally {
     await pool.end();
   }

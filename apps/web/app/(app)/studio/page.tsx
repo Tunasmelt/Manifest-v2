@@ -1,35 +1,34 @@
 import Link from "next/link";
-import { readStudio } from "../../../../../functions/src/studio";
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
-import { listSharedDocuments } from "../../../../../functions/src/collaborators";
-import { readDraftToken } from "../../../../../functions/src/drafts";
+import { currentAccount } from "@/lib/server/auth";
+import { webNeonEditor } from "@/lib/server/neon-editor";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { StudioBoard } from "@/components/studio/StudioBoard";
 
 export const metadata: Metadata = { title: "Studio · Manifest" };
 
+// FEAT-013 (ADR-008): the groups, counts and draft links come from the Neon editor's studio command;
+// Shared-document errors propagate to the route error boundary.
 export default async function StudioPage() {
   const account = await currentAccount();
   if (!account) redirect("/login");
-  const db = firebaseDb();
   const [groups, shared] = await Promise.all([
-    readStudio(db, account.uid),
-    listSharedDocuments(db, account.uid),
+    webNeonEditor({ kind: "studio" }),
+    webNeonEditor({ kind: "shared" }),
   ]);
   const ownedDocuments = Object.values(groups).flat().sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
-  const docs = await Promise.all(ownedDocuments.map(async (document) => ({
+  const docs = ownedDocuments.map((document) => ({
     id: document.id,
     title: document.title,
     format: document.format,
     word_count: document.wordCount,
     content_state: document.contentState,
     scheduled_publish_at: document.scheduledPublishAt ?? null,
-    draft_token: document.contentState === "draft" ? await readDraftToken(db, account.uid, document.id) : null,
+    draft_token: document.contentState === "draft" ? document.draftToken ?? null : null,
     updated_at: document.updatedAt,
-    highlights: document.highlightCount ?? 0,
-    bookmarks: document.bookmarkCount ?? 0,
-  })));
+    highlights: document.highlightCount,
+    bookmarks: document.bookmarkCount,
+  }));
 
   return (
     <>

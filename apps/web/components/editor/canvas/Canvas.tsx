@@ -61,10 +61,9 @@ type Props = {
   format:           Format;
   typographyPreset: TypographyPreset;
   documentId:       string;
-  textOnly?: boolean;
 };
 
-export function Canvas({ format, typographyPreset, documentId, textOnly = false }: Props) {
+export function Canvas({ format, typographyPreset, documentId }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(100);
 
@@ -169,13 +168,13 @@ export function Canvas({ format, typographyPreset, documentId, textOnly = false 
       if ((e.key === "t" || e.key === "T") && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault(); handleAddTextBlock(); return;
       }
-      if (!textOnly && (e.key === "i" || e.key === "I") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if ((e.key === "i" || e.key === "I") && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault(); handleAddImageZone(); return;
       }
-      if (!textOnly && (e.key === "q" || e.key === "Q") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if ((e.key === "q" || e.key === "Q") && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault(); handleAddQuoteBlock(); return;
       }
-      if (!textOnly && (e.key === "h" || e.key === "H") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if ((e.key === "h" || e.key === "H") && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault(); handleAddHighlightBlock(); return;
       }
 
@@ -193,7 +192,7 @@ export function Canvas({ format, typographyPreset, documentId, textOnly = false 
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [selectedBlockId, handleAddTextBlock, handleAddImageZone, handleAddQuoteBlock, handleAddHighlightBlock, removeBlock, setSelectedBlockId, textOnly]);
+  }, [selectedBlockId, handleAddTextBlock, handleAddImageZone, handleAddQuoteBlock, handleAddHighlightBlock, removeBlock, setSelectedBlockId]);
 
   // ── Reflow ────────────────────────────────────────────────────────────────
   const prevImageHashRef = useRef<string>("");
@@ -241,7 +240,6 @@ export function Canvas({ format, typographyPreset, documentId, textOnly = false 
         <ToolButton active={false} title="Add text (T)" onClick={handleAddTextBlock}>
           <TypeIcon />
         </ToolButton>
-        {!textOnly && <>
         <ToolButton active={false} title="Add image (I)" onClick={handleAddImageZone}>
           <ImageIcon />
         </ToolButton>
@@ -254,25 +252,6 @@ export function Canvas({ format, typographyPreset, documentId, textOnly = false 
         <ToolButton active={false} title="Add callout block (H)" onClick={handleAddHighlightBlock}>
           <HighlightIcon />
         </ToolButton>
-
-        <div style={{ width: 32, height: 1, background: "#332C25", margin: "4px 0" }} />
-
-        <ToolButton active={format === "portrait"}  title="Portrait format"  onClick={() => {}}>
-          <PagePortIcon />
-        </ToolButton>
-        <ToolButton active={format === "landscape"} title="Landscape format" onClick={() => {}}>
-          <PageLandIcon />
-        </ToolButton>
-        <ToolButton active={format === "square"}    title="Square format"    onClick={() => {}}>
-          <PageSqIcon />
-        </ToolButton>
-
-        <div style={{ width: 32, height: 1, background: "#332C25", margin: "4px 0" }} />
-
-        <ToolButton active={false} title="Typography" onClick={() => {}}>
-          <AaIcon />
-        </ToolButton>
-        </>}
       </aside>
 
       {/* ══ Canvas scroll area ═════════════════════════════════════════════ */}
@@ -795,10 +774,6 @@ function TypeIcon()      { return <svg width="16" height="16" viewBox="0 0 24 24
 function ImageIcon()     { return <svg width="16" height="16" viewBox="0 0 24 24"><rect {...S} x="3" y="4" width="18" height="16" rx="2"/><circle {...S} cx="9" cy="10" r="2"/><path {...S} d="m3 18 5-5 5 5 3-3 5 5"/></svg>; }
 function QuoteIcon()     { return <svg width="16" height="16" viewBox="0 0 24 24"><path {...S} d="M7 7h3v6H6V9c0-1 .5-2 1-2ZM17 7h3v6h-4V9c0-1 .5-2 1-2Z"/></svg>; }
 function HighlightIcon() { return <svg width="16" height="16" viewBox="0 0 24 24"><path {...S} d="m9 11 4 4-3 3H5l-1-1 5-6Z"/><path {...S} d="m13 7 4 4-4 4-4-4 4-4ZM18 2l4 4-3 3-4-4 3-3Z"/></svg>; }
-function PagePortIcon()  { return <svg width="16" height="16" viewBox="0 0 24 24"><rect {...S} x="6" y="3" width="12" height="18" rx="1"/><path {...S} d="M9 8h6M9 12h6M9 16h4"/></svg>; }
-function PageLandIcon()  { return <svg width="16" height="16" viewBox="0 0 24 24"><rect {...S} x="3" y="6" width="18" height="12" rx="1"/><path {...S} d="M6 10h12M6 14h8"/></svg>; }
-function PageSqIcon()    { return <svg width="16" height="16" viewBox="0 0 24 24"><rect {...S} x="5" y="5" width="14" height="14" rx="1"/><path {...S} d="M8 10h8M8 14h6"/></svg>; }
-function AaIcon()        { return <svg width="16" height="16" viewBox="0 0 24 24"><path {...S} d="M3 18 7 8l4 10M4.5 14h5"/><path {...S} d="m13 18 4-8 4 8M14 16h6"/></svg>; }
 
 function EmptyIllustration() {
   return (

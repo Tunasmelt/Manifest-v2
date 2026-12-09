@@ -1,11 +1,7 @@
 import { useState, useCallback, useRef } from "react";
-import { collection, getDocs, limit, query, where } from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
 import { discoveryCard } from "@manifest/db/explore";
 import { computeStreaks } from "../../../../../packages/core/src/streaks";
-import type { ExplorePage } from "../../../../../functions/src/discovery";
-import type { WritingSession } from "../../../../../functions/src/sessions";
-import { mobileFirebase } from "@/lib/firebase";
+import { mobileNeonDiscover, mobileNeonEditor } from "@/lib/neon-editor";
 import {
   View,
   Text,
@@ -25,12 +21,6 @@ import { StreakStrip, type BarDay } from "@/components/home/StreakStrip";
 const FEATURED_COUNT = 8;
 const DAILY_GOAL     = 500; // words — could be a profile setting in future
 const STREAK_DAYS    = 21;
-
-interface FirebaseHome {
-  archive: ArchiveDoc[];
-  counts: { total: number; public: number };
-  sessions: WritingSession[];
-}
 
 // ── Local-date helper ─────────────────────────────────────────────────────────
 // Returns YYYY-MM-DD in the user's LOCAL timezone (not UTC).
@@ -217,26 +207,23 @@ export default function HomeScreen() {
         setTodayWords(sessions.find(session => session.session_date === today)?.words_added ?? 0);
       }
 
-      const { db, functions } = mobileFirebase();
-      const explore = httpsCallable<{ kind: "explore"; options: { pageSize: number } }, ExplorePage>(functions, "discoverDocuments");
-      const home = httpsCallable<Record<string, never>, FirebaseHome>(functions, "authorHome");
+      // FEAT-010, FEAT-013 (ADR-008): the featured feed, the author's sessions, counts and archive come from the Neon editor.
       const [feed, activity] = await Promise.all([
-        explore({ kind: "explore", options: { pageSize: FEATURED_COUNT } }),
-        uid ? home({}) : null,
+        mobileNeonDiscover({ kind: "explore", pageSize: FEATURED_COUNT }),
+        uid ? mobileNeonEditor({ kind: "home" }) : null,
       ]);
       if (sequence !== loadSequence.current) return;
-      setFeatured(feed.data.items.map(discoveryCard));
-      setOwnCounts(activity?.data.counts ?? { total: 0, public: 0 });
-      applySessions((activity?.data.sessions ?? []).map(session => ({ session_date: session.date, words_added: session.wordCount })));
-      const candidate = selectResurfaceDoc(activity?.data.archive ?? []);
+      setFeatured(feed.items.map(discoveryCard));
+      setOwnCounts(activity?.counts ?? { total: 0, public: 0 });
+      applySessions((activity?.sessions ?? []).map(session => ({ session_date: session.date, words_added: session.wordCount })));
+      const candidate = selectResurfaceDoc(activity?.archive ?? []);
       setResurfaceCandidate(candidate);
       setResurfaceFirstLine("");
       setActivityOwner(uid);
       if (candidate) {
-        const firstPage = await getDocs(query(
-          collection(db, "documents", candidate.doc.id, "pages"), where("position", "==", 0), limit(1),
-        ));
-        if (sequence === loadSequence.current) setResurfaceFirstLine(getFirstLine(firstPage.docs[0]?.get("content")));
+        const { pages } = await mobileNeonEditor({ kind: "open", documentId: candidate.doc.id });
+        const firstPage = pages.find(page => page.position === 0) ?? pages[0];
+        if (sequence === loadSequence.current) setResurfaceFirstLine(getFirstLine(firstPage?.content));
       }
     } catch {
       // Network or unexpected error — UI is already showing whatever was last

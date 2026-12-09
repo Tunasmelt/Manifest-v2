@@ -5,23 +5,20 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./client": "./src/client.ts",
     "./stores/editor": "./src/stores/editor-store.ts",
     "./stores/reader": "./src/stores/reader-store.ts",
-    "./profiles": "./src/profiles.ts",
-    "./documents": "./src/documents.ts",
     "./neon-editor": "./src/neon-editor.ts",
-    "./pages": "./src/pages.ts",
-    "./storage": "./src/storage.ts",
-    "./publish": "./src/publish.ts",
-    "./collaborators": "./src/collaborators.ts",
     "./explore": "./src/explore.ts",
     "./highlights": "./src/highlights.ts",
-    "./interactions": "./src/interactions.ts"
+    "./interactions": "./src/interactions.ts",
+    "./sql": "./src/sql/index.ts"
   },
   "dependencies": {
     "@manifest/types": "workspace:*",
-    "firebase": "13.4.0",
-    "zustand": "^5.0.0"
+    "zustand": "^5.0.0",
+    "pg": "8.22.0"
+  },
+  "devDependencies": {
+    "@types/pg": "8.20.0"
   }
 }

@@ -28,6 +28,7 @@ One tested home for the pure rules every surface shares, ported from Manifest v1
 - EC-3: TipTap JSON with nested marks and lists still counts every word once
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 
 ## Paths
 - packages/core/package.json (planned)

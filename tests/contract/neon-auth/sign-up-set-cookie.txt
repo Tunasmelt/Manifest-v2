@@ -1,0 +1,7 @@
+captured-from: POST /sign-up/email set-cookie 2026-12-04
+{
+  "status": 200,
+  "setCookie": [
+    "__Secure-neon-auth.session_token=<token>.<signature>; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=None; Partitioned"
+  ]
+}

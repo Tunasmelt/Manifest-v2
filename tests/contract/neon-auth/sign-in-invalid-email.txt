@@ -1,0 +1,8 @@
+captured-from: POST /sign-in/email malformed email 2026-12-04
+{
+  "status": 400,
+  "body": {
+    "message": "Invalid email",
+    "code": "INVALID_EMAIL"
+  }
+}

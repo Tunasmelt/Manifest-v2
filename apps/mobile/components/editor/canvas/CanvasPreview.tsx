@@ -1,9 +1,27 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
-import { Canvas, Fill, RoundedRect, Image as SkiaImage, useImage } from "@shopify/react-native-skia";
+import { Canvas, Fill, RoundedRect, Image as SkiaImage, Skia, useImage, type SkImage } from "@shopify/react-native-skia";
 import { canvasFormats, colors } from "@manifest/config/theme";
 import type { CanvasBlock, CanvasFormat } from "@manifest/types";
-import { mobileMediaUrl } from "@/lib/storage";
+import { documentImageBytes, mobileMediaUrl } from "@/lib/storage";
+
+// FEAT-006: Neon image zones are private; load the bytes with the Authorization header, then decode them.
+function useDocumentImage(storagePath: string | undefined): SkImage | null {
+  const [image, setImage] = useState<SkImage | null>(null);
+  useEffect(() => {
+    let active = true;
+    setImage(null);
+    if (!storagePath) return;
+    documentImageBytes(storagePath).then(
+      (bytes) => {
+        if (active && bytes) setImage(Skia.Image.MakeImageFromEncoded(Skia.Data.fromBytes(bytes)));
+      },
+      () => undefined,
+    );
+    return () => { active = false; };
+  }, [storagePath]);
+  return image;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // M8 Phase 1 — static, read-only Skia canvas.
@@ -88,9 +106,10 @@ function ImageZoneLayer({
   canvasWidth: number;
   canvasHeight: number;
 }) {
-  const url = block.imageUrl
-    ? mobileMediaUrl(block.imageUrl) : null;
-  const image = useImage(url);
+  const legacyUrl = !block.storagePath && block.imageUrl ? mobileMediaUrl(block.imageUrl) : null;
+  const legacy = useImage(legacyUrl);
+  const stored = useDocumentImage(block.storagePath);
+  const image = stored ?? legacy;
 
   const x = (block.x / 100) * canvasWidth;
   const y = (block.y / 100) * canvasHeight;

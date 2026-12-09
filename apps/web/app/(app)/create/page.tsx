@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { createDocument } from "@/lib/actions/documents";
 import { DeletePreviewDocumentButton } from "@/components/editor/DeletePreviewDocumentButton";
 import { FormatPicker } from "@/components/editor/FormatPicker";
-import { currentAccount } from "@/lib/server/firebase";
-import { isNeonEditorPreview, webNeonEditor } from "@/lib/server/neon-editor";
+import { currentAccount } from "@/lib/server/auth";
+import { webNeonEditor } from "@/lib/server/neon-editor";
 import type { NeonDocumentCursor } from "@manifest/db/neon-editor";
 import { TypographyPresetSchema, type CanvasFormat } from "@manifest/types";
 
@@ -15,7 +15,7 @@ type CreateSearch = { preset?: string; failed?: string; updatedAt?: string; docu
 
 const updateDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
 
-function previewPageHref(preset: string, cursor?: NeonDocumentCursor) {
+function listPageHref(preset: string, cursor?: NeonDocumentCursor) {
   const query = new URLSearchParams({ preset });
   if (cursor) {
     query.set("updatedAt", cursor.updatedAt);
@@ -28,15 +28,12 @@ export default async function CreatePage({ searchParams }: { searchParams: Promi
   const { preset, failed, updatedAt, documentId } = await searchParams;
   const parsed = TypographyPresetSchema.safeParse(preset);
   const typographyPreset = parsed.success ? parsed.data : "novel";
-  const preview = isNeonEditorPreview();
   const cursor = typeof updatedAt === "string" && typeof documentId === "string"
     ? { updatedAt, id: documentId }
     : undefined;
-  const account = preview ? await currentAccount() : null;
-  if (preview && !account) redirect("/login?next=/create");
-  const documents = account
-    ? await webNeonEditor(account, { kind: "list", ...(cursor && { cursor }) }).catch(() => null)
-    : null;
+  const account = await currentAccount();
+  if (!account) redirect("/login?next=/create");
+  const documents = await webNeonEditor({ kind: "list", ...(cursor && { cursor }) }).catch(() => null);
 
   async function create(format: CanvasFormat) {
     "use server";
@@ -65,16 +62,15 @@ export default async function CreatePage({ searchParams }: { searchParams: Promi
         </div>
         {failed === "1" && <p role="alert" className="mb-4 text-center text-sm text-accent">Could not create the document. Try again.</p>}
         <FormatPicker createDocument={create} />
-        {preview && (
-          <section aria-labelledby="preview-documents" className="mt-10">
-            <h2 id="preview-documents" className="mb-3 text-lg font-medium text-ink">Preview documents</h2>
+          <section aria-labelledby="your-documents" className="mt-10">
+            <h2 id="your-documents" className="mb-3 text-lg font-medium text-ink">Your documents</h2>
             {!documents && (
               <p role="alert" className="text-sm text-accent">
-                Could not load preview documents. <Link href={previewPageHref(typographyPreset)} className="underline">Try again</Link>
+                Could not load your documents. <Link href={listPageHref(typographyPreset)} className="underline">Try again</Link>
               </p>
             )}
             {documents?.items.length === 0 && (
-              <p className="text-sm text-muted">{cursor ? "No more preview documents." : "No preview documents yet."}</p>
+              <p className="text-sm text-muted">{cursor ? "No more documents." : "No documents yet."}</p>
             )}
             {documents && documents.items.length > 0 && (
               <ul className="space-y-2">
@@ -92,13 +88,12 @@ export default async function CreatePage({ searchParams }: { searchParams: Promi
               </ul>
             )}
             {documents && (cursor || documents.nextCursor) && (
-              <nav aria-label="Preview document pages" className="mt-3 flex gap-4 text-sm text-accent">
-                {cursor && <Link href={previewPageHref(typographyPreset)}>Back to recent documents</Link>}
-                {documents.nextCursor && <Link href={previewPageHref(typographyPreset, documents.nextCursor)}>Load more documents</Link>}
+              <nav aria-label="Document pages" className="mt-3 flex gap-4 text-sm text-accent">
+                {cursor && <Link href={listPageHref(typographyPreset)}>Back to recent documents</Link>}
+                {documents.nextCursor && <Link href={listPageHref(typographyPreset, documents.nextCursor)}>Load more documents</Link>}
               </nav>
             )}
           </section>
-        )}
       </div>
     </div>
   );

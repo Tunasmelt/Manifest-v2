@@ -3,20 +3,22 @@ import { notFound }         from "next/navigation";
 
 import { cache } from "react";
 import { DocumentSchema } from "@manifest/types";
-import { currentAccount, firebaseDb } from "@/lib/server/firebase";
-import { readAnthology } from "../../../../../../functions/src/anthologies";
+import { currentAccount } from "@/lib/server/auth";
+import { webNeonAnthology } from "@/lib/server/neon-editor";
 import { DbError } from "../../../../../../packages/db/src/errors";
 
-const loadFirebaseAnthology = cache(async (id: string) => {
+// FEAT-012 (ADR-008): the anthology loads from the Neon editor (POST /editor/anthology), signed out included.
+const loadAnthology = cache(async (id: string) => {
   if (!DocumentSchema.shape.id.safeParse(id).success) return null;
-  const account = await currentAccount();
-  try {
-    const anthology = await readAnthology(firebaseDb(), id, account?.uid);
-    return { anthology, isOwner: account?.uid === anthology.ownerId };
-  } catch (error) {
-    if (error instanceof DbError && error.kind === "not-found") return null;
-    throw error;
-  }
+  const [anthology, account] = await Promise.all([
+    webNeonAnthology({ kind: "anthology", anthologyId: id }).catch((error: unknown) => {
+      if (error instanceof DbError && (error.kind === "not-found" || error.kind === "invalid")) return null;
+      throw error;
+    }),
+    currentAccount().catch(() => null),
+  ]);
+  if (!anthology) return null;
+  return { anthology, isOwner: account?.uid === anthology.ownerId };
 });
 
 type Entry = {
@@ -45,7 +47,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const loaded = await loadFirebaseAnthology(id);
+  const loaded = await loadAnthology(id);
   if (!loaded) return { title: "Anthology · Manifest", robots: { index: false } };
   return {
     title: loaded.anthology.title + " · Manifest",
@@ -58,7 +60,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function AnthologyPage({ params }: Props) {
   const { id } = await params;
-  const loaded = await loadFirebaseAnthology(id);
+  const loaded = await loadAnthology(id);
   if (!loaded) notFound();
   const { anthology, isOwner } = loaded;
   return renderAnthology({
@@ -70,13 +72,9 @@ export default async function AnthologyPage({ params }: Props) {
     doc: {
       id: entry.document.id, title: entry.document.title, format: entry.document.format,
       word_count: entry.document.wordCount, page_count: entry.document.pageCount,
-      cover_image_url: entry.document.coverImageUrl ?? null,
+      cover_image_url: null,
     },
-    author: entry.document.authorSummary ? {
-      username: entry.document.authorSummary.username,
-      display_name: entry.document.authorSummary.displayName,
-      avatar_url: entry.document.authorSummary.avatarUrl ?? null,
-    } : null,
+    author: null,
   })));
 }
 
