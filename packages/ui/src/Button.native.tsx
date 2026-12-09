@@ -1,25 +1,32 @@
-import { Pressable, Text, ActivityIndicator } from "react-native";
-import type { ButtonProps } from "./Button";
+import { ActivityIndicator, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { brand, radius, space, touchTarget, uiType } from "@manifest/config/tokens";
+import { typeStyle, ui, usePressed } from "./theme";
 
-const variantClasses: Record<NonNullable<ButtonProps["variant"]>, string> = {
-  primary: "bg-accent",
-  secondary: "bg-transparent border border-border",
-  ghost: "bg-transparent",
-  danger: "bg-error",
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonSize = "sm" | "md" | "lg";
+
+export type ButtonProps = {
+  label: string;
+  onPress: () => void;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  disabled?: boolean;
+  loading?: boolean;
+  /** A short glyph shown before the label. */
+  icon?: string;
+  fullWidth?: boolean;
+  accessibilityHint?: string;
+  style?: StyleProp<ViewStyle>;
 };
 
-const labelClasses: Record<NonNullable<ButtonProps["variant"]>, string> = {
-  primary: "text-paper",
-  secondary: "text-ink",
-  ghost: "text-muted",
-  danger: "text-paper",
+const fill: Record<ButtonVariant, { bg: string; pressed: string; border: string; fg: string }> = {
+  primary: { bg: brand.gold, pressed: brand.goldPressed, border: brand.gold, fg: ui.onAccent },
+  secondary: { bg: "transparent", pressed: ui.surfaceRaised, border: ui.borderStrong, fg: ui.text },
+  ghost: { bg: "transparent", pressed: ui.surfaceRaised, border: "transparent", fg: ui.accentText },
+  danger: { bg: ui.dangerFill, pressed: "#83321F", border: ui.dangerFill, fg: ui.onDanger },
 };
 
-const sizeClasses: Record<NonNullable<ButtonProps["size"]>, string> = {
-  sm: "px-3 py-1.5",
-  md: "px-4 py-2",
-  lg: "px-6 py-3",
-};
+const height: Record<ButtonSize, number> = { sm: 36, md: touchTarget + 4, lg: 56 };
 
 export function Button({
   label,
@@ -28,25 +35,52 @@ export function Button({
   size = "md",
   disabled = false,
   loading = false,
+  icon,
+  fullWidth = false,
+  accessibilityHint,
+  style,
 }: ButtonProps) {
+  const f = fill[variant];
+  const { pressed, onPressIn, onPressOut } = usePressed();
+  const inactive = disabled || loading;
+  // Small buttons keep a 44 px hit area through hitSlop.
+  const slop = Math.max(0, (touchTarget - height[size]) / 2);
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled || loading}
-      className={[
-        "items-center justify-center rounded-lg min-w-11 min-h-11",
-        variantClasses[variant],
-        sizeClasses[size],
-        disabled || loading ? "opacity-40" : "",
-      ].join(" ")}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      disabled={inactive}
+      hitSlop={slop}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: inactive, busy: loading }}
+      {...(accessibilityHint ? { accessibilityHint } : {})}
+      style={[{ alignSelf: fullWidth ? "stretch" : "flex-start" }, style]}
     >
-      {loading ? (
-        <ActivityIndicator color={variant === "secondary" || variant === "ghost" ? "#1A1A1A" : "#FAFAF8"} />
-      ) : (
-        <Text className={["font-medium text-base", labelClasses[variant]].join(" ")}>
-          {label}
-        </Text>
-      )}
+      <View
+        style={{
+          minHeight: height[size],
+          paddingHorizontal: size === "sm" ? space[3] : size === "lg" ? space[6] : space[5],
+          borderRadius: size === "sm" ? radius.md : radius.lg,
+          backgroundColor: pressed ? f.pressed : f.bg,
+          borderWidth: 1,
+          borderColor: f.border,
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: disabled ? 0.4 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
+        }}
+      >
+        {loading ? (
+          <ActivityIndicator color={f.fg} />
+        ) : (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+            {icon ? <Text style={{ color: f.fg, fontSize: size === "lg" ? 17 : 15 }}>{icon}</Text> : null}
+            <Text style={[typeStyle(size === "lg" ? uiType.heading : uiType.bodyMedium), { color: f.fg }]}>{label}</Text>
+          </View>
+        )}
+      </View>
     </Pressable>
   );
 }

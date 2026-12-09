@@ -6,7 +6,8 @@ import type { MetadataRoute } from "next";
 const BASE_URL = "https://manifest.so";
 const MAX_DOCUMENTS = 5000;
 
-export const revalidate = 3600; // regenerate every hour
+// Discover public content at request time; builds need no running API.
+export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // ── Static routes ────────────────────────────────────────────────────────────

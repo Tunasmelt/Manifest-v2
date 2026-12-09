@@ -28,6 +28,7 @@ Readers read beautifully, mark passages that stay put, save documents and pick u
 - EC-2: a signed-out reader can read a public document but cannot highlight or bookmark
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 - ISS-1: ADR-008 moves documents, pages and access to Postgres (FEAT-005, FEAT-007, FEAT-008), but highlights, bookmarks and reading progress still live in `functions/src/reader.ts` on Firestore, the web and mobile readers save them through Firebase, and the editor's image route refuses signed-out readers of public documents and draft links. Broken by the reopen: REQ-035, REQ-036, REQ-037, REQ-038, REQ-040. REQ-039 (paper tones) is unchanged. The Firebase tests in `tests/acceptance/feat-009-reader.test.ts` stay as carried checks until FEAT-025.
 
 ## Agreed interfaces
@@ -56,6 +57,7 @@ Readers read beautifully, mark passages that stay put, save documents and pick u
 - apps/web/app/api/images/[...path]/route.ts
 - apps/mobile/lib/neon-editor.ts
 - tests/acceptance/feat-009-neon-reader.test.ts
+- tests/acceptance/feat-009-reader.test.ts
 - packages/core/src/anchor.ts (planned)
 - packages/config/theme.ts
 - packages/db/src/highlights.ts
@@ -68,16 +70,13 @@ Readers read beautifully, mark passages that stay put, save documents and pick u
 - apps/web/components/reader/ReaderCanvas.tsx
 - apps/mobile/app/read/[id].tsx
 - functions/src/reader.ts (planned)
-- functions/src/index.ts
 - packages/types/src/highlight.ts
 - packages/types/src/document.ts
 - packages/core/src/index.ts
 - packages/db/package.json
-- firestore.rules
 - apps/web/app/(reader)/read/[id]/page.tsx
 - apps/web/components/reader/ReaderToolbar.tsx
 - apps/web/components/reader/HighlightPicker.tsx
-- tests/acceptance/feat-009-reader.test.ts (planned)
 
 ## Open questions
 - none

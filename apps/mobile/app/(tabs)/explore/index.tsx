@@ -13,7 +13,10 @@ import {
   ActivityIndicator,
   ScrollView,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { palette } from "@manifest/config/tokens";
+import { Button, EmptyState, SegmentedControl, Sheet, SkeletonCard } from "@manifest/ui";
+import { Chip, ScreenTitle } from "@/components/ui/Chip";
 import { useAuth } from "@/lib/auth-context";
 import { DocCard, type DocCardItem } from "@/components/DocCard";
 
@@ -108,6 +111,8 @@ async function queryFollowing(): Promise<DocCardItem[]> {
 
 export default function ExploreScreen() {
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Filter state
   const [feed,   setFeed]   = useState<Feed>("discover");
@@ -226,237 +231,152 @@ export default function ExploreScreen() {
     return query ? `No results for "${query}"` : "No public documents yet.";
   }
 
+  const filterCount = (time !== "all" ? 1 : 0) + (format !== "all" ? 1 : 0) + (readTime ? 1 : 0);
+
   return (
-    <SafeAreaView className="flex-1 bg-paper" edges={["top"]}>
+    <SafeAreaView className="flex-1 bg-canvas" edges={["top"]}>
       {/* Header */}
-      <View className="px-5 pt-4 pb-2">
-        <Text className="text-2xl font-medium text-ink mb-3">Explore</Text>
+      <View className="px-5 pb-3 pt-6">
+        <ScreenTitle kicker="Public documents" title="Explore" />
 
         {/* Feed tabs — only for signed-in users */}
         {user && (
-          <View
-            style={{
-              flexDirection:  "row",
-              gap:             4,
-              padding:         4,
-              borderRadius:    10,
-              backgroundColor: "#F0EDE8",
-              alignSelf:       "flex-start",
-              marginBottom:    12,
-            }}
-          >
-            {(["discover", "following"] as Feed[]).map((f) => (
-              <Pressable
-                key={f}
-                onPress={() => setFeed(f)}
-                style={{
-                  paddingHorizontal: 14,
-                  paddingVertical:   6,
-                  borderRadius:      7,
-                  backgroundColor:   feed === f ? "#1A1A1A" : "transparent",
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize:  12,
-                    fontWeight: feed === f ? "600" : "400",
-                    color:      feed === f ? "#FAFAF8" : "#6B6B6B",
-                    textTransform: "capitalize",
-                  }}
-                >
-                  {f === "discover" ? "Discover" : "Following"}
-                </Text>
-              </Pressable>
-            ))}
+          <View className="mt-4">
+            <SegmentedControl
+              accessibilityLabel="Feed"
+              options={[{ value: "discover", label: "Discover" }, { value: "following", label: "Following" }]}
+              value={feed}
+              onChange={(f) => setFeed(f)}
+            />
           </View>
         )}
 
         {/* Discover filters */}
         {feed === "discover" && (
           <>
-            {/* Search bar */}
-            <View className="flex-row items-center bg-paper-warm border border-border rounded-xl px-3 py-2.5 mb-3">
-              <Text className="text-muted mr-2" style={{ fontSize: 14 }}>⌕</Text>
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                placeholder="Search by title…"
-                placeholderTextColor="#6B6B6B80"
-                className="flex-1 text-sm text-ink"
-                returnKeyType="search"
-                autoCorrect={false}
-                autoCapitalize="none"
-              />
-              {showClearBtn && (
-                <Pressable onPress={() => setQuery("")} hitSlop={8} style={{ marginLeft: 6 }}>
-                  <Text style={{ color: "#9B9590", fontSize: 16, lineHeight: 18 }}>×</Text>
-                </Pressable>
-              )}
+            <View className="mt-4 flex-row items-center gap-3">
+              <View className="h-12 flex-1 flex-row items-center rounded-md border border-line bg-surface px-4">
+                <Text className="mr-2 text-[16px] text-content-muted">⌕</Text>
+                <TextInput
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="Search by title…"
+                  placeholderTextColor={palette.dark.textMuted}
+                  selectionColor={palette.dark.accent}
+                  accessibilityLabel="Search documents"
+                  className="flex-1 font-sans text-[15px] text-content"
+                  returnKeyType="search"
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                />
+                {showClearBtn && (
+                  <Pressable onPress={() => setQuery("")} hitSlop={12} accessibilityRole="button" accessibilityLabel="Clear search">
+                    <Text className="text-[18px] text-content-muted">×</Text>
+                  </Pressable>
+                )}
+              </View>
+              <Pressable
+                onPress={() => setFiltersOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`Filters${filterCount ? `, ${filterCount} on` : ""}`}
+                className={`h-12 flex-row items-center gap-2 rounded-md border px-4 ${filterCount ? "border-gold bg-state-scheduled-bg" : "border-line bg-surface"}`}
+              >
+                <Text className={`text-[15px] ${filterCount ? "text-gold" : "text-content-2"}`}>⚲</Text>
+                <Text className={`font-sans-medium text-[14px] ${filterCount ? "text-gold" : "text-content-2"}`}>
+                  {filterCount ? `Filters · ${filterCount}` : "Filters"}
+                </Text>
+              </Pressable>
             </View>
 
             {/* Mood pills — horizontal scroll */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              style={{ marginBottom: 8 }}
-              contentContainerStyle={{ gap: 6, paddingRight: 4 }}
+              className="-mx-5 mt-4"
+              contentContainerClassName="gap-2 px-5"
             >
               {MOODS.map((id) => {
                 const active = mood === id;
-                return (
-                  <Pressable
-                    key={id}
-                    onPress={() => setMood(active ? null : id)}
-                    style={{
-                      flexDirection:   "row",
-                      alignItems:      "center",
-                      gap:             4,
-                      paddingHorizontal: 11,
-                      paddingVertical:  5,
-                      borderRadius:    99,
-                      borderWidth:     1,
-                      borderColor:     active ? "rgba(212,162,76,0.6)" : "#E5E5E0",
-                      backgroundColor: active ? "rgba(212,162,76,0.10)" : "#F5F5F3",
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize:      11,
-                        color:         active ? "#D4A24C" : "#6B6B6B",
-                        textTransform: "capitalize",
-                        fontWeight:    active ? "600" : "400",
-                      }}
-                    >
-                      {id}
-                    </Text>
-                  </Pressable>
-                );
+                return <Chip key={id} label={id} capitalize selected={active} onPress={() => setMood(active ? null : id)} />;
               })}
             </ScrollView>
-
-            <View className="mb-2 flex-row items-center gap-2" accessibilityLabel="Read time">
-              <Text className="text-xs text-muted">Read time</Text>
-              {READ_TIMES.map(({ id, label }) => (
-                <Pressable
-                  key={id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: id === readTime }}
-                  onPress={() => setReadTime(id === readTime ? null : id)}
-                  className={id === readTime ? "rounded-full bg-ink px-2 py-1" : "rounded-full border border-border px-2 py-1"}
-                >
-                  <Text className={id === readTime ? "text-xs text-paper" : "text-xs text-muted"}>{label}</Text>
-                </Pressable>
-              ))}
-            </View>
-
-            {/* Time chips + Format pills on one row */}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
-              {TIME_TABS.map((t) => (
-                <Pressable
-                  key={t.id}
-                  onPress={() => setTime(t.id)}
-                  style={{
-                    paddingHorizontal: 10,
-                    paddingVertical:   4,
-                    borderRadius:      99,
-                    borderWidth:       1,
-                    borderColor:       time === t.id ? "#1A1A1A" : "#E5E5E0",
-                    backgroundColor:   time === t.id ? "#1A1A1A" : "transparent",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize:  10,
-                      color:     time === t.id ? "#FAFAF8" : "#6B6B6B",
-                      fontWeight: time === t.id ? "600" : "400",
-                    }}
-                  >
-                    {t.label}
-                  </Text>
-                </Pressable>
-              ))}
-
-              <View style={{ width: 1, backgroundColor: "#E5E5E0", marginHorizontal: 2 }} />
-
-              {FORMAT_TABS.map((tab) => (
-                <Pressable
-                  key={tab.id}
-                  onPress={() => setFormat(tab.id)}
-                  style={{
-                    paddingHorizontal: 10,
-                    paddingVertical:   4,
-                    borderRadius:      99,
-                    borderWidth:       1,
-                    borderColor:       format === tab.id ? "#1A1A1A" : "#E5E5E0",
-                    backgroundColor:   format === tab.id ? "#1A1A1A" : "transparent",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize:  10,
-                      color:     format === tab.id ? "#FAFAF8" : "#6B6B6B",
-                      fontWeight: format === tab.id ? "600" : "400",
-                    }}
-                  >
-                    {tab.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
           </>
         )}
       </View>
 
       {/* Body */}
       {activeLoading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#D4A24C" />
+        <View className="gap-3 px-5 pt-3">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
         </View>
       ) : activeError ? (
-        <View className="flex-1 items-center justify-center px-8">
-          <Text className="text-3xl mb-3" style={{ opacity: 0.15 }}>⚠</Text>
-          <Text className="text-base text-muted text-center mb-5">
-            Couldn&apos;t load documents.{"\n"}Check your connection and try again.
-          </Text>
-          <Pressable
-            onPress={() => {
-              if (feed === "following") {
-                setFollowError(false);
-                setFollowLoaded(false);
-              } else {
-                setRetry((value) => value + 1);
-              }
-            }}
-            className="border border-border rounded-xl px-6 py-2.5"
-          >
-            <Text className="text-sm font-medium text-ink">Retry</Text>
-          </Pressable>
-        </View>
+        <EmptyState
+          mark="⚠"
+          title="Couldn't load documents"
+          body="Check your connection and try again."
+          actionLabel="Retry"
+          onAction={() => {
+            if (feed === "following") {
+              setFollowError(false);
+              setFollowLoaded(false);
+            } else {
+              setRetry((value) => value + 1);
+            }
+          }}
+        />
       ) : activeItems.length === 0 ? (
-        <View className="flex-1 items-center justify-center px-8">
-          <Text className="text-3xl mb-3" style={{ opacity: 0.15 }}>◎</Text>
-          <Text className="text-base text-muted text-center">
-            {emptyMessage()}
-          </Text>
-        </View>
+        <EmptyState mark="◎" title={emptyMessage()} {...(feed === "discover" && filterCount ? { body: "Try fewer filters." } : {})} />
       ) : (
         <FlatList
           data={activeItems}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => <DocCard item={item} />}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 8 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
           showsVerticalScrollIndicator={false}
           onEndReached={feed === "discover" ? () => void loadMore() : undefined}
           onEndReachedThreshold={0.4}
           ListFooterComponent={
             loadingMore && feed === "discover" ? (
-              <View style={{ paddingVertical: 24, alignItems: "center" }}>
-                <ActivityIndicator color="#D4A24C" size="small" />
+              <View className="items-center py-6">
+                <ActivityIndicator color={palette.dark.accent} size="small" />
               </View>
             ) : null
           }
         />
       )}
+
+      <Sheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filters" bottomInset={insets.bottom}>
+        <View className="gap-5">
+          <View className="gap-2">
+            <Text className="font-mono text-[11px] uppercase tracking-[1.2px] text-content-muted">Published</Text>
+            <SegmentedControl options={TIME_TABS.map((t) => ({ value: t.id, label: t.label }))} value={time} onChange={setTime} />
+          </View>
+          <View className="gap-2">
+            <Text className="font-mono text-[11px] uppercase tracking-[1.2px] text-content-muted">Format</Text>
+            <SegmentedControl options={FORMAT_TABS.map((t) => ({ value: t.id, label: t.label }))} value={format} onChange={setFormat} />
+          </View>
+          <View className="gap-2">
+            <Text className="font-mono text-[11px] uppercase tracking-[1.2px] text-content-muted">Read time</Text>
+            <View className="flex-row flex-wrap gap-2">
+              <Chip label="Any" selected={readTime === null} onPress={() => setReadTime(null)} />
+              {READ_TIMES.map(({ id, label }) => (
+                <Chip key={id} label={label} selected={id === readTime} onPress={() => setReadTime(id === readTime ? null : id)} />
+              ))}
+            </View>
+          </View>
+          <View className="flex-row gap-3 pt-2">
+            <Button
+              label="Reset"
+              variant="secondary"
+              onPress={() => { setTime("all"); setFormat("all"); setReadTime(null); }}
+              style={{ flex: 1 }}
+            />
+            <Button label="Show documents" onPress={() => setFiltersOpen(false)} style={{ flex: 2 }} />
+          </View>
+        </View>
+      </Sheet>
     </SafeAreaView>
   );
 }

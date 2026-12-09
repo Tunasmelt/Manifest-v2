@@ -1,20 +1,17 @@
+import { localAuth } from "../support/local-auth";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { deleteApp, initializeApp, type App } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { CanvasContent, Document, Page } from "@manifest/types";
 import { applyEditorMigration, createEditorPool, createNeonEditorHandler } from "../../functions/neon/editor";
 
 const databaseName = "manifest_feat017_test";
 const defaultDatabaseUrl = `postgresql://manifest_test:manifest_test@127.0.0.1:55417/${databaseName}`;
-const emulatorProject = "demo-manifest";
 const loopback = ["localhost", "127.0.0.1"];
 
-let app: App | undefined;
+let auth: Awaited<ReturnType<typeof localAuth>>;
 let pool: ReturnType<typeof createEditorPool> | undefined;
 let handler: ReturnType<typeof createNeonEditorHandler>;
-let emulator: URL;
 
 interface Actor {
   uid: string;
@@ -31,7 +28,6 @@ interface OpenDocument {
   pages: Page[];
 }
 
-const authUsers: string[] = [];
 
 beforeAll(async () => {
   const databaseUrl = new URL(process.env.MANIFEST_TEST_DATABASE_URL ?? defaultDatabaseUrl);
@@ -40,46 +36,21 @@ beforeAll(async () => {
     throw new Error("Neon editor acceptance tests require the dedicated loopback Postgres test database.");
   }
 
-  const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
-  if (!authHost) throw new Error("Neon editor acceptance tests require the Firebase Auth emulator.");
-  emulator = new URL("http://" + authHost);
-  if (!loopback.includes(emulator.hostname) || !emulator.port) {
-    throw new Error("Neon editor acceptance tests require a loopback Firebase Auth emulator.");
-  }
 
   pool = createEditorPool(databaseUrl.toString());
   const sql = await readFile(new URL("../../functions/neon/001-editor.sql", import.meta.url), "utf8");
   await applyEditorMigration(pool, sql);
-  app = initializeApp({ projectId: emulatorProject }, "feat017-neon-editor-auth");
-  const auth = getAuth(app);
-  handler = createNeonEditorHandler(pool, (token) => auth.verifyIdToken(token));
+  auth = await localAuth();
+  handler = createNeonEditorHandler(pool, auth.verify);
 });
 
 afterAll(async () => {
-  try {
-    if (app && authUsers.length) await getAuth(app).deleteUsers(authUsers);
-  } finally {
-    await Promise.all([app && deleteApp(app), pool?.end()]);
-  }
+  await Promise.all([auth?.close(), pool?.end()]);
 });
 
-async function signIn(): Promise<Actor> {
-  const endpoint = new URL("/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key", emulator);
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      email: `feat017-${randomUUID()}@example.test`,
-      password: "local-emulator-test-only",
-      returnSecureToken: true,
-    }),
-  });
-  expect(response.ok).toBe(true);
-  const { localId, idToken } = await response.json() as { localId: string; idToken: string };
-  expect(typeof localId).toBe("string");
-  expect(typeof idToken).toBe("string");
-  authUsers.push(localId);
-  return { uid: localId, token: idToken };
+async function signIn() {
+  const actor = await auth.signIn();
+  return actor;
 }
 
 function command(body: object, actor?: Actor): Promise<Response> {

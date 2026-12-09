@@ -14,6 +14,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth-context";
 import { commentRow } from "@manifest/db/interactions";
 import { mobileNeonInteract } from "@/lib/neon-editor";
+import { fonts, palette } from "@manifest/config/tokens";
+
+const ui = palette.dark;
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -112,7 +115,7 @@ export function CommentsSheet({
       presentationStyle="pageSheet"
       onRequestClose={onClose}
     >
-      <SafeAreaView style={{ flex: 1, backgroundColor: "#1A1713" }} edges={["top", "bottom"]}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: ui.surface }} edges={["top", "bottom"]}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -125,29 +128,29 @@ export function CommentsSheet({
               justifyContent: "space-between",
               padding:        16,
               borderBottomWidth: 1,
-              borderBottomColor: "#332C25",
+              borderBottomColor: ui.border,
             }}
           >
             <Text
               style={{
-                fontFamily:    "SpaceMono",
+                fontFamily:    fonts.mono,
                 fontSize:      11,
                 letterSpacing: 1.2,
-                color:         "#8A8275",
+                color:         ui.textMuted,
                 textTransform: "uppercase",
               }}
             >
               Comments
             </Text>
             <Pressable onPress={onClose} hitSlop={12}>
-              <Text style={{ color: "#5C5648", fontSize: 20, lineHeight: 22 }}>×</Text>
+              <Text style={{ color: ui.textMuted, fontSize: 20, lineHeight: 22 }}>×</Text>
             </Pressable>
           </View>
 
           {/* Comment list */}
           {loading ? (
             <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-              <ActivityIndicator color="#D4A24C" />
+              <ActivityIndicator color={ui.accent} />
             </View>
           ) : (
             <FlatList
@@ -160,9 +163,8 @@ export function CommentsSheet({
                     textAlign:  "center",
                     marginTop:  60,
                     fontSize:   15,
-                    fontStyle:  "italic",
-                    color:      "#3A342C",
-                    fontFamily: "serif",
+                    color:      ui.textMuted,
+                    fontFamily: fonts.serifItalic,
                   }}
                 >
                   No comments yet.
@@ -178,14 +180,14 @@ export function CommentsSheet({
             />
           )}
 
-          {error && <Text accessibilityRole="alert" style={{ color: "#C75A3A", padding: 12 }}>{error}</Text>}
+          {error && <Text accessibilityRole="alert" style={{ color: ui.danger, padding: 12, fontFamily: fonts.sans, fontSize: 14 }}>{error}</Text>}
 
           {/* Compose */}
           {user ? (
             <View
               style={{
                 borderTopWidth:  1,
-                borderTopColor:  "#332C25",
+                borderTopColor:  ui.border,
                 padding:         14,
                 gap:             8,
               }}
@@ -194,17 +196,18 @@ export function CommentsSheet({
                 value={body}
                 onChangeText={setBody}
                 placeholder="Leave a comment…"
-                placeholderTextColor="#3A342C"
+                placeholderTextColor={ui.textMuted}
                 multiline
                 maxLength={500}
                 style={{
-                  backgroundColor: "#14110F",
+                  backgroundColor: ui.bg,
                   borderRadius:    10,
                   borderWidth:     1,
-                  borderColor:     "#332C25",
+                  borderColor:     ui.border,
                   padding:         12,
-                  color:           "#F2EDE3",
-                  fontSize:        14,
+                  color:           ui.text,
+                  fontFamily:      fonts.sans,
+                  fontSize:        15,
                   minHeight:       72,
                   textAlignVertical: "top",
                 }}
@@ -213,7 +216,7 @@ export function CommentsSheet({
                 onPress={() => void submit()}
                 disabled={!body.trim() || loading || posting}
                 style={{
-                  backgroundColor: body.trim() && !posting ? "#D4A24C" : "#2A2520",
+                  backgroundColor: body.trim() && !posting ? ui.accent : ui.surfaceRaised,
                   borderRadius:    8,
                   padding:         10,
                   alignItems:      "center",
@@ -221,10 +224,9 @@ export function CommentsSheet({
               >
                 <Text
                   style={{
-                    color:      body.trim() && !posting ? "#14110F" : "#3A342C",
-                    fontFamily: "SpaceMono",
+                    color:      body.trim() && !posting ? ui.onAccent : ui.textMuted,
+                    fontFamily: fonts.mono,
                     fontSize:   12,
-                    fontWeight: "700",
                     letterSpacing: 0.5,
                   }}
                 >
@@ -233,8 +235,8 @@ export function CommentsSheet({
               </Pressable>
             </View>
           ) : (
-            <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: "#332C25" }}>
-              <Text style={{ color: "#3A342C", fontSize: 12, fontFamily: "SpaceMono", letterSpacing: 0.5 }}>
+            <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: ui.border }}>
+              <Text style={{ color: ui.textMuted, fontSize: 12, fontFamily: fonts.mono, letterSpacing: 0.5 }}>
                 Sign in to comment
               </Text>
             </View>
@@ -259,10 +261,10 @@ function CommentItem({
   return (
     <View
       style={{
-        backgroundColor: "#14110F",
+        backgroundColor: ui.bg,
         borderRadius:    8,
         borderWidth:     1,
-        borderColor:     "#262220",
+        borderColor:     ui.surfaceRaised,
         padding:         12,
         gap:             6,
       }}
@@ -274,33 +276,33 @@ function CommentItem({
             width:           28,
             height:          28,
             borderRadius:    14,
-            backgroundColor: "#2A2520",
+            backgroundColor: ui.surfaceRaised,
             alignItems:      "center",
             justifyContent:  "center",
           }}
         >
-          <Text style={{ color: "#5C5648", fontSize: 10, fontWeight: "700" }}>
+          <Text style={{ color: ui.textMuted, fontSize: 10, fontFamily: fonts.sansSemiBold }}>
             {(comment.profiles?.display_name ?? "?").slice(0, 2).toUpperCase()}
           </Text>
         </View>
 
-        <Text style={{ flex: 1, color: "#C4BBA9", fontSize: 13, fontWeight: "600" }}>
+        <Text style={{ flex: 1, color: ui.textSecondary, fontSize: 13, fontFamily: fonts.sansSemiBold }}>
           {comment.profiles?.display_name ?? "Anonymous"}
           {comment.profiles?.username ? " @" + comment.profiles.username : ""}
         </Text>
 
-        <Text style={{ color: "#3A342C", fontSize: 10 }}>
+        <Text style={{ color: ui.textMuted, fontSize: 11, fontFamily: fonts.mono }}>
           {formatRelative(comment.created_at)}
         </Text>
 
         {isMine && (
           <Pressable onPress={onDelete} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete comment">
-            <Text style={{ color: "#3A342C", fontSize: 16 }}>×</Text>
+            <Text style={{ color: ui.textMuted, fontSize: 16 }}>×</Text>
           </Pressable>
         )}
       </View>
 
-      <Text style={{ color: "#C4BBA9", fontSize: 14, lineHeight: 20 }}>
+      <Text style={{ color: ui.text, fontSize: 15, lineHeight: 24, fontFamily: fonts.serif }}>
         {comment.body}
       </Text>
     </View>

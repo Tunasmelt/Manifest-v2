@@ -15,6 +15,9 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { fonts, palette, typeScale } from "@manifest/config/tokens";
+
+const ui = palette.dark;
 import { useAuth } from "@/lib/auth-context";
 import { buildPageContent, getPageText, readTextDrafts, textDraftStatus, writeTextDrafts, type TextDraft } from "@/lib/editor-drafts";
 import { mobileNeonEditor } from "@/lib/neon-editor";
@@ -461,20 +464,20 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   if (loading) {
     return (
       <SafeAreaView
-        style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#14110F" }}
+        style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: ui.bg }}
         edges={["top"]}
       >
-        <ActivityIndicator color="#D4A24C" size="large" />
+        <ActivityIndicator color={ui.accent} size="large" />
       </SafeAreaView>
     );
   }
 
   if (loadError || !doc) {
     return (
-      <SafeAreaView className="flex-1 bg-ink items-center justify-center px-6">
-        <Text className="text-paper text-center">{loadError ?? "Document unavailable."}</Text>
-        <Pressable className="mt-4" onPress={() => router.back()}>
-          <Text className="text-muted">Go back</Text>
+      <SafeAreaView className="flex-1 bg-canvas items-center justify-center px-6">
+        <Text className="font-display text-[22px] text-content text-center">{loadError ?? "Document unavailable."}</Text>
+        <Pressable className="mt-4 min-h-touch justify-center px-4" accessibilityRole="button" onPress={() => router.back()}>
+          <Text className="font-sans-medium text-[15px] text-gold-text">Go back</Text>
         </Pressable>
       </SafeAreaView>
     );
@@ -488,7 +491,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   const USE_DOTS = pages.length <= 7;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#14110F" }} edges={["top"]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: ui.bg }} edges={["top"]}>
       <Stack.Screen options={{ gestureEnabled: saveStatus === "saved" }} />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -503,7 +506,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
             paddingHorizontal: 16,
             paddingVertical:   10,
             borderBottomWidth: 0.5,
-            borderBottomColor: "#332C25",
+            borderBottomColor: ui.border,
             gap: 8,
           }}
         >
@@ -513,7 +516,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
             hitSlop={10}
             style={{ padding: 4, marginLeft: -4 }}
           >
-            <Text style={{ color: "#8A8275", fontSize: 20, lineHeight: 20 }}>←</Text>
+            <Text style={{ color: ui.textMuted, fontSize: 20, lineHeight: 20 }}>←</Text>
           </Pressable>
 
           {/* Format chip */}
@@ -521,15 +524,15 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
             style={{
               paddingHorizontal: 8,
               paddingVertical:   3,
-              backgroundColor:   "#1C1815",
+              backgroundColor:   ui.surface,
               borderRadius:      99,
               borderWidth:       0.5,
-              borderColor:       "#332C25",
+              borderColor:       ui.border,
             }}
           >
             <Text
               style={{
-                color:         "#8A8275",
+                color:         ui.textMuted,
                 fontSize:      10,
                 textTransform: "uppercase",
                 letterSpacing: 0.8,
@@ -544,14 +547,16 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
             value={title}
             onChangeText={handleTitleChange}
             accessibilityLabel="Document title"
+            selectionColor={ui.accent}
+            cursorColor={ui.accent}
             placeholder="Untitled"
-            placeholderTextColor="#3D352D"
+            placeholderTextColor={ui.textMuted}
             maxLength={120}
             style={{
               flex:       1,
-              color:      "#C4BBA9",
-              fontSize:   14,
-              fontWeight: "500",
+              color:      ui.text,
+              fontSize:   17,
+              fontFamily: fonts.display,
             }}
           />
 
@@ -562,7 +567,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
             disabled={saveStatus !== "offline" && saveStatus !== "error"}
             onPress={() => void savePending()}
           >
-            <Text style={{ fontSize: 11, color: saveStatus === "saved" ? "#8A8275" : "#D4A24C" }}>
+            <Text style={{ fontSize: 11, color: saveStatus === "saved" ? ui.textMuted : ui.accent }}>
               {saveStatus === "offline" || saveStatus === "error" ? "Retry save" : SAVE_LABEL[saveStatus]}
             </Text>
           </Pressable>
@@ -570,7 +575,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
         </View>
 
         {hasConflicts && (
-          <Text accessibilityLiveRegion="polite" style={{ color: "#D4A24C", fontSize: 12, padding: 12 }}>
+          <Text accessibilityLiveRegion="polite" style={{ color: ui.accent, fontSize: 12, padding: 12 }}>
             {currentPage && conflicts.current.has(currentPage.id)
               ? "This page changed on the server. You can copy your draft from the editor."
               : "A page changed on the server. The conflicting draft is kept on this device."}
@@ -584,7 +589,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
             paddingHorizontal: 16,
             paddingVertical:   8,
             borderBottomWidth: 0.5,
-            borderBottomColor: "#332C25",
+            borderBottomColor: ui.border,
             gap: 6,
           }}
         >
@@ -599,14 +604,14 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
                 paddingHorizontal: 12,
                 paddingVertical:   5,
                 borderRadius:      8,
-                backgroundColor:   preset === p.id ? "#D4A24C" : "#1C1815",
+                backgroundColor:   preset === p.id ? ui.accent : ui.surface,
                 borderWidth:       0.5,
-                borderColor:       preset === p.id ? "#D4A24C" : "#332C25",
+                borderColor:       preset === p.id ? ui.accent : ui.border,
               }}
             >
               <Text
                 style={{
-                  color:      preset === p.id ? "#14110F" : "#8A8275",
+                  color:      preset === p.id ? ui.bg : ui.textMuted,
                   fontSize:   12,
                   fontWeight: preset === p.id ? "600" : "400",
                 }}
@@ -627,8 +632,10 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           <TextInput
             value={currentText}
             onChangeText={handleTextChange}
+            selectionColor={ui.accent}
+            cursorColor={ui.accent}
             placeholder={pageIndex === 0 ? "Begin writing…" : `Page ${pageIndex + 1}`}
-            placeholderTextColor="#3D352D"
+            placeholderTextColor={ui.textMuted}
             multiline
             scrollEnabled={false}
             textAlignVertical="top"
@@ -640,10 +647,10 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
               paddingHorizontal: 24,
               paddingTop:        32,
               paddingBottom:     24,
-              color:             "#F2EDE3",
+              color:             ui.text,
               fontSize:          fontSize,
               lineHeight:        fontSize * lineHeight,
-              fontFamily:        Platform.OS === "ios" ? "Georgia" : "serif",
+              fontFamily:        typeScale[preset].body.fontFamily,
             }}
           />
 
@@ -656,8 +663,8 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
                 <Text
                   style={{
                     fontSize:      9,
-                    fontFamily:    Platform.OS === "ios" ? "Menlo" : "monospace",
-                    color:         "#3D352D",
+                    fontFamily:    fonts.mono,
+                    color:         ui.borderStrong,
                     letterSpacing: 0.8,
                     textTransform: "uppercase",
                     marginBottom:  4,
@@ -675,9 +682,9 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
                       paddingVertical:   7,
                       paddingHorizontal: 10,
                       borderRadius:   6,
-                      backgroundColor: "#1C1815",
+                      backgroundColor: ui.surface,
                       borderWidth:     0.5,
-                      borderColor:    "#332C25",
+                      borderColor:    ui.border,
                     }}
                   >
                     <Text style={{ fontSize: 14 }}>
@@ -686,8 +693,8 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
                     <Text
                       style={{
                         fontSize:   12,
-                        color:      "#6B6560",
-                        fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+                        color:      ui.textMuted,
+                        fontFamily: fonts.mono,
                         flex:       1,
                       }}
                     >
@@ -696,8 +703,8 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
                     <Text
                       style={{
                         fontSize:      9,
-                        color:         "#3D352D",
-                        fontFamily:    Platform.OS === "ios" ? "Menlo" : "monospace",
+                        color:         ui.borderStrong,
+                        fontFamily:    fonts.mono,
                         letterSpacing: 0.5,
                         textTransform: "uppercase",
                       }}
@@ -712,7 +719,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
         </ScrollView>
 
         {pages.length > 1 && (
-          <View style={{ flexDirection: "row", justifyContent: "center", gap: 12, borderTopWidth: 0.5, borderTopColor: "#332C25", backgroundColor: "#14110F" }}>
+          <View style={{ flexDirection: "row", justifyContent: "center", gap: 12, borderTopWidth: 0.5, borderTopColor: ui.border, backgroundColor: ui.bg }}>
             {([-1, 1] as const).map((direction) => {
               const disabled = changingPages || pageIndex + direction < 0 || pageIndex + direction >= pages.length;
               return (
@@ -725,7 +732,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
                   onPress={() => void movePage(direction)}
                   style={{ paddingHorizontal: 12, height: 44, justifyContent: "center" }}
                 >
-                  <Text style={{ color: disabled ? "#5C5648" : "#D4A24C", fontSize: 13 }}>
+                  <Text style={{ color: disabled ? ui.textMuted : ui.accent, fontSize: 13 }}>
                     {direction === -1 ? "Move earlier" : "Move later"}
                   </Text>
                 </Pressable>
@@ -743,12 +750,12 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
             paddingHorizontal: 16,
             paddingVertical:   10,
             borderTopWidth:    0.5,
-            borderTopColor:    "#332C25",
-            backgroundColor:   "#14110F",
+            borderTopColor:    ui.border,
+            backgroundColor:   ui.bg,
           }}
         >
           {/* Word count */}
-          <Text style={{ color: "#5C5648", fontSize: 11, minWidth: 60 }}>
+          <Text style={{ color: ui.textMuted, fontSize: 11, minWidth: 60 }}>
             {wordCount} {wordCount === 1 ? "word" : "words"}
           </Text>
 
@@ -761,7 +768,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
               disabled={pageIndex === 0}
               hitSlop={10}
             >
-              <Text style={{ color: pageIndex === 0 ? "#3D352D" : "#8A8275", fontSize: 16 }}>
+              <Text style={{ color: pageIndex === 0 ? ui.borderStrong : ui.textMuted, fontSize: 16 }}>
                 ←
               </Text>
             </Pressable>
@@ -782,14 +789,14 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
                         width:           i === pageIndex ? 16 : 5,
                         height:          5,
                         borderRadius:    99,
-                        backgroundColor: i === pageIndex ? "#D4A24C" : "#332C25",
+                        backgroundColor: i === pageIndex ? ui.accent : ui.border,
                       }}
                     />
                   </Pressable>
                 ))}
               </View>
             ) : (
-              <Text style={{ color: "#8A8275", fontSize: 12, minWidth: 40, textAlign: "center" }}>
+              <Text style={{ color: ui.textMuted, fontSize: 12, minWidth: 40, textAlign: "center" }}>
                 {pageIndex + 1} / {pages.length}
               </Text>
             )}
@@ -803,7 +810,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
             >
               <Text
                 style={{
-                  color:   pageIndex === pages.length - 1 ? "#3D352D" : "#8A8275",
+                  color:   pageIndex === pages.length - 1 ? ui.borderStrong : ui.textMuted,
                   fontSize: 16,
                 }}
               >
@@ -817,12 +824,12 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
             {pages.length > 1 && (
               <Pressable accessibilityRole="button" accessibilityLabel="Delete page" onPress={deletePage}
                 accessibilityState={{ disabled: changingPages }} disabled={changingPages} hitSlop={10}>
-                <Text style={{ color: "#5C5648", fontSize: 18, lineHeight: 18 }}>−</Text>
+                <Text style={{ color: ui.textMuted, fontSize: 18, lineHeight: 18 }}>−</Text>
               </Pressable>
             )}
             <Pressable accessibilityRole="button" accessibilityLabel="Add page" disabled={changingPages}
               accessibilityState={{ disabled: changingPages }} onPress={() => void addPage()} hitSlop={10}>
-              <Text style={{ color: "#D4A24C", fontSize: 13, fontWeight: "600" }}>
+              <Text style={{ color: ui.accent, fontSize: 13, fontWeight: "600" }}>
                 + page
               </Text>
             </Pressable>

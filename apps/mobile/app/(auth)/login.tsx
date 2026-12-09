@@ -1,17 +1,9 @@
 import { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  ActivityIndicator,
-} from "react-native";
+import { Text, View } from "react-native";
 import { Link } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { authErrorText, signInEmail } from "@/lib/neon-auth";
+import { Button, TextField } from "@manifest/ui";
+import { AuthShell, FormError } from "@/components/auth/AuthShell";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
@@ -34,81 +26,43 @@ export default function LoginScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-paper">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        className="flex-1"
-      >
-        <ScrollView
-          contentContainerClassName="flex-1 justify-center px-6 py-12"
-          keyboardShouldPersistTaps="handled"
-        >
-          <Text className="text-3xl font-medium text-ink mb-1">Welcome back</Text>
-          <Text className="text-base text-muted mb-10">
-            Sign in to continue writing.
-          </Text>
+    <AuthShell kicker="Sign in" title="Welcome back" subtitle="Sign in to continue writing.">
+      <View className="gap-5">
+        <TextField
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="you@example.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+        />
+        <View>
+          <TextField
+            label="Password"
+            value={password}
+            onChangeText={setPassword}
+            placeholder="••••••••"
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="current-password"
+          />
+          <Link href="/(auth)/forgot-password" className="self-end py-3 font-sans-medium text-[13px] text-gold-text">
+            Forgot password?
+          </Link>
+        </View>
 
-          <View className="gap-4">
-            <View className="gap-1.5">
-              <Text className="text-sm font-medium text-ink">Email</Text>
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                placeholder="you@example.com"
-                placeholderTextColor="#6B6B6B99"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoComplete="email"
-                className="border border-border rounded-xl px-3.5 py-3 text-base text-ink bg-paper"
-              />
-            </View>
+        <FormError message={error} />
 
-            <View className="gap-1.5">
-              <View className="flex-row items-center justify-between">
-                <Text className="text-sm font-medium text-ink">Password</Text>
-                <Link href="/(auth)/forgot-password" className="text-xs text-muted">
-                  Forgot password?
-                </Link>
-              </View>
-              <TextInput
-                value={password}
-                onChangeText={setPassword}
-                placeholder="••••••••"
-                placeholderTextColor="#6B6B6B99"
-                secureTextEntry
-                autoCapitalize="none"
-                autoComplete="current-password"
-                className="border border-border rounded-xl px-3.5 py-3 text-base text-ink bg-paper"
-              />
-            </View>
+        <Button label="Sign in" onPress={handleSignIn} loading={loading} disabled={!email || !password} fullWidth size="lg" />
 
-            {error && (
-              <View className="bg-error/10 border border-error/20 rounded-xl px-3.5 py-3">
-                <Text className="text-sm text-error">{error}</Text>
-              </View>
-            )}
-
-            <Pressable
-              onPress={handleSignIn}
-              disabled={loading || !email || !password}
-              className="bg-accent rounded-xl py-3.5 items-center mt-2 disabled:opacity-50"
-            >
-              {loading ? (
-                <ActivityIndicator color="#FAFAF8" />
-              ) : (
-                <Text className="text-paper font-medium text-base">Sign in</Text>
-              )}
-            </Pressable>
-
-            <View className="flex-row justify-center mt-2">
-              <Text className="text-sm text-muted">Don&apos;t have an account? </Text>
-              <Link href="/(auth)/signup" className="text-sm text-ink underline">
-                Sign up
-              </Link>
-            </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        <View className="mt-2 flex-row items-center justify-center">
+          <Text className="font-sans text-[14px] text-content-muted">Don&apos;t have an account? </Text>
+          <Link href="/(auth)/signup" className="py-3 font-sans-medium text-[14px] text-gold-text">
+            Sign up
+          </Link>
+        </View>
+      </View>
+    </AuthShell>
   );
 }

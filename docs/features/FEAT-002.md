@@ -29,6 +29,7 @@ The API reads and writes Postgres through one package that validates rows, pages
 - EC-3: two runners applying migrations at once apply each file exactly once
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 - ISS-1: ADR-008 replaces Firestore with Postgres. The Firebase client factories, Firestore record helpers and Firestore pagination are no longer this feature's contract; they stay in `packages/db` for the features still on Firebase until FEAT-025 removes them. So that FEAT-025 can delete them, no module under `packages/db/src/sql` imports `firebase`, `firebase-admin`, or a `packages/db` module outside `src/sql` other than `errors` and `retry`. Broken by the reopen: REQ-006, REQ-007, REQ-008, REQ-009.
 
 ## Agreed interfaces

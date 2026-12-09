@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { schedulePublish, cancelScheduledPublish } from "@/lib/actions/publish";
-import type { Publication } from "@manifest/db/publish";
+import type { Publication } from "./EditorShell";
 
 type Props = {
   documentId: string;

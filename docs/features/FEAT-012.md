@@ -22,6 +22,7 @@ An author binds their documents into an ordered volume with chapter titles and p
 - EC-1: deleting a document removes it from every anthology
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 - ISS-1: ADR-008 moves documents, pages, publication and profiles to Postgres (FEAT-004, FEAT-005, FEAT-007), but anthologies and their entries still live in `functions/src/anthologies.ts` on Firestore, and the studio anthologies screen, the anthology page, the web reader page's chapter navigation and the anthology server actions (cover uploads included) call Firebase, so a document written on Neon cannot be bound into an anthology. Broken by the reopen: REQ-053, REQ-054, REQ-055, REQ-056. The Firebase tests in `tests/acceptance/feat-012-anthologies.test.ts` stay as carried checks until FEAT-025.
 
 ## Agreed interfaces
@@ -49,8 +50,6 @@ An author binds their documents into an ordered volume with chapter titles and p
 - packages/db/src/anthologies.ts
 - apps/web/lib/server/neon-editor.ts
 - tests/acceptance/feat-012-neon-anthologies.test.ts
-- functions/src/anthologies.ts
-- functions/src/documents.ts
 - apps/web/lib/actions/anthology.ts
 - apps/web/app/(app)/anthologies/[id]/page.tsx
 - apps/web/app/(app)/studio/anthologies/page.tsx

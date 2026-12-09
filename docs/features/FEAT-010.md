@@ -29,6 +29,7 @@ Anyone can discover public documents by recency, mood, read time, keyword, peopl
 - EC-2: a search with no matching words returns an empty list, not an error
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 - ISS-1: ADR-008 moves documents, publication and profiles to Postgres (FEAT-004, FEAT-005, FEAT-007), and ADR-008 replaces stored search tokens with Postgres full-text search. Explore, search, follows and collections still read Firestore through `functions/src/discovery.ts`, `functions/src/follows.ts` and `functions/src/search.ts`, so nothing published on Neon is discoverable. Broken by the reopen: REQ-041, REQ-042, REQ-043, REQ-044, REQ-045, REQ-046, REQ-047. The Firebase tests in `tests/acceptance/feat-010-explore.test.ts` stay as carried checks until FEAT-025.
 
 ## Agreed interfaces
@@ -110,14 +111,9 @@ Anyone can discover public documents by recency, mood, read time, keyword, peopl
 - apps/web/app/sitemap.ts
 - apps/mobile/app/(tabs)/explore/index.tsx
 - functions/src/discovery.ts (planned)
-- functions/src/documents.ts
-- functions/src/publish.ts
-- functions/src/index.ts
 - packages/db/package.json
 - packages/types/src/document.ts
 - packages/types/src/profile.ts
-- firestore.indexes.json
-- firestore.rules
 - apps/web/middleware.ts
 - apps/web/lib/actions/profile.ts
 - apps/web/components/profile/ProfileHeader.tsx

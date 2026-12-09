@@ -1,5 +1,4 @@
-import type { Document, Page, Profile, TypographyPreset } from "@manifest/types";
-import type { DocumentCommand } from "./documents";
+import type { CanvasFormat, Document, Page, Profile, TypographyPreset } from "@manifest/types";
 import { DbError } from "./errors";
 
 export type NeonDocumentCursor = Pick<Document, "updatedAt" | "id">;
@@ -8,15 +7,15 @@ export type NeonDocumentList = { items: Document[]; nextCursor: NeonDocumentCurs
 export type NeonEditorCommand =
   | { kind: "profile" }
   | { kind: "list"; cursor?: NeonDocumentCursor }
-  | Extract<DocumentCommand, { kind: "create" }>
-  | Extract<DocumentCommand, { kind: "append" }>
-  | Extract<DocumentCommand, { kind: "reorder" }>
-  | (Extract<DocumentCommand, { kind: "deletePage" }> & { expectedUpdatedAt: string })
-  | (Extract<DocumentCommand, { kind: "deleteDocument" }> & { expectedUpdatedAt: string })
+  | { kind: "create"; format: CanvasFormat; typographyPreset: TypographyPreset; title?: string }
+  | { kind: "append"; documentId: string }
+  | { kind: "reorder"; documentId: string; pageIds: string[] }
+  | { kind: "deletePage"; documentId: string; pageId: string; expectedUpdatedAt: string }
+  | { kind: "deleteDocument"; documentId: string; expectedUpdatedAt: string }
   | { kind: "open"; documentId: string }
   | { kind: "rename"; documentId: string; title: string }
   | { kind: "typography"; documentId: string; typographyPreset: TypographyPreset }
-  | (Extract<DocumentCommand, { kind: "save" }> & { expectedUpdatedAt: string });
+  | { kind: "save"; documentId: string; pageId: string; blocks: unknown; expectedUpdatedAt: string; timeZone?: string };
 
 type Results = {
   profile: Profile;

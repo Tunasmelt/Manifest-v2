@@ -7,5 +7,7 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "neon"]
+  "include": [
+    "neon"
+  ]
 }

@@ -26,13 +26,14 @@ Nothing in the shipped code, configuration or tests depends on Firebase; the Neo
 - EC-2: types and helpers still used after removal (the `Publication` type in the web editor components, `DbError`) come from a module that imports no Firebase package
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 
 ## Agreed checks
 - Removal scope (REQ-100, REQ-101): `functions/src/**`, the compiled `functions/lib/**`, `firebase.json`, `firestore.rules`, `storage.rules`, `firestore.indexes.json`, `firebase-debug.log`, `firestore-debug.log`; in `packages/db/src` the modules `client`, `collaborators`, `documents`, `pages`, `paginate`, `profiles`, `publish` and `storage` and their exports; `apps/web/lib/server/firebase.ts`, `apps/web/app/api/check-username/route.ts` (no caller), `apps/web/lib/actions/writing.ts` (no caller); `apps/mobile/lib/firebase.ts` and `apps/mobile/lib/oauth.ts` (no caller); the Firebase emulator branch of `apps/mobile/lib/storage.ts`; the Firebase keys in `apps/web/.env.example` and `apps/mobile/.env.example`. `functions/neon` stays and `functions/package.json` keeps only what `functions/neon` needs.
 - Dependencies (REQ-102): remove `firebase`, `firebase-admin`, `firebase-functions`, `firebase-tools` and `@firebase/rules-unit-testing` from every `package.json` and the lockfile with pnpm. No package is added.
 - Architecture check (REQ-103): `scripts/check-dependencies.mjs` replaces its firebase-admin client boundary with a rule that rejects any Firebase package import anywhere in `apps`, `packages` and `functions`. The FEAT-014 test of the old boundary is ported in step 3 (FEAT-014 reopen).
 - Tests (REQ-104): each feature that owns a Firebase-only acceptance file is reopened (`reopen-red`, test-only, no REQ broken) and the file is deleted and dropped from its Paths: FEAT-003 (`feat-003-firestore-rules`, `feat-003-storage-rules`), FEAT-007 (`feat-007-publish`), FEAT-008 (`feat-008-sharing`), FEAT-009 (`feat-009-reader`), FEAT-010 (`feat-010-explore`), FEAT-011 (`feat-011-comments-polls`), FEAT-012 (`feat-012-anthologies`), FEAT-013 (`feat-013-sessions-studio`). Each one's Neon suite already covers its REQs. The Neon suites of FEAT-007, FEAT-008 and FEAT-017 to FEAT-024 are rewritten in place (same file and test names, so they stay carried checks) to sign sessions with a local EdDSA key and JWKS server through `createTokenVerifier`, as FEAT-013 does. Unit tests under `tests/unit` that use Firebase are deleted or rewritten against Postgres.
-- Test foundation: `tests/support/global-setup.ts` starts the Firebase emulators and `vitest.config.ts` and `.claude/harness.config.json` set Firebase variables. These are guarded; see Open questions.
+- Test foundation: the user authorised replacing the shared emulator setup with a loopback Postgres prerequisite and locally signed Neon sessions. Re-baseline all existing features with a test-only reopen through Solo Harness. The harness runner carries no Firebase variables.
 - Docs: ARCHITECTURE.md COMP-03, COMP-04, COMP-05 and COMP-10 drop Firebase; SPEC.md and CLAUDE.md lose Firebase wording where it describes the current stack.
 
 ## Paths
@@ -53,4 +54,4 @@ Nothing in the shipped code, configuration or tests depends on Firebase; the Neo
 - tests/acceptance/feat-025-remove-firebase.test.ts (planned)
 
 ## Open questions
-- Test foundation: the emulator start in `tests/support/global-setup.ts`, the emulator wording in `vitest.config.ts` and the Firebase variables in `.claude/harness.config.json` are guarded, so the project owner edits them. Both files are in every feature's frozen set (`frozen_extra`), so editing them changes every baseline's frozen hash and the next `verify` of any feature marks it invalid. Choose: re-baseline every feature with a test-only reopen after the edit, change the harness so `frozen_extra` is checked separately, or keep `firebase-tools` as a dev dependency and the emulator start until a later step.
+- none

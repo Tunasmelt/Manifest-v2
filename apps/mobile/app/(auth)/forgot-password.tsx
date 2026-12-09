@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { View, Text, TextInput, Pressable, ActivityIndicator } from "react-native";
-import { Link } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View } from "react-native";
+import { Link, useRouter } from "expo-router";
+import { Button, EmptyState, TextField } from "@manifest/ui";
+import { AuthShell, FormError } from "@/components/auth/AuthShell";
 import { authErrorText, resetPassword, sendPasswordResetCode } from "@/lib/neon-auth";
 
-const inputClass = "border border-border rounded-xl px-3.5 py-3 text-base text-ink bg-paper";
-
 export default function ForgotPasswordScreen() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
@@ -46,96 +46,27 @@ export default function ForgotPasswordScreen() {
 
   if (step === "done") {
     return (
-      <SafeAreaView className="flex-1 bg-paper items-center justify-center px-6">
-        <Text className="text-xl font-medium text-ink mb-2">Password changed</Text>
-        <Text className="text-sm text-muted text-center mb-8">
-          Sign in with your new password.
-        </Text>
-        <Link href="/(auth)/login" className="text-sm text-accent">
-          Back to sign in
-        </Link>
-      </SafeAreaView>
+      <AuthShell kicker="Reset password" title="Password changed" subtitle="Sign in with your new password.">
+        <EmptyState mark="✓" title="Ready to sign in" actionLabel="Back to sign in" onAction={() => router.replace("/(auth)/login")} />
+      </AuthShell>
     );
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-paper px-6 pt-16">
-      <Text className="text-2xl font-medium text-ink mb-1">Reset password</Text>
-      <Text className="text-sm text-muted mb-10">
-        {step === "email"
-          ? "Enter your email and we’ll send a reset code."
-          : `Enter the code we sent to ${email.trim()} and a new password.`}
-      </Text>
-
-      <View className="gap-4">
+    <AuthShell kicker="Reset password" title="Forgot your password?" subtitle={step === "email" ? "Enter your email and we’ll send a reset code." : "Enter the emailed code and your new password."}>
+      <View className="gap-5">
         {step === "email" ? (
-          <View className="gap-1.5">
-            <Text className="text-sm font-medium text-ink">Email</Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="you@example.com"
-              placeholderTextColor="#6B6B6B99"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              className={inputClass}
-            />
-          </View>
+          <TextField label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" />
         ) : (
           <>
-            <View className="gap-1.5">
-              <Text className="text-sm font-medium text-ink">Reset code</Text>
-              <TextInput
-                value={otp}
-                onChangeText={setOtp}
-                placeholder="123456"
-                placeholderTextColor="#6B6B6B99"
-                keyboardType="number-pad"
-                autoComplete="one-time-code"
-                autoCapitalize="none"
-                className={inputClass}
-              />
-            </View>
-            <View className="gap-1.5">
-              <Text className="text-sm font-medium text-ink">New password</Text>
-              <TextInput
-                value={password}
-                onChangeText={setPassword}
-                placeholder="At least 8 characters"
-                placeholderTextColor="#6B6B6B99"
-                secureTextEntry
-                autoCapitalize="none"
-                autoComplete="new-password"
-                className={inputClass}
-              />
-            </View>
+            <TextField label="Reset code" value={otp} onChangeText={setOtp} placeholder="123456" keyboardType="number-pad" autoComplete="one-time-code" />
+            <TextField label="New password" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry autoCapitalize="none" autoComplete="new-password" />
           </>
         )}
-
-        {error && (
-          <View className="bg-error/10 border border-error/20 rounded-xl px-3.5 py-3">
-            <Text className="text-sm text-error">{error}</Text>
-          </View>
-        )}
-
-        <Pressable
-          onPress={step === "email" ? handleSendCode : handleReset}
-          disabled={loading || (step === "email" ? !email : !otp || !password)}
-          className="bg-accent rounded-xl py-3.5 items-center disabled:opacity-50"
-        >
-          {loading ? (
-            <ActivityIndicator color="#FAFAF8" />
-          ) : (
-            <Text className="text-paper font-medium text-base">
-              {step === "email" ? "Send reset code" : "Change password"}
-            </Text>
-          )}
-        </Pressable>
-
-        <Link href="/(auth)/login" className="text-sm text-muted text-center mt-2">
-          Back to sign in
-        </Link>
+        <FormError message={error} />
+        <Button label={step === "email" ? "Send reset code" : "Change password"} onPress={step === "email" ? handleSendCode : handleReset} loading={loading} disabled={step === "email" ? !email : !otp || !password} fullWidth size="lg" />
+        <Link href="/(auth)/login" className="self-center py-3 font-sans-medium text-[14px] text-content-2">Back to sign in</Link>
       </View>
-    </SafeAreaView>
+    </AuthShell>
   );
 }

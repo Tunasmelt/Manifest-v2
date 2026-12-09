@@ -22,5 +22,6 @@
   12. (done, migration on `main`) FEAT-011 Comments and polls
   13. (done, migration on `main`) FEAT-012 Anthologies
   14. (done, no migration) FEAT-013 Writing sessions, streaks, studio and dashboard
-  15. FEAT-014 and new FEAT-025 Remove Firebase: Firestore, Functions, rules, emulator config and dependencies; architecture checks reject Firebase imports. Port the carried Firebase tests of FEAT-005, FEAT-015 and FEAT-016 to the Neon editor first
+  15. (implemented; local verification) FEAT-014 and FEAT-025 Remove Firebase: legacy source, configuration and dependencies removed. Tests use local Postgres and signed Neon sessions. The design system from FEAT-026 is integrated with the Neon flows.
+- Design system — FEAT-026 merged from main into the Neon migration branch, preserving the tokens, native primitives, fonts and mobile screen styles.
 - Later (not specified yet): offline navigation, notifications, ePub export, soundscapes, discover-similar, mobile canvas editor steps 2–5, Expo 54 upgrade (Next 16 done under ADR-009)

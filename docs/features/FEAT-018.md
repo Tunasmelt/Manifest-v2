@@ -27,6 +27,7 @@ An author can add a page to a private preview document, edit it, and reopen the 
 - Use PostgreSQL on loopback port 55417 with the disposable `manifest_feat018_test` database and the `manifest_test` role and password. The suite applies `001-editor.sql` and `002-pages.sql` and uses the Firebase Auth emulator started by Vitest.
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 
 ## Neon (ADR-008, Phase 8 step 15)
 - ISS-1 (Phase 8 step 15, FEAT-025): `feat-018-neon-pages.test.ts` is rewritten in place to sign sessions with a local EdDSA key and JWKS server through `createTokenVerifier` instead of the Firebase Auth emulator, keeping each test's file and name so they stay carried checks; it imports no Firebase package. No REQ's behaviour is broken, so no test is new and none fails at red; the ISS is recorded here rather than under Issues because a listed issue needs a test that fails at red.

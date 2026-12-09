@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { updateContentState } from "@/lib/actions/publish";
 import { MoodPicker, type MoodTag } from "./MoodPicker";
 import type { ContentState } from "@manifest/types";
-import type { Publication } from "@manifest/db/publish";
+import type { Publication } from "./EditorShell";
 
 
 

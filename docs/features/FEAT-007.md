@@ -24,6 +24,7 @@ An author moves a document private → draft → public, can roll back at any ti
 - EC-2: the scheduled-publish function publishing the same document twice does not change its published time
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 - ISS-1: ADR-008 moves documents to Postgres and runs scheduled publish on a Neon schedule trigger, but publication still lives in `functions/src/publish.ts` on Firestore, the Neon editor treats every document as private, and the web editor hides publishing. Broken by the reopen: REQ-027, REQ-028, REQ-029, REQ-030. The Firebase tests in `tests/acceptance/feat-007-publish.test.ts` stay as carried checks of `functions/src/publish.ts` until FEAT-025 removes it.
 
 ## Agreed interfaces
@@ -60,10 +61,6 @@ An author moves a document private → draft → public, can roll back at any ti
 - apps/web/components/editor/ContentStateToggle.tsx
 - apps/web/components/editor/SchedulePublishButton.tsx
 - apps/web/components/editor/PublishModal.tsx
-- functions/src/index.ts
-- functions/src/documents.ts
-- firestore.indexes.json
-- firestore.rules
 - packages/db/package.json
 - packages/types/src/document.ts
 - apps/web/components/editor/EditorShell.tsx

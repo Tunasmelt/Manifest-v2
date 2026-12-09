@@ -1,9 +1,8 @@
+import { localAuth } from "../support/local-auth";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { deleteApp, initializeApp, type App } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import type { ContentState, Document, Page } from "@manifest/types";
 import { applyEditorMigration, createEditorPool, createNeonEditorHandler } from "../../functions/neon/editor";
@@ -44,11 +43,9 @@ interface Actor {
   token: string;
 }
 
-const authUsers: string[] = [];
-let app: App | undefined;
+let auth: Awaited<ReturnType<typeof localAuth>>;
 let pool: Pool | undefined;
 let handler: ReturnType<typeof createNeonEditorHandler>;
-let emulator: URL;
 let publishMigration = false;
 
 beforeAll(async () => {
@@ -58,15 +55,8 @@ beforeAll(async () => {
       databaseUrl.search || databaseUrl.hash) {
     throw new Error("Neon publish acceptance tests require the dedicated loopback Postgres test database.");
   }
-  const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
-  if (!authHost) throw new Error("Neon publish acceptance tests require the Firebase Auth emulator.");
-  emulator = new URL("http://" + authHost);
-  if (!loopback.includes(emulator.hostname) || !emulator.port) {
-    throw new Error("Neon publish acceptance tests require a loopback Firebase Auth emulator.");
-  }
 
-  app = initializeApp({ projectId: "demo-manifest" }, "feat007-neon-publish-auth");
-  const auth = getAuth(app);
+  auth = await localAuth();
   pool = createEditorPool(databaseUrl.toString());
   await pool.query("drop schema if exists manifest_editor cascade");
   for (const filename of ["001-editor.sql", "002-pages.sql", "003-document-list.sql", "004-images.sql"]) {
@@ -83,7 +73,7 @@ beforeAll(async () => {
     await applyEditorMigration(pool, publishSql);
     publishMigration = true;
   }
-  handler = createNeonEditorHandler(pool, (token) => auth.verifyIdToken(token));
+  handler = createNeonEditorHandler(pool, auth.verify);
 });
 
 beforeEach(async () => {
@@ -92,11 +82,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  try {
-    if (app && authUsers.length) await getAuth(app).deleteUsers(authUsers);
-  } finally {
-    await Promise.all([app && deleteApp(app), pool?.end()]);
-  }
+  await Promise.all([auth?.close(), pool?.end()]);
 });
 
 async function publishing(): Promise<PublishModule> {
@@ -112,20 +98,9 @@ async function publishing(): Promise<PublishModule> {
   return module as PublishModule;
 }
 
-async function signIn(): Promise<Actor> {
-  const response = await fetch(new URL("/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key", emulator), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      email: `feat007-${randomUUID()}@example.test`,
-      password: "local-emulator-test-only",
-      returnSecureToken: true,
-    }),
-  });
-  if (!response.ok) throw new Error(`Firebase Auth emulator signup returned ${response.status}.`);
-  const { localId, idToken } = await response.json() as { localId: string; idToken: string };
-  authUsers.push(localId);
-  return { uid: localId, token: idToken };
+async function signIn() {
+  const actor = await auth.signIn();
+  return actor;
 }
 
 function command(body: object, actor?: Actor): Promise<Response> {

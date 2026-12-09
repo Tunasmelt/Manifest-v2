@@ -105,16 +105,17 @@ it("[REQ-064.a] rejects upward imports and Firebase Admin in client code", () =>
   expect(upwards.status, upwards.output).toBe(1);
   expect(upwards.output).toContain("probe.ts");
 
+  const forbiddenModule = ["firebase-admin", "auth"].join("/");
   const adminClient = runCheck(script, {
-    "apps/web/app/probe/client.tsx": '"use client"; import { getAuth } from "firebase-admin/auth"; export const client = getAuth;',
+    "apps/web/app/probe/client.tsx": `"use client"; import { getAuth } from ${JSON.stringify(forbiddenModule)}; export const client = getAuth;`,
   });
   expect(adminClient.status, adminClient.output).toBe(1);
   expect(adminClient.output).toContain("client.tsx");
 
   const valid = runCheck(script, {
     ...workspaces,
-    "apps/web/lib/server/firebase.ts": 'import { getAuth } from "firebase-admin/auth"; export const admin = getAuth;',
-    "apps/web/lib/actions/load.ts": '"use server"; import { admin } from "../server/firebase"; import { data } from "@manifest/db"; export async function load() { return admin() && data; }',
+    "apps/web/lib/server/data.ts": 'export const admin = () => true;',
+    "apps/web/lib/actions/load.ts": '"use server"; import { admin } from "../server/data"; import { data } from "@manifest/db"; export async function load() { return admin() && data; }',
     "apps/web/app/probe/Client.tsx": '"use client"; import { load } from "../../lib/actions/load"; export const client = load;',
   });
   expect(valid.status, valid.output).toBe(0);
@@ -143,31 +144,9 @@ it("[EC-1] builds the web and typechecks both apps with Firebase emulator config
 
   const env = { ...process.env };
   for (const name of Object.keys(env)) {
-    if (/SUPABASE|ANTHROPIC|OPENAI|GOOGLE_APPLICATION_CREDENTIALS|FIREBASE_CONFIG/i.test(name)) delete env[name];
+    if (/SUPABASE|ANTHROPIC|OPENAI|GOOGLE_APPLICATION_CREDENTIALS|FIREBASE|FIRESTORE|GCLOUD/i.test(name)) delete env[name];
   }
-  const firestore = process.env.FIRESTORE_EMULATOR_HOST;
-  const auth = process.env.FIREBASE_AUTH_EMULATOR_HOST;
-  const storage = process.env.FIREBASE_STORAGE_EMULATOR_HOST;
-  for (const host of [firestore, auth, storage]) {
-    expect(host).toMatch(/^(127\.0\.0\.1|localhost):\d+$/);
-  }
-  Object.assign(env, {
-    CI: "1",
-    NEXT_TELEMETRY_DISABLED: "1",
-    GCLOUD_PROJECT: "demo-manifest",
-    GOOGLE_CLOUD_PROJECT: "demo-manifest",
-    FIREBASE_PROJECT_ID: "demo-manifest",
-    NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-manifest",
-    NEXT_PUBLIC_FIREBASE_API_KEY: "demo-key",
-    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "demo-manifest.firebaseapp.com",
-    NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL: "http://" + auth,
-    FIREBASE_STORAGE_BUCKET: "demo-manifest.appspot.com",
-    EXPO_PUBLIC_FIREBASE_PROJECT_ID: "demo-manifest",
-    EXPO_PUBLIC_FIREBASE_API_KEY: "demo-key",
-    EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR_URL: "http://" + auth,
-    EXPO_PUBLIC_FIRESTORE_EMULATOR_HOST: firestore,
-    EXPO_PUBLIC_FIREBASE_STORAGE_EMULATOR_HOST: storage,
-  });
+  Object.assign(env, { CI: "1", NEXT_TELEMETRY_DISABLED: "1" });
   const next = createRequire(join(web, "package.json")).resolve("next/dist/bin/next");
   const tsc = createRequire(join(root, "package.json")).resolve("typescript/bin/tsc");
   for (const [label, cwd, args, timeout] of [

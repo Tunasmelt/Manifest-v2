@@ -25,6 +25,7 @@ An author can reopen the mobile editor after an interrupted save, recover their 
 - This slice covers the existing mobile plain-text editor. Offline navigation, title, layout and page structure changes are outside this slice.
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 
 ## Neon (ADR-008, Phase 8 step 7)
 - Since FEAT-017 ISS-1 the mobile editor saves through `mobileNeonEditor`, with drafts scoped to `neon:` + user ID, so restored text syncs through the Neon editor's revision check (FEAT-017 REQ-073.a, REQ-073.b and EC-1 on Postgres). `apps/mobile/lib/editor-drafts.ts` needs no change.

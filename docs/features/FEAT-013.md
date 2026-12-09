@@ -24,6 +24,7 @@ Authors see their writing rhythm and how readers respond, without counting by fe
 - EC-2: an author with no documents gets zero totals, not an error
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 - ISS-1: ADR-008 moves documents, pages, publication, reader activity and comments and polls to Postgres (FEAT-004, FEAT-005, FEAT-009, FEAT-011), and the Neon page save already records writing sessions in `manifest_editor.writing_sessions`, but the studio groups, dashboard totals and writing sessions are still read from Firestore through `functions/src/studio.ts`, `functions/src/sessions.ts` and the `authorHome` callable, so the web studio and dashboard and the mobile home and profile show nothing for documents written on Neon. Broken by the reopen: REQ-057, REQ-059, REQ-060, REQ-061. REQ-058 (`computeStreaks`) is unchanged. The Firebase tests in `tests/acceptance/feat-013-sessions-studio.test.ts` stay as carried checks until FEAT-025.
 
 ## Agreed interfaces
@@ -50,14 +51,7 @@ Authors see their writing rhythm and how readers respond, without counting by fe
 - apps/mobile/lib/neon-editor.ts
 - apps/mobile/app/(tabs)/profile/index.tsx
 - tests/acceptance/feat-013-neon-studio.test.ts
-- functions/src/sessions.ts
-- functions/src/studio.ts
-- functions/src/documents.ts
-- functions/src/uploads.ts
-- functions/src/reader.ts
-- functions/src/counters.ts
-- functions/src/index.ts
-- packages/db/src/documents.ts
+- tests/acceptance/feat-013-sessions-studio.test.ts
 - packages/core/src/streaks.ts
 - packages/core/src/index.ts
 - packages/types/src/document.ts
@@ -71,7 +65,6 @@ Authors see their writing rhythm and how readers respond, without counting by fe
 - apps/mobile/app/editor/[id].tsx
 - apps/mobile/app/(tabs)/home/index.tsx
 - apps/mobile/components/home/StreakStrip.tsx
-- tests/acceptance/feat-013-sessions-studio.test.ts
 
 ## Open questions
 - none

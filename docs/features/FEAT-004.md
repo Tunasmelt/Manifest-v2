@@ -30,6 +30,7 @@ People sign up and sign in on web and mobile with email/password or Google throu
 - EC-3: a profile that already has a claimed username cannot claim another (409)
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 - ISS-1: ADR-008 replaces Firebase Auth and Firestore profiles with Neon Auth and Postgres. Broken by the reopen: REQ-015, REQ-016, REQ-017. REQ-017.b keeps its original test as a carried regression check. `functions/neon/auth.ts`, `functions/neon/api.ts` and `functions/neon/profiles.ts` do not import `firebase` or `firebase-admin`, and `apps/web/middleware.ts` does not import a Firebase module directly or through `apps/web/lib/server/firebase.ts`.
 
 - ISS-2: real Neon Auth access tokens carry the Auth host origin as `iss` (for example `https://ep-x.neonauth.c-9.us-east-2.aws.neon.tech`), not the full `NEON_AUTH_BASE_URL` with its `/neondb/auth` path, so web treated every real signed-in request as signed out. `accountForRequest` in `apps/web/lib/server/auth.ts`, with `NEON_AUTH_BASE_URL` set to an origin plus a path, accepts a token whose `iss` is that origin and rejects one whose `iss` is the full base URL or another origin. Run-checked 2026-12-04 against branch `main`.
@@ -76,8 +77,6 @@ People sign up and sign in on web and mobile with email/password or Google throu
 - apps/web/package.json
 - apps/mobile/lib/auth-context.tsx
 - apps/mobile/lib/neon-auth.ts (planned)
-- apps/mobile/lib/firebase.ts
-- apps/mobile/lib/oauth.ts
 - apps/mobile/app/(auth)/login.tsx
 - apps/mobile/app/(auth)/signup.tsx
 - apps/mobile/app/(auth)/forgot-password.tsx

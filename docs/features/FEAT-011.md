@@ -24,6 +24,7 @@ Readers leave notes in the margin of public documents and vote in the author's p
 - EC-1: another user cannot delete someone else's comment
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 - ISS-1: ADR-008 moves documents, pages, publication and profiles to Postgres (FEAT-004, FEAT-005, FEAT-007), but comments, polls and votes still live in `functions/src/counters.ts` on Firestore, and the web comment and poll routes, the web reader page and the mobile comments sheet and reader call Firebase, so a document written on Neon cannot be commented on or polled. Broken by the reopen: REQ-048, REQ-049, REQ-050, REQ-051, REQ-052. The Firebase tests in `tests/acceptance/feat-011-comments-polls.test.ts` stay as carried checks until FEAT-025.
 
 ## Agreed interfaces
@@ -50,9 +51,6 @@ Readers leave notes in the margin of public documents and vote in the author's p
 - apps/web/lib/server/neon-editor.ts
 - apps/mobile/lib/neon-editor.ts
 - tests/acceptance/feat-011-neon-comments-polls.test.ts
-- functions/src/counters.ts
-- functions/src/index.ts
-- firestore.rules
 - packages/types/src/document.ts
 - packages/db/src/interactions.ts
 - packages/db/package.json

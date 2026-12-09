@@ -22,6 +22,7 @@ Authors fill image zones and set avatars with images stored safely in Neon Objec
 - EC-2: a `save` with an image block whose `storagePath` was not uploaded to that page gets 400 and changes nothing
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 - ISS-1: ADR-008 moves uploads from Cloud Storage and Cloud Functions to Neon Object Storage and the Neon API, so the Firebase upload callables, Storage rules and author-summary copies no longer apply. Broken by the reopen: REQ-024, REQ-025, REQ-026. `functions/neon/storage.ts`, `functions/neon/editor.ts`, `functions/neon/api.ts`, `apps/web/lib/actions/storage.ts`, `apps/web/components/editor/canvas/ImageZoneBlock.tsx`, `apps/web/app/(app)/settings/profile/page.tsx` and `apps/mobile/app/(tabs)/profile/edit.tsx` import no `firebase`, `firebase-admin`, `@firebase/*`, `apps/web/lib/server/firebase.ts`, `apps/mobile/lib/firebase.ts` or `functions/src/**`.
 
 ## Agreed interfaces

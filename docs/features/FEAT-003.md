@@ -35,6 +35,7 @@ Firestore and Storage enforce who can read and write each record, replacing the 
 - EC-3: a client cannot set a document to public directly from private
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 - ISS-1: ADR-008 replaces Security Rules with authorisation in the Neon API, but the Neon editor decides access with its own inline owner check, so collaborator and public-read rules have no shared home for later Phase 8 steps. `functions/neon/editor.ts` imports `./access` and compares no `owner_id` with the caller inline.
 
 ## Rule contracts
@@ -56,9 +57,6 @@ Firestore and Storage enforce who can read and write each record, replacing the 
 - functions/neon/access.ts (planned)
 - functions/neon/editor.ts
 - tests/acceptance/feat-003-neon-access.test.ts (planned)
-- firestore.rules
-- storage.rules
-- firestore.indexes.json
 - tests/acceptance/feat-003-firestore-rules.test.ts
 - tests/acceptance/feat-003-storage-rules.test.ts
 

@@ -24,6 +24,7 @@ An author signed in with Neon Auth creates, reopens and saves a text document th
 - EC-1: when the save commits before its acknowledgement is lost, reopening returns the saved content and a stale retry leaves totals and writing activity unchanged
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 - ISS-1: ADR-008 moves sign-in to Neon Auth (FEAT-004), so the editor's Firebase token check, the web `Manifest-Web` assertion minted from a Firebase session, and the opt-in preview switch no longer work. Web has no Firebase session, so the web editor cannot open. Broken by the reopen: REQ-071, REQ-074. REQ-072.a, REQ-073.a, REQ-073.b and EC-1 keep their original tests as carried checks; their injected verifier is not the deployed one.
 
 ## Agreed interfaces

@@ -1,4 +1,4 @@
-# Manifest — write, design and share documents on web and mobile; moving from Firebase to Neon (ADR-008)
+# Manifest — write, design and share documents on web and mobile; running on Neon (ADR-008)
 
 Map, not manual. Read `docs/HANDOFF.md` with the Read tool at session start; never @-import it.
 

@@ -1,16 +1,7 @@
 import { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  Image,
-} from "react-native";
+import { View, Text, Pressable, ActivityIndicator, Alert, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
+import { palette } from "@manifest/config/tokens";
+import { Avatar, TextField } from "@manifest/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
@@ -99,208 +90,81 @@ export default function EditProfileScreen() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <SafeAreaView className="flex-1 bg-paper" edges={["top", "bottom"]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        className="flex-1"
-      >
-        <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Nav row */}
-          <View
-            style={{
-              flexDirection:  "row",
-              alignItems:     "center",
-              justifyContent: "space-between",
-              paddingTop:     24,
-              marginBottom:   32,
-            }}
+    <SafeAreaView className="flex-1 bg-canvas" edges={["top", "bottom"]}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} className="flex-1">
+        {/* Nav row */}
+        <View className="flex-row items-center justify-between border-b border-line px-2">
+          <Pressable onPress={() => router.back()} accessibilityRole="button" className="min-h-touch justify-center px-3">
+            <Text className="font-sans-medium text-[15px] text-content-2">Cancel</Text>
+          </Pressable>
+          <Text accessibilityRole="header" className="font-display text-[18px] text-content">Edit profile</Text>
+          <Pressable
+            onPress={() => void handleSave()}
+            disabled={saving || avatarUploading}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: saving || avatarUploading, busy: saving }}
+            className="min-h-touch min-w-touch items-center justify-center px-3"
           >
-            <Pressable onPress={() => router.back()} hitSlop={12}>
-              <Text style={{ fontSize: 16, color: "#6B6B6B" }}>Cancel</Text>
-            </Pressable>
-            <Text style={{ fontSize: 16, fontWeight: "600", color: "#1A1A1A" }}>
-              Edit Profile
-            </Text>
-            <Pressable
-              onPress={() => void handleSave()}
-              disabled={saving || avatarUploading}
-              hitSlop={12}
-            >
-              {saving ? (
-                <ActivityIndicator color="#2D9C8A" size="small" />
-              ) : (
-                <Text
-                  style={{
-                    fontSize:   16,
-                    fontWeight: "600",
-                    color:      displayName.trim() && !avatarUploading ? "#2D9C8A" : "#6B6B6B",
-                  }}
-                >
-                  Save
-                </Text>
-              )}
-            </Pressable>
-          </View>
+            {saving ? (
+              <ActivityIndicator color={palette.dark.accent} size="small" />
+            ) : (
+              <Text className={`font-sans-semibold text-[15px] ${displayName.trim() && !avatarUploading ? "text-gold" : "text-content-muted"}`}>
+                Save
+              </Text>
+            )}
+          </Pressable>
+        </View>
 
+        <ScrollView contentContainerClassName="px-5 pb-10 pt-8" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {/* ── Avatar ─────────────────────────────────────────────────────── */}
-          <View style={{ alignItems: "center", marginBottom: 32 }}>
+          <View className="mb-8 items-center">
             <Pressable
               onPress={() => void handlePickAvatar()}
               disabled={avatarUploading}
-              style={{ position: "relative" }}
+              accessibilityRole="button"
+              accessibilityLabel="Change photo"
+              accessibilityState={{ busy: avatarUploading }}
             >
-              {/* Circle */}
-              <View
-                style={{
-                  width:           88,
-                  height:          88,
-                  borderRadius:    44,
-                  backgroundColor: "#E5E5E0",
-                  overflow:        "hidden",
-                  alignItems:      "center",
-                  justifyContent:  "center",
-                  opacity:         avatarUploading ? 0.5 : 1,
-                }}
-              >
-                {avatarUri ? (
-                  <Image
-                    source={{ uri: avatarUri }}
-                    style={{ width: "100%", height: "100%" }}
-                  />
-                ) : (
-                  <Text style={{ fontSize: 32, fontWeight: "500", color: "#6B6B6B" }}>
-                    {(profile?.display_name[0] ?? "?").toUpperCase()}
-                  </Text>
-                )}
+              <View style={{ opacity: avatarUploading ? 0.5 : 1 }}>
+                <Avatar name={profile?.display_name || profile?.username || "?"} uri={avatarUri} size={96} ring />
               </View>
-
-              {/* Upload spinner overlay */}
-              {avatarUploading && (
-                <View
-                  style={{
-                    position:        "absolute",
-                    inset:           0,
-                    borderRadius:    44,
-                    backgroundColor: "rgba(255,255,255,0.6)",
-                    alignItems:      "center",
-                    justifyContent:  "center",
-                  }}
-                >
-                  <ActivityIndicator color="#2D9C8A" />
+              {avatarUploading ? (
+                <View className="absolute inset-0 items-center justify-center rounded-pill">
+                  <ActivityIndicator color={palette.dark.accent} />
                 </View>
-              )}
-
-              {/* Edit badge */}
-              {!avatarUploading && (
-                <View
-                  style={{
-                    position:        "absolute",
-                    bottom:          0,
-                    right:           0,
-                    width:           26,
-                    height:          26,
-                    borderRadius:    13,
-                    backgroundColor: "#2D9C8A",
-                    alignItems:      "center",
-                    justifyContent:  "center",
-                    borderWidth:     2,
-                    borderColor:     "#FAFAF8",
-                  }}
-                >
-                  <Text style={{ color: "#FAFAF8", fontSize: 12, lineHeight: 14 }}>✏</Text>
+              ) : (
+                <View className="absolute bottom-0 right-0 h-8 w-8 items-center justify-center rounded-pill border-2 border-canvas bg-gold">
+                  <Text className="text-[13px] text-on-gold">✎</Text>
                 </View>
               )}
             </Pressable>
-
-            <Text
-              style={{
-                marginTop:  8,
-                fontSize:   12,
-                color:      "#6B6B6B",
-              }}
-            >
+            <Text className="mt-3 font-sans text-[13px] text-content-muted">
               {avatarUploading ? "Uploading…" : "Tap to change photo"}
             </Text>
           </View>
 
-          {/* ── Display name ───────────────────────────────────────────────── */}
-          <View style={{ marginBottom: 20 }}>
-            <Text
-              style={{
-                fontSize:     13,
-                fontWeight:   "500",
-                color:        "#1A1A1A",
-                marginBottom: 6,
-              }}
-            >
-              Display name
-            </Text>
-            <TextInput
+          <View className="gap-6">
+            <TextField
+              label="Display name"
               value={displayName}
               onChangeText={setDisplayName}
               placeholder="Your name"
-              placeholderTextColor="#6B6B6B99"
               maxLength={60}
               autoCapitalize="words"
-              style={{
-                borderWidth:       1,
-                borderColor:       "#E5E5E0",
-                borderRadius:      12,
-                paddingHorizontal: 16,
-                paddingVertical:   12,
-                fontSize:          16,
-                color:             "#1A1A1A",
-                backgroundColor:   "#FAFAF8",
-              }}
             />
-          </View>
-
-          {/* ── Bio ────────────────────────────────────────────────────────── */}
-          <View>
-            <Text
-              style={{
-                fontSize:     13,
-                fontWeight:   "500",
-                color:        "#1A1A1A",
-                marginBottom: 6,
-              }}
-            >
-              Bio
-            </Text>
-            <TextInput
-              value={bio}
-              onChangeText={setBio}
-              placeholder="A few words about you…"
-              placeholderTextColor="#6B6B6B99"
-              multiline
-              maxLength={300}
-              textAlignVertical="top"
-              style={{
-                borderWidth:       1,
-                borderColor:       "#E5E5E0",
-                borderRadius:      12,
-                paddingHorizontal: 16,
-                paddingVertical:   12,
-                fontSize:          16,
-                color:             "#1A1A1A",
-                backgroundColor:   "#FAFAF8",
-                minHeight:         120,
-              }}
-            />
-            <Text
-              style={{
-                fontSize:  11,
-                color:     "#6B6B6B",
-                textAlign: "right",
-                marginTop: 4,
-              }}
-            >
-              {bio.length}/300
-            </Text>
+            <View>
+              <TextField
+                label="Bio"
+                value={bio}
+                onChangeText={setBio}
+                placeholder="A few words about you…"
+                multiline
+                maxLength={300}
+              />
+              <Text className={`mt-1.5 text-right font-mono text-[11px] ${bio.trim().length > 280 ? "text-danger" : "text-content-muted"}`}>
+                {bio.length}/280
+              </Text>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

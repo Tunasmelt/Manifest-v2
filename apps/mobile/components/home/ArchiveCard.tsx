@@ -1,5 +1,6 @@
-import { View, Text, Pressable } from "react-native";
+import { View, Text } from "react-native";
 import { useRouter } from "expo-router";
+import { Badge, Button, Card } from "@manifest/ui";
 
 export type ArchiveDoc = {
   id:            string;
@@ -16,10 +17,10 @@ type Props = {
   firstLine: string;   // first text line from the page content, may be empty
 };
 
-const STATE_BADGE: Record<ArchiveDoc["content_state"], { label: string; bg: string; fg: string }> = {
-  private:  { label: "PRIVATE",   bg: "rgba(138,130,117,0.25)", fg: "#A89F8E" },
-  draft:    { label: "DRAFT",     bg: "rgba(122,148,114,0.25)", fg: "#A8C29F" },
-  public:   { label: "PUBLISHED", bg: "rgba(199,90,58,0.25)",   fg: "#E08263" },
+const STATE_LABEL: Record<ArchiveDoc["content_state"], string> = {
+  private: "Private",
+  draft: "Draft",
+  public: "Public",
 };
 
 /** Format word count for display: "1,234 words" */
@@ -37,150 +38,36 @@ function fmtDate(iso: string): string {
   }).toUpperCase();
 }
 
+/** Archive card (DESIGN.md FEAT-013): oxblood, "Continue →" and "Read it". */
 export function ArchiveCard({ doc, label, firstLine }: Props) {
   const router = useRouter();
-  const badge  = STATE_BADGE[doc.content_state];
 
   return (
-    // Outer container — oxblood gradient faked with layered Views
-    <View
-      style={{
-        marginHorizontal: 20,
-        marginBottom:     20,
-        borderRadius:     18,
-        overflow:         "hidden",
-        borderWidth:      1,
-        borderColor:      "rgba(212,162,76,0.30)",
-      }}
-    >
-      {/* Base colour layer */}
-      <View style={{ backgroundColor: "#7A2E26", padding: 20 }}>
-        {/* Darkening overlay at bottom for gradient feel */}
-        <View
-          style={{
-            position:        "absolute",
-            bottom:          0,
-            left:            0,
-            right:           0,
-            height:          80,
-            backgroundColor: "#14110F",
-            opacity:         0.35,
-          }}
-          pointerEvents="none"
-        />
-
-        {/* ── Kicker ──────────────────────────────────────────────────── */}
-        <Text
-          style={{
-            fontSize:      10,
-            fontWeight:    "600",
-            color:         "#D4A24C",
-            letterSpacing: 1.4,
-            textTransform: "uppercase",
-            marginBottom:  10,
-            fontFamily:    "monospace",
-          }}
-          numberOfLines={1}
-        >
-          {label} · {fmtDate(doc.created_at)}
-        </Text>
-
-        {/* ── Title ───────────────────────────────────────────────────── */}
-        <Text
-          style={{
-            fontSize:    20,
-            fontWeight:  "600",
-            color:       "#F5EDD8",
-            lineHeight:  26,
-            marginBottom: firstLine ? 8 : 14,
-            fontStyle:   "italic",
-          }}
-          numberOfLines={2}
-        >
-          {doc.title}
-        </Text>
-
-        {/* ── First line excerpt ───────────────────────────────────────── */}
-        {!!firstLine && (
-          <Text
-            style={{
-              fontSize:    13,
-              color:       "rgba(245,237,216,0.55)",
-              lineHeight:  19,
-              marginBottom: 14,
-            }}
-            numberOfLines={2}
-          >
-            {firstLine}
+    <View className="mx-5 mb-5">
+      <Card tone="oxblood" padded={false}>
+        <View className="p-5">
+          <Text className="font-mono text-[11px] uppercase tracking-[1.4px] text-content" numberOfLines={1}>
+            <Text className="text-gold">✦ </Text>
+            {label} · {fmtDate(doc.created_at)}
           </Text>
-        )}
-
-        {/* ── Meta row: word count + state badge ──────────────────────── */}
-        <View
-          style={{
-            flexDirection:  "row",
-            alignItems:     "center",
-            gap:             8,
-            marginBottom:   18,
-          }}
-        >
-          <Text style={{ fontSize: 11, color: "rgba(245,237,216,0.45)" }}>
-            {fmtWords(doc.word_count)}
+          <Text className="mt-3 font-display-italic text-[24px] leading-[30px] text-content" numberOfLines={2}>
+            {doc.title}
           </Text>
-
-          <View
-            style={{
-              paddingHorizontal: 7,
-              paddingVertical:   2,
-              backgroundColor:   badge.bg,
-              borderRadius:      99,
-            }}
-          >
-            <Text style={{ fontSize: 9.5, color: badge.fg, letterSpacing: 0.6, fontWeight: "600" }}>
-              {badge.label}
+          {!!firstLine && (
+            <Text className="mt-2 font-serif-italic text-[15px] leading-[23px] text-content-2" numberOfLines={2}>
+              “{firstLine}”
             </Text>
+          )}
+          <View className="mb-5 mt-4 flex-row items-center gap-3">
+            <Text className="font-mono text-[11px] uppercase tracking-[1px] text-content-2">{fmtWords(doc.word_count)}</Text>
+            <Badge label={STATE_LABEL[doc.content_state]} tone={doc.content_state} />
+          </View>
+          <View className="flex-row gap-3">
+            <Button label="Continue →" onPress={() => router.push(`/editor/${doc.id}`)} style={{ flex: 1 }} />
+            <Button label="Read it" variant="secondary" onPress={() => router.push(`/read/${doc.id}`)} style={{ flex: 1 }} />
           </View>
         </View>
-
-        {/* ── CTA buttons ─────────────────────────────────────────────── */}
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          {/* Continue this → editor */}
-          <Pressable
-            onPress={() => router.push(`/editor/${doc.id}`)}
-            style={({ pressed }) => ({
-              flex:            1,
-              paddingVertical: 10,
-              borderRadius:    10,
-              alignItems:      "center",
-              backgroundColor: pressed ? "#A8803B" : "#D4A24C",
-            })}
-          >
-            <Text style={{ fontSize: 13, fontWeight: "700", color: "#14110F" }}>
-              Continue →
-            </Text>
-          </Pressable>
-
-          {/* Read it → reader */}
-          <Pressable
-            onPress={() => router.push(`/read/${doc.id}`)}
-            style={({ pressed }) => ({
-              flex:            1,
-              paddingVertical: 10,
-              borderRadius:    10,
-              alignItems:      "center",
-              backgroundColor: pressed
-                ? "rgba(245,237,216,0.15)"
-                : "rgba(245,237,216,0.08)",
-              borderWidth:     1,
-              borderColor:     "rgba(245,237,216,0.20)",
-            })}
-          >
-            <Text style={{ fontSize: 13, fontWeight: "500", color: "#F5EDD8" }}>
-              Read
-            </Text>
-          </Pressable>
-        </View>
-      </View>
+      </Card>
     </View>
   );
 }

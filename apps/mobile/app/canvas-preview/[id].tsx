@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { mobileNeonEditor } from "@/lib/neon-editor";
 import { CanvasPreview } from "@/components/editor/canvas/CanvasPreview";
 import type { Document, Page } from "@manifest/types";
+import { palette } from "@manifest/config/tokens";
 
 /**
  * Read-only canvas preview of a document's pages through the Skia CanvasPreview.
@@ -46,18 +47,18 @@ export default function CanvasPreviewScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView className="flex-1 bg-ink items-center justify-center">
-        <ActivityIndicator color="#D4A24C" />
+      <SafeAreaView className="flex-1 bg-canvas items-center justify-center">
+        <ActivityIndicator color={palette.dark.accent} />
       </SafeAreaView>
     );
   }
 
   if (error || !doc) {
     return (
-      <SafeAreaView className="flex-1 bg-ink items-center justify-center px-6">
-        <Text className="text-paper text-base text-center">{error ?? "Something went wrong."}</Text>
-        <Pressable onPress={() => router.back()} className="mt-4">
-          <Text className="text-muted text-sm">Go back</Text>
+      <SafeAreaView className="flex-1 bg-canvas items-center justify-center px-6">
+        <Text className="font-display text-[20px] text-content text-center">{error ?? "Something went wrong."}</Text>
+        <Pressable onPress={() => router.back()} className="mt-4 min-h-touch justify-center px-4">
+          <Text className="font-sans-medium text-[14px] text-content-muted">Go back</Text>
         </Pressable>
       </SafeAreaView>
     );
@@ -67,13 +68,13 @@ export default function CanvasPreviewScreen() {
   const blocks = activePage?.content.blocks ?? [];
 
   return (
-    <SafeAreaView className="flex-1 bg-ink">
+    <SafeAreaView className="flex-1 bg-canvas">
       {/* Header */}
       <View className="flex-row items-center justify-between px-4 py-3">
-        <Pressable onPress={() => router.back()}>
-          <Text className="text-muted text-sm">← Back</Text>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" className="min-h-touch justify-center">
+          <Text className="font-sans-medium text-[14px] text-content-muted">← Back</Text>
         </Pressable>
-        <Text className="text-paper text-sm font-medium" numberOfLines={1}>
+        <Text className="font-display text-[17px] text-content" numberOfLines={1}>
           {doc.title}
         </Text>
         <View style={{ width: 44 }} />
@@ -82,7 +83,7 @@ export default function CanvasPreviewScreen() {
       {/* Canvas */}
       <View className="flex-1 items-center justify-center px-4">
         {pages.length === 0 ? (
-          <Text className="text-muted text-sm">This document has no pages yet.</Text>
+          <Text className="font-sans-medium text-[14px] text-content-muted">This document has no pages yet.</Text>
         ) : (
           <CanvasPreview
             format={doc.format}
@@ -99,16 +100,16 @@ export default function CanvasPreviewScreen() {
             onPress={() => setPageIndex((i) => Math.max(0, i - 1))}
             disabled={pageIndex === 0}
           >
-            <Text className={pageIndex === 0 ? "text-ink4" : "text-muted"}>Prev</Text>
+            <Text className={pageIndex === 0 ? "font-sans-medium text-line-strong" : "font-sans-medium text-gold-text"}>Prev</Text>
           </Pressable>
-          <Text className="text-muted text-xs font-mono">
+          <Text className="font-mono text-[11px] text-content-muted">
             {pageIndex + 1} / {pages.length}
           </Text>
           <Pressable
             onPress={() => setPageIndex((i) => Math.min(pages.length - 1, i + 1))}
             disabled={pageIndex === pages.length - 1}
           >
-            <Text className={pageIndex === pages.length - 1 ? "text-ink4" : "text-muted"}>Next</Text>
+            <Text className={pageIndex === pages.length - 1 ? "font-sans-medium text-line-strong" : "font-sans-medium text-gold-text"}>Next</Text>
           </Pressable>
         </View>
       )}

@@ -1,11 +1,10 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { sessionCookieName } from "@/lib/server/firebase";
+import { auth } from "@/lib/auth/server";
 
 export async function signOut() {
-  const store = await cookies();
-  store.delete(sessionCookieName);
+  const result = await auth.signOut();
+  if (result.error) throw new Error("Could not sign out. Please try again.");
   redirect("/");
 }

@@ -26,6 +26,7 @@ An author can recover unsaved page edits after reopening the editor in the same 
 - This slice covers existing page content in the web editor after an authenticated load. Offline navigation, title and layout metadata, and native editing are later work.
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 
 ## Neon (ADR-008, Phase 8 step 7)
 - Since FEAT-017 ISS-1 the web editor saves through the Neon editor, so recovered drafts replay through its revision check (`save` with `expectedUpdatedAt`: a match saves, a stale revision gets 409 and the draft stays; FEAT-017 REQ-073.a, REQ-073.b and EC-1 cover the server side on Postgres). `apps/web/hooks/use-autosave.ts` and `apps/web/lib/editor-drafts.ts` need no change.

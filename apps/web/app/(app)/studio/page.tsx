@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { currentAccount } from "@/lib/server/auth";
-import { webNeonEditor, type SharedDocument } from "@/lib/server/neon-editor";
+import { webNeonEditor } from "@/lib/server/neon-editor";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { StudioBoard } from "@/components/studio/StudioBoard";
@@ -8,13 +8,13 @@ import { StudioBoard } from "@/components/studio/StudioBoard";
 export const metadata: Metadata = { title: "Studio · Manifest" };
 
 // FEAT-013 (ADR-008): the groups, counts and draft links come from the Neon editor's studio command;
-// a failed shared read leaves the board without shared documents instead of failing it.
+// Shared-document errors propagate to the route error boundary.
 export default async function StudioPage() {
   const account = await currentAccount();
   if (!account) redirect("/login");
   const [groups, shared] = await Promise.all([
     webNeonEditor({ kind: "studio" }),
-    webNeonEditor({ kind: "shared" }).catch((): SharedDocument[] => []),
+    webNeonEditor({ kind: "shared" }),
   ]);
   const ownedDocuments = Object.values(groups).flat().sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   const docs = ownedDocuments.map((document) => ({

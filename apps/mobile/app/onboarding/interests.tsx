@@ -1,13 +1,10 @@
 import { useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  ActivityIndicator,
-} from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { profileRequest, useAuth } from "@/lib/auth-context";
+import { Button } from "@manifest/ui";
+import { FormError } from "@/components/auth/AuthShell";
+import { StepHeader } from "@/components/onboarding/StepHeader";
 
 const INTEREST_OPTIONS: { id: string; label: string; description: string }[] = [
   { id: "fiction",   label: "Fiction",   description: "Short stories & invented worlds" },
@@ -47,81 +44,53 @@ export default function OnboardingInterestsScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-paper">
-      <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 40, paddingBottom: 40 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <Text className="text-xs font-medium text-accent uppercase tracking-widest mb-6">
-          Manifest
-        </Text>
-        <Text className="text-3xl font-medium text-ink mb-2">
-          What draws you in?
-        </Text>
-        <Text className="text-base text-muted mb-10 leading-relaxed">
-          Pick the kinds of writing you enjoy. We&apos;ll shape your experience around them.
-          You can change this later.
-        </Text>
+    <SafeAreaView className="flex-1 bg-canvas">
+      <ScrollView contentContainerClassName="px-6 pb-10 pt-8" showsVerticalScrollIndicator={false}>
+        <StepHeader
+          step={2}
+          total={2}
+          title="What draws you in?"
+          subtitle="Pick the kinds of writing you enjoy. You can change this later."
+        />
 
-        {/* Interest chips */}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 40 }}>
-          {INTEREST_OPTIONS.map(({ id, label }) => {
+        {/* 2 × 4 interest tiles, gold outline when selected (DESIGN.md FEAT-004) */}
+        <View className="mb-8 flex-row flex-wrap justify-between gap-y-3">
+          {INTEREST_OPTIONS.map(({ id, label, description }) => {
             const active = selected.includes(id);
             return (
               <Pressable
                 key={id}
                 onPress={() => toggle(id)}
-                style={{
-                  paddingHorizontal: 18,
-                  paddingVertical:   10,
-                  borderRadius:      99,
-                  borderWidth:       1.5,
-                  borderColor:       active ? "#2D9C8A" : "#E5E5E0",
-                  backgroundColor:   active ? "rgba(45,156,138,0.08)" : "transparent",
-                }}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: active }}
+                accessibilityLabel={`${label}. ${description}`}
+                className={`min-h-[96px] w-[48.5%] justify-between rounded-lg border p-4 ${
+                  active ? "border-gold bg-state-scheduled-bg" : "border-line bg-surface"
+                }`}
               >
-                <Text
-                  style={{
-                    fontSize:   15,
-                    fontWeight: active ? "600" : "400",
-                    color:      active ? "#2D9C8A" : "#1A1A1A",
-                  }}
-                >
-                  {label}
-                </Text>
+                <View className="flex-row items-start justify-between">
+                  <Text className={`font-display text-[19px] ${active ? "text-gold" : "text-content"}`}>{label}</Text>
+                  <View className={`h-5 w-5 items-center justify-center rounded-pill border ${active ? "border-gold bg-gold" : "border-line-strong"}`}>
+                    {active ? <Text className="text-[11px] text-on-gold">✓</Text> : null}
+                  </View>
+                </View>
+                <Text className="mt-3 font-sans text-[12px] leading-[17px] text-content-muted">{description}</Text>
               </Pressable>
             );
           })}
         </View>
 
-        {error && <Text className="mb-3 text-error">{error}</Text>}
-
-        {/* CTA */}
-        <Pressable
-          onPress={() => void handleContinue()}
-          disabled={loading}
-          style={{
-            backgroundColor: "#2D9C8A",
-            borderRadius:    12,
-            paddingVertical: 14,
-            alignItems:      "center",
-            opacity:         loading ? 0.6 : 1,
-          }}
-        >
-          {loading ? (
-            <ActivityIndicator color="#FAFAF8" />
-          ) : (
-            <Text
-              style={{
-                color:      "#FAFAF8",
-                fontSize:   16,
-                fontWeight: "500",
-              }}
-            >
-              {selected.length > 0 ? "Continue" : "Skip for now"}
-            </Text>
-          )}
-        </Pressable>
+        <View className="gap-4">
+          <FormError message={error} />
+          <Button
+            label={selected.length > 0 ? `Continue · ${selected.length} chosen` : "Skip for now"}
+            variant={selected.length > 0 ? "primary" : "secondary"}
+            onPress={() => void handleContinue()}
+            loading={loading}
+            fullWidth
+            size="lg"
+          />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

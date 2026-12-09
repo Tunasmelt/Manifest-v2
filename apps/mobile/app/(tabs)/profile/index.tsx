@@ -1,14 +1,9 @@
 import { useState, useEffect } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  Pressable,
-  Image,
-  ActivityIndicator,
-} from "react-native";
+import { View, Text, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Link } from "expo-router";
+import { useRouter } from "expo-router";
+import { Avatar, Button, EmptyState, SkeletonCard } from "@manifest/ui";
+import { DocumentRow, SectionHeader } from "@/components/library/DocumentRow";
 import { useAuth } from "@/lib/auth-context";
 import { computeStreaks, localDateKey } from "@manifest/core";
 import { discoveryCard } from "@manifest/db/explore";
@@ -28,6 +23,7 @@ function formatEtr(wordCount: number | null) {
 
 export default function ProfileScreen() {
   const { profile, signOut } = useAuth();
+  const router = useRouter();
   const [documents, setDocuments]     = useState<Document[]>([]);
   const [stats, setStats]             = useState<WritingStats | null>(null);
   const [loading, setLoading]         = useState(true);
@@ -60,54 +56,32 @@ export default function ProfileScreen() {
   if (!profile) return null;
 
   return (
-    <SafeAreaView className="flex-1 bg-paper">
+    <SafeAreaView className="flex-1 bg-canvas" edges={["top"]}>
       <ScrollView contentContainerClassName="pb-10">
-        {/* Header */}
-        <View className="px-6 pt-8 pb-6 border-b border-border">
-          <View className="flex-row items-center gap-4">
-            <View className="w-16 h-16 rounded-full bg-ink/10 items-center justify-center overflow-hidden">
-              {profile.avatar_url ? (
-                <Image
-                  source={{ uri: profile.avatar_url }}
-                  className="w-full h-full"
-                />
-              ) : (
-                <Text className="text-2xl font-medium text-ink/40">
-                  {profile.display_name[0]?.toUpperCase()}
-                </Text>
-              )}
-            </View>
+        {/* Banner: oxblood fading into ink (DESIGN.md FEAT-010 author profile) */}
+        <View className="h-24 bg-oxblood">
+          <View className="absolute bottom-0 left-0 right-0 h-12 bg-canvas opacity-60" />
+        </View>
 
-            <View className="flex-1">
-              <Text className="text-xl font-medium text-ink" numberOfLines={1}>
-                {profile.display_name}
-              </Text>
-              <Text className="text-sm text-muted">@{profile.username}</Text>
-            </View>
-          </View>
+        <View className="-mt-10 px-5">
+          <Avatar name={profile.display_name || profile.username} uri={profile.avatar_url} size={80} ring />
+          <Text className="mt-4 font-display text-[28px] leading-[34px] text-content" numberOfLines={1} accessibilityRole="header">
+            {profile.display_name}
+          </Text>
+          <Text className="mt-0.5 font-mono text-[12px] text-content-muted">@{profile.username}</Text>
+          {profile.bio ? (
+            <Text className="mt-3 font-serif text-[15px] leading-[24px] text-content-2">{profile.bio}</Text>
+          ) : null}
 
-          {profile.bio && (
-            <Text className="mt-4 text-sm text-ink/80 leading-relaxed">{profile.bio}</Text>
-          )}
-
-          <View className="mt-4 flex-row gap-3">
-            <Link href="/(tabs)/profile/edit" asChild>
-              <Pressable className="flex-1 border border-border rounded-xl py-2.5 items-center">
-                <Text className="text-sm font-medium text-ink">Edit profile</Text>
-              </Pressable>
-            </Link>
-            <Pressable
-              onPress={signOut}
-              className="border border-border rounded-xl px-4 py-2.5"
-            >
-              <Text className="text-sm text-muted">Sign out</Text>
-            </Pressable>
+          <View className="mt-5 flex-row gap-3">
+            <Button label="Edit profile" variant="secondary" onPress={() => router.push("/(tabs)/profile/edit")} style={{ flex: 1 }} />
+            <Button label="Sign out" variant="ghost" onPress={() => void signOut()} />
           </View>
         </View>
 
         {/* Writing stats */}
         {stats && (
-          <View style={{ flexDirection: "row", marginHorizontal: 24, marginTop: 20, marginBottom: 4, borderRadius: 12, overflow: "hidden", borderWidth: 1, borderColor: "#E5E5E0" }}>
+          <View className="mx-5 mt-6 flex-row overflow-hidden rounded-lg border border-line bg-surface">
             <StatCell label="Streak" value={`${stats.currentStreak}d`} accent={stats.currentStreak > 0} />
             <StatCell label="Words" value={formatBigNum(stats.totalWords)} divider />
             <StatCell label="Published" value={String(stats.publishedCount)} divider />
@@ -115,51 +89,29 @@ export default function ProfileScreen() {
         )}
 
         {/* Documents */}
-        <View className="px-6 pt-6">
-          <Text className="text-xs font-medium text-muted uppercase tracking-wider mb-4">
-            Your writing
-          </Text>
+        <View className="px-5 pt-2">
+          <SectionHeader label="Your writing" {...(!loading && !fetchError ? { count: documents.length } : {})} />
 
           {loading ? (
-            <ActivityIndicator color="#D4A24C" />
+            <View className="gap-3 pt-3">
+              <SkeletonCard />
+              <SkeletonCard />
+            </View>
           ) : fetchError ? (
-            <View className="items-center py-12">
-              <Text className="text-muted text-sm">Failed to load your documents.</Text>
-            </View>
+            <EmptyState mark="⚠" title="Couldn't load your documents" body="Check your connection and open Profile again." />
           ) : documents.length === 0 ? (
-            <View className="items-center py-12">
-              <Text className="text-muted text-sm mb-4">Nothing here yet.</Text>
-              <Link href="/(tabs)/create" className="text-accent text-sm font-medium">
-                Start writing
-              </Link>
-            </View>
+            <EmptyState title="Nothing here yet" actionLabel="Start writing" onAction={() => router.push("/(tabs)/create")} />
           ) : (
-            <View className="gap-3">
+            <View>
               {documents.map((doc) => (
-                <Link key={doc.id} href={doc.content_state === "public" ? `/read/${doc.id}` : `/editor/${doc.id}`} asChild>
-                  <Pressable className="flex-row items-center gap-3 border border-border rounded-xl p-3.5">
-                    {/* Thumb */}
-                    <View className="w-12 h-14 rounded-lg bg-paper-warm items-center justify-center overflow-hidden flex-shrink-0">
-                      {doc.cover_image_url ? (
-                        <Image source={{ uri: doc.cover_image_url }} className="w-full h-full" />
-                      ) : (
-                        <Text className="text-lg font-medium text-ink/30">
-                          {doc.title[0]?.toUpperCase()}
-                        </Text>
-                      )}
-                    </View>
-
-                    <View className="flex-1 min-w-0">
-                      <Text className="text-sm font-medium text-ink" numberOfLines={1}>
-                        {doc.title}
-                      </Text>
-                      <View className="flex-row items-center gap-2 mt-1">
-                        <StateChip state={doc.content_state} />
-                        <Text className="text-xs text-muted">{formatEtr(doc.word_count)}</Text>
-                      </View>
-                    </View>
-                  </Pressable>
-                </Link>
+                <DocumentRow
+                  key={doc.id}
+                  title={doc.title}
+                  format={doc.format}
+                  contentState={doc.content_state}
+                  meta={`${formatEtr(doc.word_count)} read · ${doc.word_count.toLocaleString()} words`}
+                  onPress={() => router.push(doc.content_state === "public" ? `/read/${doc.id}` : `/editor/${doc.id}`)}
+                />
               ))}
             </View>
           )}
@@ -181,37 +133,9 @@ function StatCell({
   divider?: boolean;
 }) {
   return (
-    <View
-      style={{
-        flex:            1,
-        alignItems:      "center",
-        paddingVertical: 14,
-        borderLeftWidth: divider ? 1 : 0,
-        borderLeftColor: "#E5E5E0",
-        backgroundColor: "#FAFAF8",
-      }}
-    >
-      <Text
-        style={{
-          fontSize:      20,
-          fontWeight:    "600",
-          color:         accent ? "#D4A24C" : "#1A1A1A",
-          lineHeight:    24,
-        }}
-      >
-        {value}
-      </Text>
-      <Text
-        style={{
-          fontSize:      10,
-          color:         "#6B6B6B",
-          marginTop:     2,
-          letterSpacing: 0.4,
-          textTransform: "uppercase",
-        }}
-      >
-        {label}
-      </Text>
+    <View className={`flex-1 items-center py-4 ${divider ? "border-l border-line" : ""}`} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text className={`font-display text-[24px] leading-[28px] ${accent ? "text-gold" : "text-content"}`}>{value}</Text>
+      <Text className="mt-1 font-mono text-[10px] uppercase tracking-[1.2px] text-content-muted">{label}</Text>
     </View>
   );
 }
@@ -220,20 +144,4 @@ function formatBigNum(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000)     return `${(n / 1_000).toFixed(1)}k`;
   return String(n);
-}
-
-function StateChip({ state }: { state: Document["content_state"] }) {
-  const config = {
-    private: { label: "Private", className: "bg-border/60 text-muted" },
-    draft: { label: "Draft", className: "bg-paper-warm text-ink" },
-    public: { label: "Public", className: "bg-accent/10 text-accent" },
-  } as const;
-
-  const { label, className } = config[state];
-
-  return (
-    <View className={`px-2 py-0.5 rounded-full ${className}`}>
-      <Text className={`text-xs ${className}`}>{label}</Text>
-    </View>
-  );
 }

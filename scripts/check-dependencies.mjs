@@ -10,7 +10,7 @@ const files = new Map();
 const problems = new Set();
 const packageAt = path => /^packages\/([^/]+)/.exec(path ?? "")?.[1];
 const appAt = path => /^apps\/([^/]+)/.exec(path ?? "")?.[1];
-const admin = specifier => /^firebase-admin(?:\/|$)/.test(specifier);
+const firebase = specifier => /^(?:@firebase\/|firebase(?:-admin|-functions|-tools)?(?:\/|$))/.test(specifier);
 
 function modulePath(file, specifier) {
   const direct = localTarget(root, file, specifier);
@@ -78,8 +78,6 @@ for (const [path, file] of sources) files.set(path, collect(file));
 for (const [path, file] of files) {
   const fromPackage = packageAt(path);
   const fromApp = appAt(path);
-  const trusted = path.startsWith("functions/") || (!file.client && (policy.webServerOnly.test(path)
-    || (fromApp === "web" && file.server)));
   for (const { origin, specifier, base, importedPackage } of file.imports) {
     const toApp = appAt(base);
     if ((toApp && (fromPackage || (fromApp && fromApp !== toApp) || path.startsWith("functions/")))
@@ -91,7 +89,7 @@ for (const [path, file] of files) {
     if (fromPackage === "core" && !base && !importedPackage && specifier !== "zod") {
       problems.add(origin + " core may only use zod and its own modules: " + specifier);
     }
-    if (admin(specifier) && !trusted) problems.add(origin + " Firebase Admin is server-only: " + specifier);
+    if (firebase(specifier)) problems.add(origin + " Firebase imports are forbidden: " + specifier);
   }
 }
 
@@ -104,7 +102,7 @@ function checkClient(path) {
     if (typeOnly) continue;
     const next = files.get(target);
     if (next?.server && !next.client && appAt(target) === "web") continue;
-    if (admin(specifier) || base?.startsWith("functions/") || (base && policy.webServerOnly.test(target ?? base))) {
+    if (firebase(specifier) || base?.startsWith("functions/") || (base && policy.webServerOnly.test(target ?? base))) {
       problems.add(origin + " client code reaches server-only code: " + specifier);
     } else if (target) {
       checkClient(target);

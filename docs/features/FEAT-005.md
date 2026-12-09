@@ -27,6 +27,7 @@ An author creates a document in a format, writes on pages, reorders them, and ne
 - EC-2: deleting a document removes its pages, highlights, comments and polls
 
 ## Issues
+Test-only reopen (ISS-99). FEAT-025 removes the Firebase emulator test foundation. Re-record the carried behaviour checks against local Postgres and locally signed Neon sessions. No product requirement changes.
 - ISS-1: ADR-008 moves documents and pages to the Neon editor (FEAT-017 to FEAT-024 cover REQ-019 to REQ-022 on Postgres), but the web editor still hides image, quote and highlight blocks behind the former preview switch and keeps dead Firebase branches behind it, and the mobile canvas preview still reads Firestore. Broken by the reopen: REQ-023. `apps/web/components/editor/EditorShell.tsx`, `apps/web/components/editor/canvas/Canvas.tsx` and `apps/web/components/editor/sidebar/PageSidebar.tsx` have no `preview` or `textOnly` prop, and `apps/mobile/app/canvas-preview/[id].tsx` imports `@/lib/neon-editor` and no `firebase`, `@firebase/*`, `apps/mobile/lib/firebase.ts`, `@manifest/db/documents` or `@manifest/db/pages`.
 
 ## Agreed interfaces
@@ -61,19 +62,14 @@ An author creates a document in a format, writes on pages, reorders them, and ne
 - apps/web/app/(app)/create/page.tsx
 - apps/mobile/app/(tabs)/create/index.tsx
 - apps/mobile/app/(tabs)/library/index.tsx
-- functions/src/index.ts
 - functions/package.json
 - functions/tsconfig.json
 - packages/db/package.json
-- packages/db/src/paginate.ts
 - packages/types/src/document.ts
-- firestore.rules
-- firestore.indexes.json
 - pnpm-lock.yaml
 - apps/web/app/(editor)/layout.tsx
 - apps/web/components/editor/SaveIndicator.tsx
 - apps/web/hooks/use-autosave.ts
-- apps/mobile/lib/firebase.ts
 - apps/mobile/.env.example
 - tests/acceptance/feat-005-documents.test.ts (planned)
 

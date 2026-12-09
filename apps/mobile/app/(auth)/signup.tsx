@@ -1,17 +1,9 @@
 import { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  ActivityIndicator,
-} from "react-native";
+import { Text, View } from "react-native";
 import { Link } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { authErrorText, signUpEmail } from "@/lib/neon-auth";
+import { Button, TextField } from "@manifest/ui";
+import { AuthShell, FormError } from "@/components/auth/AuthShell";
 
 export default function SignUpScreen() {
   const [name, setName] = useState("");
@@ -40,89 +32,40 @@ export default function SignUpScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-paper">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        className="flex-1"
-      >
-        <ScrollView
-          contentContainerClassName="flex-1 justify-center px-6 py-12"
-          keyboardShouldPersistTaps="handled"
-        >
-          <Text className="text-3xl font-medium text-ink mb-1">Start writing</Text>
-          <Text className="text-base text-muted mb-10">
-            Create your Manifest account.
-          </Text>
+    <AuthShell kicker="Create account" title="Start writing" subtitle="Create your Manifest account.">
+      <View className="gap-5">
+        <TextField label="Name" value={name} onChangeText={setName} placeholder="Your name" autoComplete="name" maxLength={60} />
+        <TextField
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="you@example.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+        />
+        <TextField
+          label="Password"
+          value={password}
+          onChangeText={setPassword}
+          placeholder="At least 8 characters"
+          helper="At least 8 characters."
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete="new-password"
+        />
 
-          <View className="gap-4">
-            <View className="gap-1.5">
-              <Text className="text-sm font-medium text-ink">Name</Text>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Your name"
-                placeholderTextColor="#6B6B6B99"
-                autoComplete="name"
-                maxLength={60}
-                className="border border-border rounded-xl px-3.5 py-3 text-base text-ink bg-paper"
-              />
-            </View>
+        <FormError message={error} />
 
-            <View className="gap-1.5">
-              <Text className="text-sm font-medium text-ink">Email</Text>
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                placeholder="you@example.com"
-                placeholderTextColor="#6B6B6B99"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoComplete="email"
-                className="border border-border rounded-xl px-3.5 py-3 text-base text-ink bg-paper"
-              />
-            </View>
+        <Button label="Create account" onPress={handleSignUp} loading={loading} disabled={!email || !password} fullWidth size="lg" />
 
-            <View className="gap-1.5">
-              <Text className="text-sm font-medium text-ink">Password</Text>
-              <TextInput
-                value={password}
-                onChangeText={setPassword}
-                placeholder="At least 8 characters"
-                placeholderTextColor="#6B6B6B99"
-                secureTextEntry
-                autoCapitalize="none"
-                autoComplete="new-password"
-                className="border border-border rounded-xl px-3.5 py-3 text-base text-ink bg-paper"
-              />
-            </View>
-
-            {error && (
-              <View className="bg-error/10 border border-error/20 rounded-xl px-3.5 py-3">
-                <Text className="text-sm text-error">{error}</Text>
-              </View>
-            )}
-
-            <Pressable
-              onPress={handleSignUp}
-              disabled={loading || !email || !password}
-              className="bg-accent rounded-xl py-3.5 items-center mt-2 disabled:opacity-50"
-            >
-              {loading ? (
-                <ActivityIndicator color="#FAFAF8" />
-              ) : (
-                <Text className="text-paper font-medium text-base">Create account</Text>
-              )}
-            </Pressable>
-
-            <View className="flex-row justify-center mt-2">
-              <Text className="text-sm text-muted">Already have an account? </Text>
-              <Link href="/(auth)/login" className="text-sm text-ink underline">
-                Sign in
-              </Link>
-            </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        <View className="mt-2 flex-row items-center justify-center">
+          <Text className="font-sans text-[14px] text-content-muted">Already have an account? </Text>
+          <Link href="/(auth)/login" className="py-3 font-sans-medium text-[14px] text-gold-text">
+            Sign in
+          </Link>
+        </View>
+      </View>
+    </AuthShell>
   );
 }

@@ -1,7 +1,10 @@
 import { useState, useCallback, useRef } from "react";
-import { ActivityIndicator, FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Link, useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { Button, EmptyState, SegmentedControl, Skeleton, SkeletonCard } from "@manifest/ui";
+import { ScreenTitle } from "@/components/ui/Chip";
+import { DocumentRow, SectionHeader, relativeTime } from "@/components/library/DocumentRow";
 import type { NeonDocumentCursor as DocumentCursor } from "@manifest/db/neon-editor";
 import type { Document } from "@manifest/types";
 import { useAuth } from "@/lib/auth-context";
@@ -12,6 +15,8 @@ import { mobileNeonEditor, type SharedDocument } from "@/lib/neon-editor";
 
 export default function LibraryScreen() {
   const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
+  const [stateFilter, setStateFilter] = useState<"all" | Document["contentState"]>("all");
   const [shared, setShared] = useState<SharedDocument[]>([]);
   const [sharedStatus, setSharedStatus] = useState<"loading" | "ready" | "error">("loading");
   const sharedRequest = useRef(0);
@@ -74,75 +79,123 @@ export default function LibraryScreen() {
   }, [load, loadShared]));
 
   if (authLoading || loading) {
-    return <SafeAreaView className="flex-1 bg-paper items-center justify-center"><ActivityIndicator color="#D4A24C" /></SafeAreaView>;
-  }
-
-  if (!ownerId) {
     return (
-      <SafeAreaView className="flex-1 bg-paper items-center justify-center px-8">
-        <Text className="text-xl font-medium text-ink text-center mb-2">Your library</Text>
-        <Text className="text-sm text-muted text-center mb-8">Sign in to see your documents.</Text>
-        <Link href="/(auth)/login" asChild>
-          <Pressable className="bg-accent px-8 py-3 rounded-xl">
-            <Text className="text-paper font-semibold">Sign in</Text>
-          </Pressable>
-        </Link>
+      <SafeAreaView className="flex-1 bg-canvas px-5 pt-6" edges={["top"]}>
+        <ScreenTitle kicker="Studio" title="Library" />
+        <View className="mt-6 gap-3">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </View>
       </SafeAreaView>
     );
   }
 
+  if (!ownerId) {
+    return (
+      <SafeAreaView className="flex-1 justify-center bg-canvas">
+        <EmptyState
+          mark="▤"
+          kicker="Library"
+          title="Your library"
+          body="Sign in to see your documents."
+          actionLabel="Sign in"
+          onAction={() => router.push("/(auth)/login")}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  const own = items.filter((item) => item.ownerId === ownerId);
+  const visible = stateFilter === "all" ? own : own.filter((item) => item.contentState === stateFilter);
+
   return (
-    <SafeAreaView className="flex-1 bg-paper" edges={["top"]}>
-      <View className="px-5 pt-4 pb-2">
-        <Text className="text-2xl font-medium text-ink">Library</Text>
-        <Text className="text-sm text-muted mt-0.5">Your documents</Text>
-      </View>
+    <SafeAreaView className="flex-1 bg-canvas" edges={["top"]}>
       <FlatList
-        data={items.filter((item) => item.ownerId === ownerId)}
+        data={visible}
         keyExtractor={(item) => item.id}
+        ListHeaderComponent={
+          <View className="pt-6">
+            <ScreenTitle kicker="Studio" title="Library" />
+            <Text className="mt-1 font-sans text-[14px] text-content-2">
+              {own.length} {own.length === 1 ? "document" : "documents"}
+              {cursor ? "+" : ""}
+            </Text>
+            <View className="mt-4">
+              <SegmentedControl
+                accessibilityLabel="Content state"
+                options={[
+                  { value: "all", label: "All" },
+                  { value: "private", label: "Private" },
+                  { value: "draft", label: "Draft" },
+                  { value: "public", label: "Public" },
+                ]}
+                value={stateFilter}
+                onChange={setStateFilter}
+              />
+            </View>
+            <SectionHeader label="Your documents" count={visible.length} />
+          </View>
+        }
         renderItem={({ item }) => (
-          <Link href={`/editor/${item.id}`} asChild>
-            <Pressable className="border border-border rounded-xl p-4">
-              <Text className="text-base font-medium text-ink">{item.title}</Text>
-              <Text className="text-sm text-muted mt-1">{item.pageCount} {item.pageCount === 1 ? "page" : "pages"} · {item.wordCount} words</Text>
-            </Pressable>
-          </Link>
+          <DocumentRow
+            title={item.title}
+            format={item.format}
+            contentState={item.contentState}
+            scheduled={item.contentState === "draft" && Boolean(item.scheduledPublishAt)}
+            meta={`${item.pageCount} ${item.pageCount === 1 ? "page" : "pages"} · ${item.wordCount.toLocaleString()} words · ${relativeTime(item.updatedAt)}`}
+            onPress={() => router.push(`/editor/${item.id}`)}
+          />
         )}
-        ListEmptyComponent={!error ? <Text className="text-muted text-center py-6">Create a document to see it here.</Text> : null}
+        ListEmptyComponent={
+          !error ? (
+            <EmptyState
+              mark="✦"
+              title={stateFilter === "all" ? "Nothing here yet" : `No ${stateFilter} documents`}
+              body={stateFilter === "all" ? "Create a document to see it here." : "Documents move here as their content state changes."}
+            />
+          ) : null
+        }
         ListFooterComponent={
-          <View className="gap-3 pt-4">
+          <View className="pb-4">
             {(error || cursor) && (
-              <Pressable
-                onPress={() => void load(cursor ?? undefined)}
-                disabled={loadingMore}
-                className="border border-border rounded-xl px-6 py-2.5 self-center"
-              >
-                <Text className="text-sm font-medium text-ink">
-                  {loadingMore ? "Loading…" : error ? "Couldn't load documents. Retry" : "Load more"}
-                </Text>
-              </Pressable>
+              <View className="items-center pt-5">
+                <Button
+                  label={loadingMore ? "Loading…" : error ? "Couldn't load documents. Retry" : "Load more"}
+                  variant="secondary"
+                  size="sm"
+                  disabled={loadingMore}
+                  onPress={() => void load(cursor ?? undefined)}
+                />
+              </View>
             )}
-            <Text accessibilityRole="header" className="text-lg font-medium text-ink">Shared with me</Text>
-            {sharedStatus === "loading" && <ActivityIndicator color="#D4A24C" />}
+            <SectionHeader label="Shared with me" {...(sharedStatus === "ready" ? { count: shared.length } : {})} />
+            {sharedStatus === "loading" && (
+              <View className="gap-3 pt-3">
+                <Skeleton height={56} rounded="md" />
+              </View>
+            )}
             {sharedStatus === "error" && (
-              <Pressable onPress={() => void loadShared()}>
-                <Text className="text-muted">Couldn't load shared documents. Retry</Text>
-              </Pressable>
+              <View className="items-start pt-4">
+                <Button label="Couldn't load shared documents. Retry" variant="ghost" size="sm" onPress={() => void loadShared()} />
+              </View>
             )}
             {sharedStatus === "ready" && shared.length === 0 && (
-              <Text className="text-muted">No shared documents yet.</Text>
+              <Text className="pt-4 font-sans text-[14px] text-content-muted">No shared documents yet.</Text>
             )}
             {shared.map(({ document, role }) => (
-              <Link key={document.id} href={role === "editor" ? `/editor/${document.id}` : `/read/${document.id}`} asChild>
-                <Pressable className="border border-border rounded-xl p-4">
-                  <Text className="text-base font-medium text-ink">{document.title}</Text>
-                  <Text className="mt-1 text-sm text-muted">{role}</Text>
-                </Pressable>
-              </Link>
+              <DocumentRow
+                key={document.id}
+                title={document.title}
+                format={document.format}
+                role={role}
+                meta={document.authorSummary ? `by ${document.authorSummary.displayName || document.authorSummary.username}` : "Shared with you"}
+                onPress={() => router.push(role === "editor" ? `/editor/${document.id}` : `/read/${document.id}`)}
+              />
             ))}
           </View>
         }
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 8 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
         onRefresh={() => { void load(); void loadShared(); }}
         refreshing={false}
       />
