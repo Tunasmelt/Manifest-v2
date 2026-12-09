@@ -1,17 +1,25 @@
 # Handoff
 
-## Current state — 2026-12-09
+## Current state — 2026-12-10
 
 - FEAT-025 removes the Firebase runtime, legacy adapters, Functions source, rules, project configuration and dependencies. Neon is the application backend.
 - Merge commit 4246c5e integrates GitHub main at 7bcbe8f, including FEAT-026 tokens, native primitives, fonts and mobile styling, with the Neon flows.
 - Under Node 22, Solo Harness refreshed and verified FEAT-001 through FEAT-025 against local Postgres. FEAT-025-b2 passed nine frozen cases and 117 unit tests. Web builds without a configured editor API, web/mobile/Functions typechecks, the Neon Functions build and architecture checks passed.
 - Tests use dedicated loopback databases and ephemeral EdDSA sessions with a local JWKS server. Pure Reader contrast and writing-streak assertions were preserved.
 - Studio read failures surface an error, web sign-out uses Neon Auth, and sitemap data is loaded at request time.
-- Fresh native device review is pending. Two optional Android JavaScript exports stalled at Metro startup and were stopped. Native Neon Google sign-in remains open from the migration branch.
+- FEAT-025 is merged into main at `4dab7de`. FEAT-027 adds native system-browser Google sign-in through Neon's challenge/verifier protocol and the fixed `/auth/mobile` relay. The local Android auth, onboarding, editing, Reader, Library, Explore, comments and polls review is complete; [screenshots and Postgres evidence](reviews/feat-027/README.md) record the observed results.
+- Device review fixed Windows Metro hashing, Android selection/highlight persistence, Reader/status-bar colours, highlight contrast and comment action targets. The final 379-test regression, workspace typechecks, architecture checks and web build pass. Solo Harness must be refreshed after the review commit; real Google consent and iOS remain open.
 - Verification and resource changes were local. No hosted deployment was performed.
 
 
 The Stop hook rewrites the auto block below. Read it at session start; never @-import it.
+
+## FEAT-027 review
+
+- Local native OAuth used an explicitly labelled protocol contract, SecureStore and the real API handlers against dedicated Postgres. Browser cancellation, new-user onboarding, existing-user Home, sign-out and cold restart passed. This does not establish real Google identity verification.
+- Android created, renamed, edited and reopened two Journal pages with 16 words; Library state filters and Explore search/read-time filtering passed. Reader restored page two, bookmark and the `second` highlight at offsets 2–8; comments persisted and deleted, and poll votes cast, switched and withdrew.
+- A native hardware Backspace attempt left Reader text unchanged. The keyboard stays suppressed while Android selection works. Shared highlight fill/text pairs participate in the independent WCAG contrast checks.
+- The current native build is a local review artifact, using loopback APIs. Hosted Google consent needs the user's interactive account sign-in. No production deployment or billing change was made; the existing Firebase project remains on Spark.
 
 ## FEAT-004 review
 

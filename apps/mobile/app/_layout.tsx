@@ -1,7 +1,7 @@
 import "../global.css";
 import { useEffect } from "react";
 import { Stack, useRouter, useSegments } from "expo-router";
-import { ActivityIndicator, Pressable, Text, View, StyleSheet } from "react-native";
+import { ActivityIndicator, Pressable, StatusBar, Text, View, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { Fraunces_400Regular_Italic } from "@expo-google-fonts/fraunces/400Regular_Italic";
@@ -79,6 +79,7 @@ export default function RootLayout() {
   });
   return (
     <SafeAreaProvider>
+      <StatusBar barStyle="light-content" backgroundColor={palette.dark.bg} />
       <AuthProvider>
         <ToastProvider>
           <RootNavigator />

@@ -35,6 +35,10 @@ Sign in to Neon from Android and iOS through the system authentication browser. 
 - apps/mobile/app/(auth)/login.tsx
 - apps/mobile/app/(auth)/signup.tsx
 - apps/mobile/app/auth/google.tsx (planned)
+- apps/mobile/app/_layout.tsx
+- apps/mobile/app/read/[id].tsx
+- apps/mobile/components/reader/CommentsSheet.tsx
+- packages/config/tokens.ts
 - apps/mobile/.env.example
 - apps/mobile/metro.config.js
 - apps/mobile/package.json
@@ -42,7 +46,14 @@ Sign in to Neon from Android and iOS through the system authentication browser. 
 - apps/web/lib/auth/mobile-callback.ts
 - apps/web/app/auth/mobile/route.ts (planned)
 - docs/PHASES.md
+- docs/reviews/feat-027/** (planned)
 - tests/acceptance/feat-027-native-google.test.ts (planned)
 
 ## Open questions
 - Real Google consent needs an accessible trusted HTTPS callback. Do not mark hosted OAuth or iOS reviewed from local contract tests.
+
+## Device review fixes
+- Metro hashes imported modules lazily instead of eagerly hashing the whole shared pnpm store on Windows.
+- Android status-bar colours follow the app surface and Reader paper tone; comment actions and highlight removal controls have 44 dp targets.
+- Android Reader text stays controlled and immutable with the keyboard suppressed. Touch-down focuses selection, and the last selected range survives focus moving to the colour toolbar. Native review covers creation, reload, deletion and attempted keyboard modification.
+- Highlight fill/text pairs are shared tokens included in the existing independent contrast checks, so highlighted text remains legible on every paper tone.
