@@ -24,6 +24,8 @@ Run-checked on the Android emulator with a native development APK, dedicated loo
 
 Local review bundle SHA-256: `D02738099426D125F778D01D0FE14D0648F58FD4C09D4263C97778963E8F3608`.
 
+When changing `EXPO_PUBLIC_*` settings for a native review, unset `CI` before `expo export:embed --reset-cache`: the installed Expo 52 CLI explicitly disables the requested reset in CI mode. Inspect the embedded Auth URL as well as the bundle digest before installing a different environment. This caught a cached local configuration while preparing the managed-Neon Google check.
+
 ## Evidence
 
 [Postgres snapshot](postgres.json) records the synthetic profile, both page texts, bookmark, page-two progress, highlight offsets, remaining original comment and withdrawn vote.
