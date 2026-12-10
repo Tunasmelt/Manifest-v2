@@ -8,7 +8,7 @@
 - Tests use dedicated loopback databases and ephemeral EdDSA sessions with a local JWKS server. Pure Reader contrast and writing-streak assertions were preserved.
 - Studio read failures surface an error, web sign-out uses Neon Auth, and sitemap data is loaded at request time.
 - FEAT-025 is merged into main at `4dab7de`. FEAT-027 adds native system-browser Google sign-in through Neon's challenge/verifier protocol and the fixed `/auth/mobile` relay. The local Android auth, onboarding, editing, Reader, Library, Explore, comments and polls review is complete; [screenshots and Postgres evidence](reviews/feat-027/README.md) record the observed results.
-- Device review fixed Windows Metro hashing, Android selection/highlight persistence, Reader/status-bar colours, highlight contrast and comment action targets. The final 379-test regression, workspace typechecks, architecture checks and web build pass. Solo Harness must be refreshed after the review commit; real Google consent and iOS remain open.
+- Device review fixed Windows Metro hashing, Android selection/highlight persistence, Reader/status-bar colours, highlight contrast and comment action targets. The final 379-test regression, workspace typechecks, architecture checks and web build pass. Solo Harness verified `FEAT-027-b1` at `7be9cdd`: five frozen cases and 120 unit tests passed. Real Google consent and iOS remain open.
 - Verification and resource changes were local. No hosted deployment was performed.
 
 
@@ -188,37 +188,38 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Verification used local Postgres and the demo Firebase emulators with the existing migrations. Production stays on Firebase Spark.
 
 <!-- auto:start -->
-Updated: 2026-12-06T20:59:06.647Z
-Branch: feat/feat-025-remove-firebase · HEAD 7c59016
+Updated: 2026-12-10T17:28:14.000Z
+Branch: feat/feat-027-native-google-auth · HEAD 7be9cdd
 Last commits:
-- 7c59016 docs(FEAT-007..FEAT-024): step 15 test-only reopen notes for FEAT-025
-- 60d4645 docs(FEAT-003): ISS-2 port Security Rules tests to Neon API authorisation tests
-- 1e39b91 test(FEAT-025): red, Firebase removal checks (baseline b1)
+- 7be9cdd docs(FEAT-027): record native environment cache check
+- fdf26b7 fix(FEAT-027): complete Android review and reader selection
+- 9d24727 feat(FEAT-027): native Neon Google OAuth and fixed callback relay
 Features:
-- FEAT-001: accepted (baseline FEAT-001-b1)
-- FEAT-002: verified (baseline FEAT-002-b2)
-- FEAT-003: red-running (baseline FEAT-003-b2)
-- FEAT-004: verified (baseline FEAT-004-b5)
-- FEAT-005: verified (baseline FEAT-005-b3)
-- FEAT-006: verified (baseline FEAT-006-b2)
-- FEAT-007: verified (baseline FEAT-007-b2)
-- FEAT-008: verified (baseline FEAT-008-b3)
-- FEAT-009: verified (baseline FEAT-009-b2)
-- FEAT-010: verified (baseline FEAT-010-b2)
-- FEAT-011: verified (baseline FEAT-011-b2)
-- FEAT-012: verified (baseline FEAT-012-b2)
-- FEAT-013: verified (baseline FEAT-013-b2)
-- FEAT-014: verified (baseline FEAT-014-b1)
-- FEAT-015: verified (baseline FEAT-015-b2)
-- FEAT-016: verified (baseline FEAT-016-b2)
-- FEAT-017: verified (baseline FEAT-017-b2)
-- FEAT-018: accepted (baseline FEAT-018-b1)
-- FEAT-019: accepted (baseline FEAT-019-b1)
-- FEAT-020: accepted (baseline FEAT-020-b1)
-- FEAT-021: accepted (baseline FEAT-021-b1)
-- FEAT-022: accepted (baseline FEAT-022-b1)
-- FEAT-023: accepted (baseline FEAT-023-b1)
-- FEAT-024: accepted (baseline FEAT-024-b1)
-- FEAT-025: frozen (baseline FEAT-025-b1)
-Active run: FEAT-003-test-writer-05 (running)
+- FEAT-001: verified (baseline FEAT-001-b2)
+- FEAT-002: verified (baseline FEAT-002-b3)
+- FEAT-003: verified (baseline FEAT-003-b4)
+- FEAT-004: verified (baseline FEAT-004-b6)
+- FEAT-005: verified (baseline FEAT-005-b4)
+- FEAT-006: verified (baseline FEAT-006-b3)
+- FEAT-007: verified (baseline FEAT-007-b3)
+- FEAT-008: verified (baseline FEAT-008-b4)
+- FEAT-009: verified (baseline FEAT-009-b4)
+- FEAT-010: verified (baseline FEAT-010-b4)
+- FEAT-011: verified (baseline FEAT-011-b4)
+- FEAT-012: verified (baseline FEAT-012-b4)
+- FEAT-013: verified (baseline FEAT-013-b3)
+- FEAT-014: verified (baseline FEAT-014-b2)
+- FEAT-015: verified (baseline FEAT-015-b3)
+- FEAT-016: verified (baseline FEAT-016-b3)
+- FEAT-017: verified (baseline FEAT-017-b3)
+- FEAT-018: verified (baseline FEAT-018-b2)
+- FEAT-019: verified (baseline FEAT-019-b2)
+- FEAT-020: verified (baseline FEAT-020-b2)
+- FEAT-021: verified (baseline FEAT-021-b2)
+- FEAT-022: verified (baseline FEAT-022-b2)
+- FEAT-023: verified (baseline FEAT-023-b2)
+- FEAT-024: verified (baseline FEAT-024-b2)
+- FEAT-025: accepted (baseline FEAT-025-b2)
+- FEAT-027: verified (baseline FEAT-027-b1)
+Active run: FEAT-027-feature-dev-02 (returned)
 <!-- auto:end -->
