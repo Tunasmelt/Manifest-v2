@@ -20,6 +20,7 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Android created, renamed, edited and reopened two Journal pages with 16 words; Library state filters and Explore search/read-time filtering passed. Reader restored page two, bookmark and the `second` highlight at offsets 2–8; comments persisted and deleted, and poll votes cast, switched and withdrew.
 - A native hardware Backspace attempt left Reader text unchanged. The keyboard stays suppressed while Android selection works. Shared highlight fill/text pairs participate in the independent WCAG contrast checks.
 - The current native build is a local review artifact, using loopback APIs. Hosted Google consent needs the user's interactive account sign-in. No production deployment or billing change was made; the existing Firebase project remains on Spark.
+- A separate APK export with the managed Neon Auth URL reached the real ccounts.google.com sign-in page for Neon Auth after correcting emulator DNS. The browser is awaiting the user's private sign-in and consent; no successful hosted session exchange is claimed. App content continues to use dedicated local Postgres.
 
 ## FEAT-004 review
 
