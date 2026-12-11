@@ -54,7 +54,7 @@ export function textDraftStatus(draft: TextDraft, page?: Pick<Page, "content" | 
   return draft.baseUpdatedAt === page.updatedAt ? "ready" : "conflict";
 }
 
-function extractTextNode(node: unknown): string {
+export function extractTextNode(node: unknown): string {
   if (!node || typeof node !== "object") return "";
   const { type, text, content } = node as { type?: string; text?: string; content?: unknown[] };
   if (type === "hardBreak") return "\n";
@@ -63,7 +63,7 @@ function extractTextNode(node: unknown): string {
   return content.map(extractTextNode).join(type === "doc" ? "\n\n" : "");
 }
 
-function plainToTipTap(text: string): string {
+export function plainToTipTap(text: string): string {
   const paragraphs = text
     .split(/\n{2,}/)
     .map((paragraph) => paragraph.trim())

@@ -1,6 +1,9 @@
 # Handoff
 
-## Current state — 2026-12-10
+## Current state — 2026-12-12
+
+- FEAT-028 on `feat/feat-028-mobile-canvas` adds individual text, quote and highlight block editing, attribution/colour controls and block creation to the native canvas. It builds on the pushed FEAT-027 branch; neither branch has been merged into main.
+- Local Android review passed save/reopen, block preservation, page navigation, failed-save recovery after restart, stale-revision conflicts, explicit discard confirmation and text-editor refresh on return. The full regression passed 387 tests across 70 files, including web build and both app typechecks; architecture checks passed. [Review evidence](reviews/feat-028/README.md) and Postgres snapshots are synthetic and local. Final FEAT-028 Solo Harness status follows in the review section.
 
 - FEAT-025 removes the Firebase runtime, legacy adapters, Functions source, rules, project configuration and dependencies. Neon is the application backend.
 - Merge commit 4246c5e integrates GitHub main at 7bcbe8f, including FEAT-026 tokens, native primitives, fonts and mobile styling, with the Neon flows.
@@ -13,6 +16,13 @@
 
 
 The Stop hook rewrites the auto block below. Read it at session start; never @-import it.
+
+## FEAT-028 review
+
+- Five new assertion-red acceptance cases were recorded and frozen as `FEAT-028-b1`. The controller preserves later edits during acknowledgements, scopes durable drafts by author/document/page and rejects invalid or wrong-page acknowledgements.
+- Android changed text and quote bodies, attribution and highlight colour, and added a quote to page two. The original image zone and geometry stayed unchanged. Postgres holds two pages and 19 words after conflict resolution.
+- Removing the loopback API connection showed save failure and blocked page navigation. Force-stopping and reopening restored the draft, and saving after reconnection acknowledged it. A competing Postgres revision remained unchanged by the stale mobile save; keeping the local draft and explicitly discarding it were both reviewed.
+- Text-body editing replaces formatting only in the edited block, as stated in the sheet. Dragging, resizing, image editing and iOS remain outside this slice. FEAT-027 hosted Google consent remains open. No production deployment or billing changes were made.
 
 ## FEAT-027 review
 
