@@ -1,0 +1,8 @@
+{
+  "status": "complete",
+  "source": "https://api.osv.dev/v1/",
+  "scannedAt": "2026-12-12T23:54:03.732Z",
+  "lockfileSHA256": "45be386e2f03e3903f5c035f3e920cdc0cad1f77508ab95dca101eedd3fe8ea8",
+  "packageCount": 1442,
+  "affectedPackageCount": 0
+}

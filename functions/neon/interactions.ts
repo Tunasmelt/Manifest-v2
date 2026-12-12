@@ -184,6 +184,7 @@ export async function createPoll(pool: Pool, uid: Uid, input: CreatePollInput): 
   }
   const labels = input.options.map((label) => cleanText(label, 100, "Option"));
   const documentId = documentIdOf(input.documentId);
+  const afterPageId = input.afterPageId === undefined ? undefined : idOf(input.afterPageId, "Invalid poll page ID.", "invalid");
   return transaction(pool, async (client) => {
     const document = await documentOf(client, documentId, "for update");
     if (document.owner_id !== user) throw new DbError("Only the document author can add a poll.", "forbidden");
@@ -191,6 +192,9 @@ export async function createPoll(pool: Pool, uid: Uid, input: CreatePollInput): 
       "select id from manifest_editor.pages where document_id = $1 and position = $2", [documentId, input.afterPageIndex],
     );
     if (!rows[0]) throw new DbError("Page not found.", "not-found");
+    if (afterPageId !== undefined && rows[0].id !== afterPageId) {
+      throw new DbError("Page order changed. Choose the poll page again.", "conflict");
+    }
     const id = randomUUID();
     await client.query(
       "insert into manifest_editor.polls (id, document_id, page_id, question) values ($1, $2, $3, $4)",

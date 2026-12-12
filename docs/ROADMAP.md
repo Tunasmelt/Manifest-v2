@@ -1,6 +1,6 @@
 # Manifest — remaining feature slices
 
-Planned on 2026-12-12 from the project review. FEAT-029 is accepted; [browser evidence](reviews/feat-029/README.md) records the observed flows. FEAT-030 local quality work, warning dispositions, audit findings and remaining CI/harness obligations are tracked in [its review](reviews/feat-030/README.md) and [HANDOFF.md](HANDOFF.md). FEAT-031–044 remain planned and reserve IDs here. Create each remaining `docs/features/FEAT-NNN.md`, agree its interfaces and paths, and run `harness analyze` before its Solo Harness brief. Reserving an ID does not create a harness baseline or establish acceptance.
+Planned on 2026-12-12 from the project review. FEAT-029 is accepted; [browser evidence](reviews/feat-029/README.md) records the observed flows. FEAT-030 CI/dependency remediation passes; historical warning/harness follow-ups remain in [its review](reviews/feat-030/README.md). FEAT-031 polls/focus mode is implemented and locally reviewed in [its review](reviews/feat-031/README.md); [HANDOFF.md](HANDOFF.md) records the final gate. FEAT-032–044 remain planned and reserve IDs here. Create each remaining `docs/features/FEAT-NNN.md`, agree its interfaces and paths, and run `harness analyze` before its Solo Harness brief. Reserving an ID does not create a harness baseline or establish acceptance.
 
 ## Baseline at the project review, before FEAT-029
 

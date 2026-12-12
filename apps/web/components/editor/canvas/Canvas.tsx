@@ -281,6 +281,7 @@ export function Canvas({ format, typographyPreset, documentId }: Props) {
               className="relative shrink-0"
               style={{
                 background:   "#FAFAF8",
+                color:        "#1C1815",
                 borderRadius: 2,
                 boxShadow:    "0 20px 60px rgba(0,0,0,0.6)",
                 width:        `min(calc((100vw - 460px) * ${zoomFactor}), ${860 * zoomFactor}px)`,

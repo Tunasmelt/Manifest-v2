@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 
 function interactionError(error: unknown) {
   if (!(error instanceof DbError)) throw error;
-  const status = error.kind === "forbidden" ? 403 : error.kind === "not-found" ? 404 : error.kind === "invalid" ? 400
+  const status = error.kind === "forbidden" ? 403 : error.kind === "not-found" ? 404 : error.kind === "invalid" ? 400 : error.kind === "conflict" ? 409
     : error.kind === "network" ? 503 : 500;
   return NextResponse.json({ error: error.message }, { status });
 }
@@ -39,14 +39,14 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   if (!(await currentAccount().catch(() => null))) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
 
-  let body: { documentId?: string; question?: string; afterPageIndex?: number; options?: string[] };
+  let body: { documentId?: string; question?: string; afterPageIndex?: number; afterPageId?: string; options?: string[] };
   try {
     body = (await request.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const { documentId, question, afterPageIndex = 0, options } = body ?? {};
+  const { documentId, question, afterPageIndex = 0, afterPageId, options } = body ?? {};
 
   if (typeof documentId !== "string" || !documentId || typeof question !== "string" || !question.trim()) {
     return NextResponse.json({ error: "documentId and question required" }, { status: 400 });
@@ -60,9 +60,12 @@ export async function POST(request: NextRequest) {
   if (!Number.isInteger(afterPageIndex) || afterPageIndex < 0) {
     return NextResponse.json({ error: "afterPageIndex must be a non-negative integer" }, { status: 400 });
   }
+  if (afterPageId !== undefined && (typeof afterPageId !== "string" || !afterPageId)) {
+    return NextResponse.json({ error: "afterPageId must be a page ID" }, { status: 400 });
+  }
 
   try {
-    const poll = await webNeonInteract({ kind: "createPoll", documentId, question, afterPageIndex, options });
+    const poll = await webNeonInteract({ kind: "createPoll", documentId, question, afterPageIndex, ...(afterPageId !== undefined && { afterPageId }), options });
     return NextResponse.json({ pollId: poll.id }, { status: 201 });
   } catch (error) {
     return interactionError(error);
