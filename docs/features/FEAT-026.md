@@ -29,7 +29,8 @@ Turn DESIGN.md into design tokens in `packages/config` and shared native primiti
 - `@manifest/ui` exports the REQ-122 primitives from `.native.tsx` files. Primitives use React Native styles from the tokens so they render without the app's Tailwind content scan.
 
 ## Running acceptance tests
-- Pure module test: it reads no emulator data. The root Vitest global setup still starts the emulators.
+- Pure module test: it reads no database data. Following ADR-008, the root Vitest global setup checks dedicated loopback Postgres; it no longer starts Firebase emulators.
+- The merged token tests have regression evidence, but no recorded local Solo Harness red baseline. See [FEAT-030 reconciliation](../reviews/feat-030/README.md). Android primitive touch-target coverage and complete screen/iOS review remain FEAT-041 obligations; prior screenshots do not prove every acceptance line.
 
 ## Issues
 

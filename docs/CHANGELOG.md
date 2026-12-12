@@ -238,3 +238,9 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 
 - Removed the Neon editor onboarding bypass; preserved safe return paths through login, signup, username and interests. Profile failures now expose a retryable response and onboarding retry.
 - Four frozen assertion-red cases, three focused unit cases and a local browser/Postgres review cover onboarding, reload, document persistence and returning-account routes. Full regression passed 394 tests across 72 files; scoped web lint, architecture and lockfile checks passed. Solo Harness accepted `741ceaf` against `FEAT-029-b1`, with four frozen cases and 126 unit tests passing and none skipped or missing. Production unchanged.
+
+## 2026-12-13 — FEAT-030 quality gates and reconciliation
+
+- Fixed Reader captured mutation and canvas apostrophe lint errors without rule changes. Added bounded exact-version OSV scanning with fail-closed HTTP/format/deadline handling and CLI status codes. No dependency or lockfile changes.
+- Full regression passed 401 tests across 74 files; workspace lint/typechecks, architecture, lockfile checks, web/Functions builds and Android JavaScript export passed. Warning inventory assigns follow-ups to all 61 warnings.
+- OSV completed coverage of 1,452 locked versions: 151 advisory IDs across 43 affected versions. Findings remain open for remediation; no clean security gate is claimed. Added clean-checkout commands and an owner-installable CI workflow draft. Hosted CI and accepted-state/FEAT-026 harness limitations remain explicit. Production unchanged; final gate refresh is recorded in HANDOFF.

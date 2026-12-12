@@ -84,10 +84,11 @@ One meaning per term. Code, tests, tickets and docs use these words and no synon
 - FEAT-027 Native Neon Google sign-in (see docs/features/FEAT-027.md)
 - FEAT-028 Mobile canvas editing (see docs/features/FEAT-028.md)
 - FEAT-029 Web onboarding and route restoration — implemented and locally reviewed; final gate recorded in HANDOFF (see docs/features/FEAT-029.md)
+- FEAT-030 Quality gates and harness reconciliation — local implementation and evidence tracked in HANDOFF; hosted CI remains open (see docs/features/FEAT-030.md)
 
 ## Planned continuation
 
-The post-FEAT-028 review is tracked in [ROADMAP.md](ROADMAP.md) and [PHASES.md](PHASES.md). FEAT-030–044 are reserved slices for quality gates, web editor wiring, hosted verification, mobile feature parity, accessibility, public documentation, operational recovery and signed releases. Their feature specs and Solo Harness baselines are created when each slice starts; a roadmap entry is not evidence of implementation or acceptance.
+The post-FEAT-028 review is tracked in [ROADMAP.md](ROADMAP.md) and [PHASES.md](PHASES.md). FEAT-031–044 are reserved slices for web editor wiring, hosted verification, mobile feature parity, accessibility, public documentation, operational recovery and signed releases. Their feature specs and Solo Harness baselines are created when each slice starts; a roadmap entry is not evidence of implementation or acceptance.
 
 ## Non-goals
 - AI-generated content or AI writing assistance of any kind.
