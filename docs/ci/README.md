@@ -8,7 +8,7 @@ corepack prepare pnpm@9.15.0 --activate
 pnpm install --frozen-lockfile
 ```
 
-Start a disposable Postgres 16 instance bound only to loopback. These are synthetic test credentials, used by the existing test setup. Tests create their own databases, apply migrations, and rebuild schemas; never point them at application data.
+Start a disposable Postgres 16 instance bound only to loopback. These are synthetic test credentials, used by the existing test setup. The bootstrap creates databases required by older suites; tests apply migrations and rebuild schemas. Never point them at application data.
 
 ```sh
 docker run --name manifest-quality-postgres --detach \
@@ -27,6 +27,7 @@ pnpm typecheck
 pnpm check:architecture
 pnpm check:lockfile
 pnpm install --frozen-lockfile
+node scripts/setup-test-databases.mjs
 pnpm test
 pnpm build
 EXPO_NO_DOTENV=1 pnpm --filter mobile exec expo export --platform android --output-dir "$PWD/dist/mobile"

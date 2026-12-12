@@ -39,6 +39,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm check:architecture
       - run: pnpm check:lockfile
+      - run: node scripts/setup-test-databases.mjs
       - run: pnpm test
       - run: pnpm build
       - run: pnpm --filter mobile exec expo export --platform android --output-dir "$RUNNER_TEMP/manifest-android"
