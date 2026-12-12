@@ -2,7 +2,7 @@
 
 ## Current state — 2026-12-12
 
-- FEAT-029 on `feat/feat-029-web-onboarding` removes the web onboarding bypass, preserves safe destinations through auth and onboarding, and exposes retryable profile failures. Four assertion-red cases were recorded and frozen as `FEAT-029-b1`. Local browser review passed new-account onboarding, saved-editor restoration, reload and failure recovery against actual Neon handlers and dedicated Postgres. The full regression passed 394 tests across 72 files, including the web build and app typechecks; scoped web lint, architecture and lockfile checks passed. [Review evidence](reviews/feat-029/README.md). Final Solo Harness verification is pending the candidate commit. Production is unchanged; no merge is requested.
+- FEAT-029 on `feat/feat-029-web-onboarding` removes the web onboarding bypass, preserves safe destinations through auth and onboarding, and exposes retryable profile failures. Four assertion-red cases were recorded and frozen as `FEAT-029-b1`. Local browser review passed new-account onboarding, saved-editor restoration, reload and failure recovery against actual Neon handlers and dedicated Postgres. The full regression passed 394 tests across 72 files, including the web build and app typechecks; scoped web lint, architecture and lockfile checks passed. [Review evidence](reviews/feat-029/README.md). Solo Harness accepted source `741ceaf` against `FEAT-029-b1`: four frozen cases and all 126 unit tests passed, with none missing or skipped. Production is unchanged; no merge is requested.
 - [ROADMAP.md](ROADMAP.md) and PHASES retain FEAT-030–044 as planned work. FEAT-030 quality gates and harness reconciliation is next; prior feature gates are historical evidence, not automatically fresh against this candidate.
 
 - FEAT-028 on `feat/feat-028-mobile-canvas` adds individual text, quote and highlight block editing, attribution/colour controls and block creation to the native canvas. It builds on the pushed FEAT-027 branch; neither branch has been merged into main.
@@ -204,12 +204,12 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Verification used local Postgres and the demo Firebase emulators with the existing migrations. Production stays on Firebase Spark.
 
 <!-- auto:start -->
-Updated: 2026-12-12T10:12:01.261Z
-Branch: feat/feat-028-mobile-canvas · HEAD c5a74cd
+Updated: 2026-12-12T10:53:38.952Z
+Branch: feat/feat-029-web-onboarding · HEAD 741ceaf
 Last commits:
-- c5a74cd feat(FEAT-028): edit and recover native canvas blocks
-- 6ac918a test(FEAT-028): freeze mobile canvas editing behavior
-- 1759857 docs(FEAT-027): normalize Google hostname in handoff
+- 741ceaf fix(FEAT-029): restore onboarding and safe web destinations
+- 02d3b80 test(FEAT-029): freeze web onboarding and route restoration cases
+- d4559c6 docs: plan FEAT-029 through FEAT-044 from project review
 Features:
 - FEAT-001: verified (baseline FEAT-001-b2)
 - FEAT-002: verified (baseline FEAT-002-b3)
@@ -238,5 +238,6 @@ Features:
 - FEAT-025: accepted (baseline FEAT-025-b2)
 - FEAT-027: verified (baseline FEAT-027-b1)
 - FEAT-028: accepted (baseline FEAT-028-b1)
-Active run: FEAT-028-feature-dev-02 (returned)
+- FEAT-029: accepted (baseline FEAT-029-b1)
+Active run: FEAT-029-feature-dev-02 (returned)
 <!-- auto:end -->

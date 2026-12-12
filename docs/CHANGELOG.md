@@ -237,4 +237,4 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 ## 2026-12-12 — FEAT-029 web onboarding and route restoration
 
 - Removed the Neon editor onboarding bypass; preserved safe return paths through login, signup, username and interests. Profile failures now expose a retryable response and onboarding retry.
-- Four frozen assertion-red cases, three focused unit cases and a local browser/Postgres review cover onboarding, reload, document persistence and returning-account routes. Full regression passed 394 tests across 72 files; scoped web lint, architecture and lockfile checks passed. Final harness acceptance is recorded in HANDOFF. Production unchanged.
+- Four frozen assertion-red cases, three focused unit cases and a local browser/Postgres review cover onboarding, reload, document persistence and returning-account routes. Full regression passed 394 tests across 72 files; scoped web lint, architecture and lockfile checks passed. Solo Harness accepted `741ceaf` against `FEAT-029-b1`, with four frozen cases and 126 unit tests passing and none skipped or missing. Production unchanged.
