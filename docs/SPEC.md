@@ -83,7 +83,7 @@ One meaning per term. Code, tests, tickets and docs use these words and no synon
 - FEAT-026 Design system and mobile restyle (see docs/features/FEAT-026.md)
 - FEAT-027 Native Neon Google sign-in (see docs/features/FEAT-027.md)
 - FEAT-028 Mobile canvas editing (see docs/features/FEAT-028.md)
-- FEAT-029 Web onboarding and route restoration — planned (see docs/features/FEAT-029.md)
+- FEAT-029 Web onboarding and route restoration — implemented and locally reviewed; final gate recorded in HANDOFF (see docs/features/FEAT-029.md)
 
 ## Planned continuation
 

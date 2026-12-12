@@ -21,6 +21,7 @@ Remove the preview-era routing bypass so a new Neon account can finish username 
 ## Agreed interfaces
 - Reuse apps/web/lib/auth-navigation.ts sanitiseNext, onboardingPath and signedInCallbackURL. MANIFEST_NEON_EDITOR_URL is an API endpoint setting, not a preview-mode or onboarding bypass switch.
 - Keep apps/web/middleware.ts and the app/editor layouts consistent with the profile API. Default user_ usernames require username onboarding; missing interests require interests onboarding. Completed steps retain the safe next destination.
+- Sign-in/sign-up page crosslinks retain the sanitized next destination. This is part of route restoration, not a new authentication flow.
 - Test the existing middleware using NextRequest and real locally signed Bearer sessions/JWKS plus the profile HTTP API against dedicated Postgres. No new routing layer or stub is needed: each mapped test must exercise the relevant currently broken case and preserve the adjacent safety checks.
 - sanitiseNext preserves ordinary internal destinations and their query strings, rejects external/control-character/backslash inputs and canonical auth/onboarding/API destinations (including dot-segment spellings), and falls back to /explore. It must not permit a completed onboarding step to redirect to itself.
 - Protected-route profile lookup failures return a recoverable 503 with no-store and Retry-After; do not redirect to success or leak upstream details. Username onboarding distinguishes a failed read from a profile still being prepared, keeping a retry entry. Public/API/auth paths retain their existing access policy.
@@ -34,14 +35,16 @@ Remove the preview-era routing bypass so a new Neon account can finish username 
 - apps/web/lib/server/auth.ts
 - apps/web/app/(app)/layout.tsx
 - apps/web/app/(editor)/layout.tsx
+- apps/web/app/(auth)/login/page.tsx
+- apps/web/app/(auth)/signup/page.tsx
 - apps/web/app/onboarding/username/page.tsx
 - apps/web/app/onboarding/interests/page.tsx
 - apps/web/components/auth/LoginForm.tsx
 - apps/web/components/auth/SignUpForm.tsx
 - apps/web/components/auth/UsernameForm.tsx
 - apps/web/components/auth/InterestsPicker.tsx
-- tests/acceptance/feat-029-web-onboarding.test.ts (planned)
-- docs/reviews/feat-029/README.md (planned)
+- tests/acceptance/feat-029-web-onboarding.test.ts
+- docs/reviews/feat-029/README.md
 
 ## Open questions
 - none

@@ -1,8 +1,8 @@
 # Manifest — remaining feature slices
 
-Planned on 2026-12-12 from the project review. All entries below are planned, not implemented or verified. FEAT-029 has a draft feature spec; FEAT-030–044 reserve IDs here. Create each remaining `docs/features/FEAT-NNN.md`, agree its interfaces and paths, and run `harness analyze` before its Solo Harness brief. Reserving an ID does not create a harness baseline or establish acceptance.
+Planned on 2026-12-12 from the project review. FEAT-029 is implemented and locally reviewed; [HANDOFF.md](HANDOFF.md) records its final gate and [browser evidence](reviews/feat-029/README.md) records the observed flows. FEAT-030–044 remain planned and reserve IDs here. Create each remaining `docs/features/FEAT-NNN.md`, agree its interfaces and paths, and run `harness analyze` before its Solo Harness brief. Reserving an ID does not create a harness baseline or establish acceptance.
 
-## Current baseline
+## Baseline at the project review, before FEAT-029
 
 - GitHub main is `4dab7de`, including the Neon migration and FEAT-026 design integration. Pushed FEAT-028 branch `b871bb8` includes FEAT-027; both remain unmerged.
 - Latest full regression: 387 tests across 70 files passed. FEAT-028 was accepted against five frozen checks and 123 unit tests. Workspace typechecks, Functions build, architecture and lockfile checks passed during the review.

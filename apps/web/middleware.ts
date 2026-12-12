@@ -31,17 +31,16 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(sanitiseNext(request.nextUrl.searchParams.get("next")), request.url));
   }
 
-  if (process.env.MANIFEST_NEON_EDITOR_URL) {
-    if (pathname === "/create" || includesPath(pathname, "/editor")) return NextResponse.next();
-    if (isOnboarding) {
-      const next = sanitiseNext(request.nextUrl.searchParams.get("next"));
-      const target = next === "/create" || includesPath(next, "/editor") ? next : "/create";
-      return NextResponse.redirect(new URL(target, request.url));
-    }
-  }
-
   if (!isPublic && !isOnboarding && !includesPath(pathname, "/api")) {
-    const profile = await profileForAccount(account);
+    let profile: Awaited<ReturnType<typeof profileForAccount>>;
+    try {
+      profile = await profileForAccount(account);
+    } catch {
+      return NextResponse.json({ error: "Your profile could not be loaded. Please try again." }, {
+        status: 503,
+        headers: { "cache-control": "no-store", "retry-after": "5" },
+      });
+    }
     if (!profile || profile.username.startsWith("user_")) {
       return NextResponse.redirect(new URL(onboardingPath("username", pathname + search), request.url));
     }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { sanitiseNext } from "@/lib/auth-navigation";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -7,6 +8,7 @@ type Props = { searchParams: Promise<{ next?: string; error?: string }> };
 
 export default async function LoginPage({ searchParams }: Props) {
   const { next, error } = await searchParams;
+  const destination = sanitiseNext(next);
 
   return (
     <div>
@@ -14,7 +16,7 @@ export default async function LoginPage({ searchParams }: Props) {
         <h1 className="text-2xl font-medium text-paper">Welcome back</h1>
         <p className="mt-1.5 text-sm text-paper-muted">
           Don&apos;t have an account?{" "}
-          <a href="/signup" className="text-paper-dim underline hover:text-paper transition-colors">
+          <a href={`/signup?${new URLSearchParams({ next: destination })}`} className="text-paper-dim underline hover:text-paper transition-colors">
             Sign up
           </a>
         </p>
@@ -26,7 +28,7 @@ export default async function LoginPage({ searchParams }: Props) {
         </p>
       )}
 
-      <LoginForm next={next} />
+      <LoginForm next={destination} />
     </div>
   );
 }

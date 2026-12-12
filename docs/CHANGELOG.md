@@ -233,3 +233,8 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Added ROADMAP with FEAT-029–044, dependencies, completion evidence and coverage for every main project-review finding.
 - Added a draft FEAT-029 web onboarding spec. Reserved FEAT-030–044 in the roadmap; their specs and harness baselines are created when work starts.
 - Reconciled PHASES/SPEC wording for native canvas continuation and the distinction between code merged to main and actual deployment. No app code, harness state, hosted resources or billing changed.
+
+## 2026-12-12 — FEAT-029 web onboarding and route restoration
+
+- Removed the Neon editor onboarding bypass; preserved safe return paths through login, signup, username and interests. Profile failures now expose a retryable response and onboarding retry.
+- Four frozen assertion-red cases, three focused unit cases and a local browser/Postgres review cover onboarding, reload, document persistence and returning-account routes. Full regression passed 394 tests across 72 files; scoped web lint, architecture and lockfile checks passed. Final harness acceptance is recorded in HANDOFF. Production unchanged.
