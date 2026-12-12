@@ -2,6 +2,8 @@
 
 ## Current state — 2026-12-12
 
+- The project review is now mapped to planned FEAT-029–044 in [ROADMAP.md](ROADMAP.md) and PHASES. Next slice is the draft [FEAT-029 web onboarding spec](features/FEAT-029.md), followed by quality gates and web editor wiring. These are planning documents only: no new worker, red baseline, implementation, merge or hosted change has started. Earlier green evidence describes the pre-plan source commit; do not claim new harness freshness from a documentation update.
+
 - FEAT-028 on `feat/feat-028-mobile-canvas` adds individual text, quote and highlight block editing, attribution/colour controls and block creation to the native canvas. It builds on the pushed FEAT-027 branch; neither branch has been merged into main.
 - Local Android review passed save/reopen, block preservation, page navigation, failed-save recovery after restart, stale-revision conflicts, explicit discard confirmation and text-editor refresh on return. The full regression passed 387 tests across 70 files, including web build and both app typechecks; architecture checks passed. [Review evidence](reviews/feat-028/README.md) and Postgres snapshots are synthetic and local. Solo Harness accepted `FEAT-028-b1` at `c5a74cd`, with five frozen cases and 123 unit tests passing.
 

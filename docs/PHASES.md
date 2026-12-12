@@ -15,7 +15,7 @@
   5. (done) FEAT-006 Image and avatar upload to Object Storage
   6. (done) FEAT-005 Remaining document and page behaviour: format, image zones, mobile canvas preview
   7. (done, no code change) FEAT-015, FEAT-016 Page recovery against Postgres revisions; web and mobile already replay through the Neon editor since FEAT-017
-  8. (done, deployed to `main`; REQ-030.b browser review open) FEAT-007 Publish pipeline with a Neon schedule trigger
+  8. (code merged to GitHub main; REQ-030.b browser review open) FEAT-007 Publish pipeline with a Neon schedule trigger. Hosted trigger configuration and observed delivery are separate checks.
   9. (done, migration on `main`) FEAT-008 Draft links and collaborators
   10. (done, migration on `main`) FEAT-009 Reader, highlights, bookmarks
   11. (done, migration on `main`) FEAT-010 Explore with Postgres full-text search, follows, collections
@@ -26,4 +26,18 @@
 - Design system — FEAT-026 merged from main into the Neon migration branch, preserving the tokens, native primitives, fonts and mobile screen styles.
 - Native authentication and mobile review — FEAT-027 adds system-browser Google OAuth through Neon's challenge/verifier protocol, a fixed HTTPS callback relay and SecureStore session restoration. Android review uses dedicated local Postgres; hosted Google consent and iOS require separate evidence.
 - Mobile canvas editing — FEAT-028 edits individual text, quote and highlight blocks through the existing Neon save route, preserving images and geometry. Local drafts are scoped to author/document/page, and stale revisions require explicit resolution. Dragging, resizing and image editing remain later work.
-- Later (not specified yet): offline navigation, notifications, ePub export, soundscapes, discover-similar, mobile canvas editor steps 2–5, Expo 54 upgrade (Next 16 done under ADR-009)
+
+## Remaining slices — planned on 2026-12-12
+
+The project review found integration and release gaps after FEAT-028. [ROADMAP.md](ROADMAP.md) defines dependencies, completion evidence, the findings-to-feature mapping and deployment boundaries. Only FEAT-029 has a draft feature spec; FEAT-030–044 are reserved roadmap IDs, not implemented features or harness baselines.
+
+| Phase | Order | Slices |
+| --- | --- | --- |
+| 9 — Release blockers | First | FEAT-029 web onboarding; FEAT-030 lint/dependency/CI quality gates and harness reconciliation; FEAT-031 web poll creation and focus mode |
+| 10 — Hosted verification | After the blocker fixes | FEAT-032 hosted Neon APIs and HTTPS review environment; FEAT-033 real Google/email authentication and session return |
+| 11 — Mobile feature parity | Local work can proceed after FEAT-030; hosted proof waits for Phase 10 | FEAT-034 publication; FEAT-035 draft links/collaborators; FEAT-036 public profiles/follows/collections; FEAT-037 anthologies; FEAT-038 dashboard; FEAT-039 canvas image zones; FEAT-040 canvas movement/resizing |
+| 12 — Release readiness | After the relevant product slices | FEAT-041 iOS/Android/web accessibility and device review; FEAT-042 public pages and setup/release documentation; FEAT-043 operational recovery/health/logs; FEAT-044 reproducible signed mobile releases |
+
+Merging pushed branches is an integration milestone, not proof of deployment. The review recorded GitHub main at `4dab7de` and the pushed FEAT-028 branch at `b871bb8`, including FEAT-027. This plan performs no merge, deployment or billing change. Keep the existing Firebase project on Spark.
+
+- Later backlog outside these release slices: full offline navigation, notifications, ePub export, soundscapes, discover-similar and framework upgrades. Remaining canvas work is now tracked explicitly in FEAT-039/040. Any framework upgrade still needs its own scoped decision; Next 16 is already done under ADR-009.

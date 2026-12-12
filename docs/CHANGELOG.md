@@ -228,3 +228,8 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Added author/document/page-scoped local canvas drafts, revision-safe single-flight saves, retry controls and explicit conflict discard confirmation. The text editor flushes before opening the canvas and refreshes on return.
 - Android review covered block saves, new blocks, page switching, failed-save recovery after restart, conflicts without overwriting the server, discard confirmation and return to the text editor. Evidence lives in `docs/reviews/feat-028`.
 - The regression passed 387 tests across 70 files, including web build and app typechecks. Architecture checks passed. Production was not deployed or reconfigured; Firebase Spark remains unchanged.
+
+## 2026-12-12 — Remaining feature plan
+- Added ROADMAP with FEAT-029–044, dependencies, completion evidence and coverage for every main project-review finding.
+- Added a draft FEAT-029 web onboarding spec. Reserved FEAT-030–044 in the roadmap; their specs and harness baselines are created when work starts.
+- Reconciled PHASES/SPEC wording for native canvas continuation and the distinction between code merged to main and actual deployment. No app code, harness state, hosted resources or billing changed.
