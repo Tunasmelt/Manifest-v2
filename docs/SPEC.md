@@ -84,7 +84,7 @@ One meaning per term. Code, tests, tickets and docs use these words and no synon
 - FEAT-027 Native Neon Google sign-in (see docs/features/FEAT-027.md)
 - FEAT-028 Mobile canvas editing (see docs/features/FEAT-028.md)
 - FEAT-029 Web onboarding and route restoration — implemented and locally reviewed; final gate recorded in HANDOFF (see docs/features/FEAT-029.md)
-- FEAT-030 Quality gates and harness reconciliation — local implementation and evidence tracked in HANDOFF; hosted CI remains open (see docs/features/FEAT-030.md)
+- FEAT-030 Quality gates and harness reconciliation — hosted CI and dependency remediation verified; historical harness and warning follow-ups tracked in HANDOFF (see docs/features/FEAT-030.md)
 
 ## Planned continuation
 

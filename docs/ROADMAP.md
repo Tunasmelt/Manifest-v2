@@ -41,6 +41,8 @@ Remove the preview-era middleware bypass now that Neon is the application backen
 
 ### FEAT-030 — Quality gates and harness reconciliation
 
+CI installation and dependency remediation now pass [hosted verification](reviews/feat-030/ci-follow-up.md), with 406 tests and zero known audit findings. The warning follow-ups and historical mixed-ending/accepted-state harness reconciliation remain open; CI success does not close those separate obligations.
+
 - Fix the Reader lint error and the canvas sheet apostrophe error without disabling the relevant rules merely to obtain a pass. Triage the 61 existing warnings separately from errors; either resolve a warning or record its bounded follow-up.
 - Make dependency auditing complete with bounded resource use. Record advisory results and disposition; an audit crash cannot count as a clean result. Preserve the lockfile unless a reviewed dependency change is needed.
 - Reconcile FEAT-026 evidence from the merged design work. Refresh existing feature gates on a stable release candidate through supported harness commands; stale content hashes are not proof of failing behaviour. Never edit harness state/configuration or frozen tests to manufacture a pass.
