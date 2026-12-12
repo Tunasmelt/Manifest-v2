@@ -3,7 +3,7 @@
 ## Current state — 2026-12-13
 
 - FEAT-031 on `feat/feat-031-web-polls-focus` exposes owner poll creation and a persistent focus frame around the existing editor. Polls retain page IDs through reorder and reject stale ID/index pairs transactionally. Browser review passed real typing, focus entry/Escape/button exit, keyboard restoration, failed poll retry, retained failed edits, save/reload and public Reader reopening. The actual Next route returned 409/400/401 for stale/malformed/signed-out requests without extra writes. [Evidence](reviews/feat-031/README.md).
-- Browser review fixed duplicate ProseMirror model versions that broke literal typing, and light text on the light canvas. Final full regression passed 412 tests across 78 files; scoped lint, architecture and Functions types/build passed. Exact-version audit: 1,442 versions, zero findings. Final Solo Harness verification awaits the clean candidate commit. Production unchanged; no merge/deployment requested. FEAT-032 is the next roadmap slice, with any hosted work requiring a named non-production environment.
+- Browser review fixed duplicate ProseMirror model versions that broke literal typing, and light text on the light canvas. Final full regression passed 412 tests across 78 files; scoped lint, architecture, lockfile gate and Functions types/build passed. Exact-version audit: 1,442 versions, zero findings. Solo Harness accepted source `38472cf` against `FEAT-031-b1`: four frozen cases and all 136 unit tests passed, none skipped or missing. Production unchanged; no merge/deployment requested. FEAT-032 is the next roadmap slice, with any hosted work requiring a named non-production environment.
 
 - The owner authorized CI installation and failure repairs. The active `.github/workflows/quality.yml` passed [hosted run 49037649081](https://github.com/Tunasmelt/Manifest-v2/actions/runs/49037649081) at source `c75a0d7`: frozen install, lint, typechecks, architecture, lockfile gate, clean-Postgres bootstrap, **406 tests across 75 files**, web/Functions builds, Android export and strict audit all passed. [Failure history, repairs and evidence](reviews/feat-030/ci-follow-up.md).
 - FEAT-030-S1/S2 affected versions are remediated through reviewed scoped overrides, Turbo/Zod upgrades and four small compatibility patches. The downloaded hosted audit reports **1,437 locked versions, zero findings**, matching the local lockfile hash. The original 151-ID inventory remains historical evidence. No audit failures are suppressed. The 61 lint warnings retain their bounded follow-ups; old baseline and device limitations remain separate obligations.
@@ -227,12 +227,12 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Verification used local Postgres and the demo Firebase emulators with the existing migrations. Production stays on Firebase Spark.
 
 <!-- auto:start -->
-Updated: 2026-12-12T23:05:32.221Z
-Branch: feat/feat-030-quality-gates · HEAD c75a0d7
+Updated: 2026-12-12T23:57:35.298Z
+Branch: feat/feat-031-web-polls-focus · HEAD 38472cf
 Last commits:
+- 38472cf feat(FEAT-031): wire web polls and persistent focus editing
+- 3b6f650 docs: record successful hosted CI and dependency remediation
 - c75a0d7 fix(ci): remediate dependency advisories with tested compatibility patches
-- f06866d fix(ci): bootstrap integration databases on clean runners
-- 177e18b ci: install Manifest quality workflow
 Features:
 - FEAT-001: verified (baseline FEAT-001-b2)
 - FEAT-002: verified (baseline FEAT-002-b3)
@@ -263,5 +263,6 @@ Features:
 - FEAT-028: accepted (baseline FEAT-028-b1)
 - FEAT-029: accepted (baseline FEAT-029-b1)
 - FEAT-030: accepted (baseline FEAT-030-b1)
-Active run: FEAT-030-feature-dev-02 (returned)
+- FEAT-031: accepted (baseline FEAT-031-b1)
+Active run: FEAT-031-feature-dev-02 (returned)
 <!-- auto:end -->
