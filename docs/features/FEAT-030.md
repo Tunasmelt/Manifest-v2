@@ -28,8 +28,10 @@ Repair the two mobile lint errors, finish a bounded lockfile vulnerability scan,
 - Audit all locked npm entries including development and optional/platform packages; do not claim a production-only reachability analysis. Preserve dependencies in this slice and assign identified upgrades to a concrete follow-up.
 - Use existing harness CLI transitions only. Existing accepted states cannot be re-verified by this CLI without a red reopen; document the limitation rather than inventing failing tests or changing state. FEAT-026's already-green frozen tests are regression evidence, not a newly recorded red baseline. Refresh states that support verify on the stable candidate.
 - No worker may edit .github, harness/config/hooks, frozen tests or tests/support. Prepare docs/ci/quality.yml for owner installation; a draft and local run do not establish hosted CI success.
+- Pin the current runner/support CRLF bytes in .gitattributes (acceptance remains LF) so fresh checkouts preserve FEAT-027+ hashes. Older mixed-ending baselines are incompatible: preflight them, report stale, and do not rewrite guarded content or rebaseline without the required lifecycle confirmation.
 
 ## Paths
+- .gitattributes
 - apps/mobile/app/read/[id].tsx
 - apps/mobile/components/editor/canvas/CanvasBlockSheet.tsx
 - scripts/audit-dependencies.mjs

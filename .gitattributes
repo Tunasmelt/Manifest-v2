@@ -1,2 +1,6 @@
 # Frozen acceptance tests are hashed by Solo Harness byte-for-byte; keep LF on every platform.
 tests/acceptance/**/*.ts text eol=lf
+# Current FEAT-027+ frozen runner/support snapshots use CRLF. Pin their bytes
+# across Windows/Linux checkouts; older mixed-ending baselines need reconciliation.
+tests/support/**/*.ts text eol=crlf
+vitest.config.ts text eol=crlf
