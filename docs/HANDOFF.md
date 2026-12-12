@@ -2,9 +2,24 @@
 
 ## Current state — 2026-12-13
 
-- FEAT-030 on `feat/feat-030-quality-gates` fixes both mobile lint errors without changing rules or Reader offsets, adds a bounded exact-version OSV audit, and records warning/design/harness evidence plus a concrete CI draft. Four assertion-red cases were frozen as `FEAT-030-b1`; four acceptance and three focused unit cases passed after implementation. Full regression: 401 tests across 74 files, zero failures/errors. Workspace lint/typechecks, architecture, lockfile gate, web/Functions builds and Android JavaScript export passed. Final harness refresh is pending the stable candidate commit. [Review and findings](reviews/feat-030/README.md).
+- FEAT-030 on `feat/feat-030-quality-gates` fixes both mobile lint errors without changing rules or Reader offsets, adds a bounded exact-version OSV audit, and records warning/design/harness evidence plus a concrete CI draft. Four assertion-red cases were frozen as `FEAT-030-b1`. Solo Harness accepted source `3b9afbc`: four frozen cases and 129 unit tests passed, none skipped or missing. Full regression: 401 tests across 74 files, zero failures/errors. Workspace lint/typechecks, architecture, lockfile gate, frozen installation, web/Functions builds and Android JavaScript export passed. [Review and findings](reviews/feat-030/README.md).
 - Security is not clean: OSV scanned 1,452 locked versions and reported 151 IDs across 43 affected versions (3 critical, 93 high, 39 moderate, 16 low). Audit exit 1 is intentional. FEAT-030-S1/S2 track remediation/reachability; all findings remain open. The 61 lint warnings have bounded follow-ups. Existing accepted gates and FEAT-026 baseline/device limitations are recorded honestly; no harness state or frozen test edits are permitted to manufacture freshness.
 - Hosted CI is open: the owner must install [the reviewed workflow draft](ci/quality.yml) under guarded `.github/workflows/quality.yml` and record a real run. Audit findings deliberately keep its security step red. Production, dependencies and lockfile are unchanged; no merge or deployment is requested. FEAT-031 web poll creation/focus mode is the next product slice.
+
+## FEAT-030 final gate reconciliation
+
+| Features | Current evidence at `3b9afbc` | Remaining boundary |
+| --- | --- | --- |
+| FEAT-030 | Accepted `FEAT-030-b1`, 4 frozen + 129 unit cases, no skips/missing | Local acceptance includes explicit open security/CI obligations; it is not release clearance. |
+| FEAT-027 | Freshly verified `FEAT-027-b1`, 5 frozen + 129 unit cases, no skips/missing | Hosted Google consent and iOS remain open. |
+| FEAT-001–025 | All their behavior tests pass in the 401-test regression; historical gate refresh preflight finds different frozen bytes in global-setup.ts, local-auth.ts and vitest.config.ts | Old snapshots contain mixed LF/CRLF; normalized text matches current files. No new baseline or freshness is claimed. FEAT-025 is also in accepted state. |
+| FEAT-028–029 | Behavior tests pass in the regression; historical accepted baselines retained | This CLI cannot directly verify accepted states. Required lifecycle confirmation remains an owner action. |
+| FEAT-026 | Three existing frozen token/contrast cases pass | No recorded local baseline; complete primitive/screen device evidence remains FEAT-041. |
+
+- `.gitattributes` now pins current runner/support files to CRLF across platforms; acceptance files remain LF. A checkout with core.autocrlf=false reproduced all three current runner/support hashes exactly. Guarded source files and frozen tests have no Git diff.
+- The initial FEAT-001 refresh detected its old mixed-ending bytes and marked it invalid before running tests. Supported `restore FEAT-001`, `verify FEAT-030` (detecting the temporarily displaced shared bytes), and `restore FEAT-030` recovered the diagnostic states and exact current worktree. Both returned to verified; final FEAT-030 verification/acceptance ran afterwards. No manual state edit or manufactured red occurred.
+- Full regression, builds and export ran against the functional implementation committed in `8c8bb39`; `3b9afbc` adds only the byte-format pin and reconciliation documentation. Final gate runs use `3b9afbc`. Web build ID and Android bundle hash are in the review.
+- Owner boundary: edit_guard's R-guarded rule says “Only the harness CLI or a human edits it.” It covers `.github/**`. Installing the concrete CI draft and approving historical baseline lifecycle reconciliation remain owner work; no successful hosted run is implied.
 
 - FEAT-029 on `feat/feat-029-web-onboarding` removes the web onboarding bypass, preserves safe destinations through auth and onboarding, and exposes retryable profile failures. Four assertion-red cases were recorded and frozen as `FEAT-029-b1`. Local browser review passed new-account onboarding, saved-editor restoration, reload and failure recovery against actual Neon handlers and dedicated Postgres. The full regression passed 394 tests across 72 files, including the web build and app typechecks; scoped web lint, architecture and lockfile checks passed. [Review evidence](reviews/feat-029/README.md). Solo Harness accepted source `741ceaf` against `FEAT-029-b1`: four frozen cases and all 126 unit tests passed, with none missing or skipped. Production is unchanged; no merge is requested.
 - [ROADMAP.md](ROADMAP.md) and PHASES retain FEAT-031–044 as planned work. Prior feature gates are historical evidence unless explicitly refreshed against the current candidate.
@@ -208,12 +223,12 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Verification used local Postgres and the demo Firebase emulators with the existing migrations. Production stays on Firebase Spark.
 
 <!-- auto:start -->
-Updated: 2026-12-12T10:53:38.952Z
-Branch: feat/feat-029-web-onboarding · HEAD 741ceaf
+Updated: 2026-12-12T22:41:27.639Z
+Branch: feat/feat-030-quality-gates · HEAD 3b9afbc
 Last commits:
-- 741ceaf fix(FEAT-029): restore onboarding and safe web destinations
-- 02d3b80 test(FEAT-029): freeze web onboarding and route restoration cases
-- d4559c6 docs: plan FEAT-029 through FEAT-044 from project review
+- 3b9afbc fix(FEAT-030): preserve frozen runner bytes across checkouts
+- 8c8bb39 fix(FEAT-030): repair lint and add bounded dependency audit
+- 875762e docs(FEAT-029): record accepted local verification
 Features:
 - FEAT-001: verified (baseline FEAT-001-b2)
 - FEAT-002: verified (baseline FEAT-002-b3)
@@ -243,5 +258,6 @@ Features:
 - FEAT-027: verified (baseline FEAT-027-b1)
 - FEAT-028: accepted (baseline FEAT-028-b1)
 - FEAT-029: accepted (baseline FEAT-029-b1)
-Active run: FEAT-029-feature-dev-02 (returned)
+- FEAT-030: accepted (baseline FEAT-030-b1)
+Active run: FEAT-030-feature-dev-02 (returned)
 <!-- auto:end -->
