@@ -4,3 +4,6 @@ tests/acceptance/**/*.ts text eol=lf
 # across Windows/Linux checkouts; older mixed-ending baselines need reconciliation.
 tests/support/**/*.ts text eol=crlf
 vitest.config.ts text eol=crlf
+# pnpm records exact patch bytes; unified diffs contain intentional context spaces.
+patches/*.patch text eol=lf -whitespace
+pnpm-lock.yaml text eol=lf

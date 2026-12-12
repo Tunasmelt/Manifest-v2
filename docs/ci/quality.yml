@@ -1,4 +1,4 @@
-# Draft only. Owner installs under .github/workflows after review.
+# Reference copy. Active workflow: .github/workflows/quality.yml.
 name: Manifest quality
 on:
   pull_request:

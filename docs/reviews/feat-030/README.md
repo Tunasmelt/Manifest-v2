@@ -1,5 +1,7 @@
 # FEAT-030 quality review — 2026-12-13
 
+This is the initial slice's historical evidence. The owner subsequently authorized CI installation and dependency remediation; see the [hosted CI follow-up](ci-follow-up.md) and [upgraded lockfile scan](audit-ci.json) for current results. The original advisory inventory below is preserved for comparison.
+
 All execution uses Node 22, dedicated loopback Postgres on port 55417 and synthetic sessions. No production resources, credentials, dependencies or lockfile are changed. GitHub push is a source update, not a deployment.
 
 ## Lint and warning disposition

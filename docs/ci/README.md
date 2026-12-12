@@ -38,8 +38,8 @@ Tests use ephemeral signing keys and loopback JWKS endpoints. The full suite alr
 
 The audit reads every exact npm package/version in the pnpm v9 lockfile and queries [OSV's version-specific batch API](https://google.github.io/osv.dev/post-v1-querybatch/), including pagination. It does not rewrite dependencies or infer application reachability. It has a three-minute total deadline, sequential batches of 100, and response/request limits. Exit 0 means complete with no known findings, 1 means complete with findings, and 2 means incomplete; network/format failures never count as clean. Save the dated JSON, lockfile hash and finding disposition. Do not suppress exit 1 or 2 to make CI green.
 
-## Owner installation still required
+## Installed workflow
 
-[quality.yml](quality.yml) is a concrete workflow draft. The Solo Harness guards `.github/**`: only the repository owner may copy it to `.github/workflows/quality.yml`. It is intentionally not installed by a worker. After installing, push the workflow and run it on the feature branch; record the actual GitHub run URL and result. A local pass or this draft is not hosted CI evidence. Known audit findings may keep the workflow red until reviewed upgrades land.
+The owner authorized installation on 2026-12-13. The active workflow is [.github/workflows/quality.yml](../../.github/workflows/quality.yml); [quality.yml](quality.yml) retains the reference copy. Every push runs it on that branch, with pull-request and manual triggers also declared. It has read-only repository permission and no deployment step or production secrets. See the [hosted CI follow-up](../reviews/feat-030/ci-follow-up.md) for actual run results and security remediation. Do not infer success from this document or a local test run.
 
 Existing accepted harness states cannot be directly re-verified by this harness version. Preserve their historical baseline and report stale status; a stale content hash alone does not justify fabricating a new red case. The review records supported refreshes and the states still requiring owner-approved harness lifecycle work.
