@@ -81,6 +81,8 @@ One meaning per term. Code, tests, tickets and docs use these words and no synon
 - FEAT-024 Preview typography (see docs/features/FEAT-024.md)
 - FEAT-025 Remove Firebase (see docs/features/FEAT-025.md)
 - FEAT-026 Design system and mobile restyle (see docs/features/FEAT-026.md)
+- FEAT-027 Native Neon Google sign-in (see docs/features/FEAT-027.md)
+- FEAT-028 Mobile canvas editing (see docs/features/FEAT-028.md)
 
 ## Non-goals
 - AI-generated content or AI writing assistance of any kind.

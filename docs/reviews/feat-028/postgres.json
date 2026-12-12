@@ -1,0 +1,74 @@
+{
+  "pages": [
+    {
+      "id": "bb88456b-ba09-45f9-8a7f-d7f290ab18c4",
+      "position": 0,
+      "content": {
+        "blocks": [
+          {
+            "x": 8,
+            "y": 8,
+            "id": "canvas-text",
+            "type": "text",
+            "width": 84,
+            "content": "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Remote canvas version.\"}]}]}",
+            "alignment": "left"
+          },
+          {
+            "x": 8,
+            "y": 32,
+            "id": "canvas-quote",
+            "type": "quote",
+            "width": 84,
+            "content": "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Canvas quotes now save on mobile.\"}]}]}",
+            "attribution": "Canvas Writer"
+          },
+          {
+            "x": 8,
+            "y": 57,
+            "id": "canvas-highlight",
+            "type": "highlight",
+            "color": "sage",
+            "width": 84,
+            "content": "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"A highlighted thought.\"}]}]}"
+          },
+          {
+            "x": 60,
+            "y": 78,
+            "id": "canvas-image",
+            "alt": "Preserved image zone",
+            "type": "image",
+            "width": 30,
+            "height": 15,
+            "wrapMode": "Tight"
+          }
+        ]
+      },
+      "updated_at": "2026-12-11T23:50:26.196Z"
+    },
+    {
+      "id": "85bd1d18-cd1b-4216-ac91-3557b0cc475e",
+      "position": 1,
+      "content": {
+        "blocks": [
+          {
+            "x": 8,
+            "y": 8,
+            "id": "ebed04a0-4dff-4b8b-bdf3-7bcf70f7ee8b",
+            "type": "quote",
+            "width": 84,
+            "content": "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"A newly added quote on page two.\"}]}]}",
+            "attribution": ""
+          }
+        ]
+      },
+      "updated_at": "2026-12-11T23:48:06.419Z"
+    }
+  ],
+  "document": {
+    "id": "59554732-111a-4094-98dc-e0ce4b744470",
+    "title": "Canvas review",
+    "word_count": 19,
+    "page_count": 2
+  }
+}

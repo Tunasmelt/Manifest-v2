@@ -3,6 +3,8 @@
 // `credentials: "omit"` and the trusted web Origin. The signed session cookie from `set-cookie` is kept
 // in the secure store and sent back as a Cookie header.
 
+import { createGoogleSignIn } from "./google-auth";
+
 export const SESSION_COOKIE = "__Secure-neon-auth.session_token";
 const COOKIE_KEY = "neon_auth_session_cookie";
 const TOKEN_MARGIN_MS = 60_000;
@@ -134,7 +136,7 @@ export function createNeonAuth(options: NeonAuthOptions) {
 
   function userOf(payload: unknown): SessionUser | null {
     const user = (payload as { user?: { id?: unknown; email?: unknown; name?: unknown } } | null)?.user;
-    if (!user || typeof user.id !== "string") return null;
+    if (!user || typeof user.id !== "string" || !user.id) return null;
     return {
       id: user.id,
       email: typeof user.email === "string" ? user.email : null,
@@ -143,6 +145,41 @@ export function createNeonAuth(options: NeonAuthOptions) {
   }
 
   return {
+    async beginGoogle(callbackURL: string): Promise<{ url: string; challenge: string }> {
+      const callback = new URL(callbackURL);
+      if (callback.origin !== new URL(options.origin).origin || callback.pathname !== "/auth/mobile" ||
+          callback.username || callback.password || callback.hash ||
+          callback.searchParams.getAll("state").length !== 1 ||
+          !/^[a-f0-9]{32,128}$/.test(callback.searchParams.get("state") ?? "")) {
+        throw new NeonAuthError("The Google sign-in callback is not configured correctly.", 0);
+      }
+      const { response, payload } = await request("/sign-in/social", {
+        method: "POST", body: { provider: "google", callbackURL, disableRedirect: true },
+      });
+      const match = /(?:^|[,;]\s*)(__Secure-neon-auth\.session_(?:challenge|challange))=([^;,\s]+)/.exec(response.headers.get("set-cookie") ?? "");
+      const url = (payload as { url?: unknown } | null)?.url;
+      if (!match || typeof url !== "string") throw new NeonAuthError("Neon Auth returned no Google sign-in challenge.", response.status);
+      const target = new URL(url);
+      const authBase = new URL(base);
+      if (target.origin !== authBase.origin || !target.pathname.startsWith(authBase.pathname.replace(/\/$/, "") + "/") ||
+          target.username || target.password || target.hash) {
+        throw new NeonAuthError("Neon Auth returned an invalid Google sign-in URL.", response.status);
+      }
+      return { url: target.toString(), challenge: `${match[1]}=${match[2]}` };
+    },
+
+    async completeGoogle(verifier: string, challenge: string): Promise<SessionUser> {
+      if (!/^[A-Za-z0-9._~-]{1,4096}$/.test(verifier) ||
+          !/^__Secure-neon-auth\.session_(?:challenge|challange)=[^;,\s]+$/.test(challenge)) {
+        throw new NeonAuthError("Google sign-in returned an invalid verifier or challenge.", 0);
+      }
+      const { response, payload } = await request(`/get-session?neon_auth_session_verifier=${encodeURIComponent(verifier)}`, { cookie: challenge });
+      const user = userOf(payload);
+      if (!user) throw new NeonAuthError("Neon Auth returned no signed-in user.", response.status);
+      await keepSession(response);
+      return user;
+    },
+
     async signUpEmail(input: { email: string; password: string; name: string }) {
       const { response, payload } = await request("/sign-up/email", { method: "POST", body: input });
       await keepSession(response);
@@ -255,6 +292,30 @@ export async function signUpEmail(input: { email: string; password: string; name
 export async function signInEmail(input: { email: string; password: string }) {
   const user = await client().signInEmail(input);
   announce(user ?? await client().currentSession());
+}
+
+let googleClient: ReturnType<typeof createGoogleSignIn> | null = null;
+
+/** Google OAuth uses the system browser; its session challenge stays in memory for this attempt. */
+export async function signInGoogle(): Promise<void> {
+  if (!googleClient) {
+    const origin = process.env.EXPO_PUBLIC_AUTH_ORIGIN;
+    if (!origin) throw new NeonAuthError("Google sign-in is not configured: set EXPO_PUBLIC_AUTH_ORIGIN.", 0);
+    googleClient = createGoogleSignIn({
+      auth: client(),
+      callbackUrl: new URL("/auth/mobile", origin).toString(),
+      randomState: () => {
+        const { getRandomBytes } = require("expo-crypto") as typeof import("expo-crypto");
+        return Array.from(getRandomBytes(32), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      },
+      openSession: (url, redirectUri) => {
+        const { openAuthSessionAsync } = require("expo-web-browser") as typeof import("expo-web-browser");
+        return openAuthSessionAsync(url, redirectUri);
+      },
+    });
+  }
+  const user = await googleClient.signIn();
+  if (user) announce(user);
 }
 
 export async function signOut() {

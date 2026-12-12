@@ -1,0 +1,47 @@
+{
+  "environment": "Dedicated loopback Postgres; synthetic local OAuth contract, not Google identity verification",
+  "profile": {
+    "username": "device_writer",
+    "display_name": "Device Writer",
+    "interests": [
+      "fiction"
+    ]
+  },
+  "draft": {
+    "title": "Native review",
+    "page_count": 2,
+    "word_count": 16,
+    "typography_preset": "journal"
+  },
+  "pages": [
+    {
+      "position": 0,
+      "text": "This draft survives a native restart. The second page follows."
+    },
+    {
+      "position": 1,
+      "text": "A second page is saved independently."
+    }
+  ],
+  "reader": [
+    {
+      "page_number": 2,
+      "bookmarked": true
+    }
+  ],
+  "highlights": [
+    {
+      "quote": "second",
+      "start_offset": 2,
+      "end_offset": 8,
+      "color": "yellow",
+      "block_id": "river-two"
+    }
+  ],
+  "comments": [
+    {
+      "body": "A quiet place to begin."
+    }
+  ],
+  "voteCount": 0
+}

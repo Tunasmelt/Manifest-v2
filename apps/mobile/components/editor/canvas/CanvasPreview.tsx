@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
+import { useEffect, useState } from "react";
+import { View, Text, Pressable, StyleSheet, useWindowDimensions } from "react-native";
 import { Canvas, Fill, RoundedRect, Image as SkiaImage, Skia, useImage, type SkImage } from "@shopify/react-native-skia";
 import { canvasFormats, colors } from "@manifest/config/theme";
 import type { CanvasBlock, CanvasFormat } from "@manifest/types";
 import { documentImageBytes, mobileMediaUrl } from "@/lib/storage";
+import { canvasBlockText } from "@/lib/canvas-editor";
+import { fonts } from "@manifest/config/tokens";
 
 // FEAT-006: Neon image zones are private; load the bytes with the Authorization header, then decode them.
 function useDocumentImage(storagePath: string | undefined): SkImage | null {
@@ -24,11 +26,11 @@ function useDocumentImage(storagePath: string | undefined): SkImage | null {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// M8 Phase 1 — static, read-only Skia canvas.
+// Skia page background/images with native text overlays. FEAT-028 optionally
+// selects text, quote and highlight blocks for editing in a native sheet.
 //
 // Renders the same `CanvasBlock[]` page-content model the web editor uses,
-// at the correct format-locked aspect ratio, with no editing/dragging yet
-// (that's phases 2–5 — see IMPLEMENTATION_PLAN.md Milestone 8).
+// at the correct format-locked aspect ratio. Dragging and resizing remain later work.
 //
 // Layering: Skia draws the page background and per-block frames/images —
 // it has no text-input capability, so block *content* (text/quote/highlight)
@@ -51,9 +53,10 @@ type Props = {
   typographyPreset?: string;
   /** Caps the rendered width — defaults to (screen width − 2×margin). */
   maxWidth?: number;
+  onBlockPress?: ((blockId: string) => void) | undefined;
 };
 
-export function CanvasPreview({ format, blocks, typographyPreset = "novel", maxWidth }: Props) {
+export function CanvasPreview({ format, blocks, typographyPreset = "novel", maxWidth, onBlockPress }: Props) {
   const { width: screenWidth } = useWindowDimensions();
   const { width: formatW, height: formatH } = canvasFormats[format];
 
@@ -83,6 +86,7 @@ export function CanvasPreview({ format, blocks, typographyPreset = "novel", maxW
             canvasWidth={canvasWidth}
             canvasHeight={canvasHeight}
             typeStyle={typeStyle}
+            onPress={onBlockPress ? () => onBlockPress(block.id) : undefined}
           />
         ))}
 
@@ -140,13 +144,15 @@ function ContentOverlay({
   canvasWidth,
   canvasHeight,
   typeStyle,
+  onPress,
 }: {
   block: Extract<CanvasBlock, { type: "text" | "quote" | "highlight" }>;
   canvasWidth: number;
   canvasHeight: number;
   typeStyle: { fontStyle: "normal" | "italic"; fontWeight: "400" | "500" };
+  onPress?: (() => void) | undefined;
 }) {
-  const text = useMemo(() => extractPlainText(block.content), [block.content]);
+  const text = canvasBlockText(block);
 
   const left  = (block.x / 100) * canvasWidth;
   const top   = (block.y / 100) * canvasHeight;
@@ -157,11 +163,15 @@ function ContentOverlay({
   const accentColor = isHighlight ? HIGHLIGHT_DOTS[block.color ?? "gold"] : colors.gold;
 
   return (
-    <View
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={onPress ? `Edit ${block.type} block: ${text || "Empty block"}` : undefined}
       style={[
-        { position: "absolute", left, top, width },
+        { position: "absolute", left, top, width, minHeight: onPress ? 44 : undefined },
         isQuote && styles.quoteFrame,
-        isHighlight && [styles.highlightFrame, { borderLeftColor: accentColor }],
+        isHighlight && [styles.highlightFrame, { borderLeftColor: accentColor, backgroundColor: `${accentColor}26` }],
       ]}
     >
       <Text
@@ -169,38 +179,14 @@ function ContentOverlay({
           styles.blockText,
           { fontStyle: typeStyle.fontStyle, fontWeight: typeStyle.fontWeight },
           isQuote && styles.quoteText,
+          block.type === "text" && { textAlign: block.alignment },
         ]}
       >
         {text || "…"}
       </Text>
-    </View>
+      {block.type === "quote" && Boolean(block.attribution) && <Text style={{ color: colors.creamInk, fontFamily: fonts.sans, fontSize: 12, paddingTop: 6 }}>— {block.attribution}</Text>}
+    </Pressable>
   );
-}
-
-// ── Shared TipTap-JSON → plain-text extraction ──────────────────────────────
-// Same logic as apps/web/components/editor/canvas/Canvas.tsx's extractText /
-// the mobile editor's extractTextNode — duplicated rather than imported
-// because neither lives in a shared package yet (see M8 scoping note on
-// promoting reflow.ts; the same applies here).
-
-function extractPlainText(contentJson: string): string {
-  try {
-    return collectText(JSON.parse(contentJson)).trim();
-  } catch {
-    return contentJson;
-  }
-}
-
-function collectText(node: unknown): string {
-  if (!node || typeof node !== "object") return "";
-  const n = node as { type?: string; text?: string; content?: unknown[] };
-  if (n.type === "hardBreak") return "\n";
-  if (n.text) return n.text;
-  if (Array.isArray(n.content)) {
-    const sep = n.type === "paragraph" ? "\n\n" : " ";
-    return n.content.map(collectText).join(sep);
-  }
-  return "";
 }
 
 // ── Styles ───────────────────────────────────────────────────────────────────
@@ -228,6 +214,7 @@ const styles = StyleSheet.create({
   },
   blockText: {
     color:    colors.creamInk,
+    fontFamily: fonts.serif,
     fontSize: 15,
     lineHeight: 22,
   },

@@ -241,6 +241,14 @@ export function contrastRatio(fg: string, bg: string): number {
 
 // ── Text pairs the UI uses (every one must reach 4.5:1) ──────────────────────
 
+/** Opaque fills keep marked passages readable on all five paper tones. */
+export const readerHighlights = {
+  yellow: { bg: '#E3C56C', text: palette.dark.bg },
+  green: { bg: '#A8CCA0', text: palette.dark.bg },
+  blue: { bg: '#A5C8DB', text: palette.dark.bg },
+  pink: { bg: '#DEAFBF', text: palette.dark.bg },
+} as const;
+
 function buildTextPairs(): Array<{ name: string; fg: string; bg: string }> {
   const pairs: Array<{ name: string; fg: string; bg: string }> = [];
   for (const mode of ['dark', 'light'] as const) {
@@ -258,6 +266,9 @@ function buildTextPairs(): Array<{ name: string; fg: string; bg: string }> {
   }
   pairs.push({ name: 'archive card text on oxblood', fg: palette.dark.text, bg: brand.oxblood });
   pairs.push({ name: 'page text on page surface', fg: palette.dark.bg, bg: brand.pageSurface });
+  for (const [name, highlight] of Object.entries(readerHighlights)) {
+    pairs.push({ name: `reader highlight ${name}`, fg: highlight.text, bg: highlight.bg });
+  }
   return pairs;
 }
 

@@ -1,17 +1,38 @@
 # Handoff
 
-## Current state — 2026-12-09
+## Current state — 2026-12-12
+
+- FEAT-028 on `feat/feat-028-mobile-canvas` adds individual text, quote and highlight block editing, attribution/colour controls and block creation to the native canvas. It builds on the pushed FEAT-027 branch; neither branch has been merged into main.
+- Local Android review passed save/reopen, block preservation, page navigation, failed-save recovery after restart, stale-revision conflicts, explicit discard confirmation and text-editor refresh on return. The full regression passed 387 tests across 70 files, including web build and both app typechecks; architecture checks passed. [Review evidence](reviews/feat-028/README.md) and Postgres snapshots are synthetic and local. Solo Harness accepted `FEAT-028-b1` at `c5a74cd`, with five frozen cases and 123 unit tests passing.
 
 - FEAT-025 removes the Firebase runtime, legacy adapters, Functions source, rules, project configuration and dependencies. Neon is the application backend.
 - Merge commit 4246c5e integrates GitHub main at 7bcbe8f, including FEAT-026 tokens, native primitives, fonts and mobile styling, with the Neon flows.
 - Under Node 22, Solo Harness refreshed and verified FEAT-001 through FEAT-025 against local Postgres. FEAT-025-b2 passed nine frozen cases and 117 unit tests. Web builds without a configured editor API, web/mobile/Functions typechecks, the Neon Functions build and architecture checks passed.
 - Tests use dedicated loopback databases and ephemeral EdDSA sessions with a local JWKS server. Pure Reader contrast and writing-streak assertions were preserved.
 - Studio read failures surface an error, web sign-out uses Neon Auth, and sitemap data is loaded at request time.
-- Fresh native device review is pending. Two optional Android JavaScript exports stalled at Metro startup and were stopped. Native Neon Google sign-in remains open from the migration branch.
+- FEAT-025 is merged into main at `4dab7de`. FEAT-027 adds native system-browser Google sign-in through Neon's challenge/verifier protocol and the fixed `/auth/mobile` relay. The local Android auth, onboarding, editing, Reader, Library, Explore, comments and polls review is complete; [screenshots and Postgres evidence](reviews/feat-027/README.md) record the observed results.
+- Device review fixed Windows Metro hashing, Android selection/highlight persistence, Reader/status-bar colours, highlight contrast and comment action targets. The final 379-test regression, workspace typechecks, architecture checks and web build pass. Solo Harness verified `FEAT-027-b1` at `7be9cdd`: five frozen cases and 120 unit tests passed. Real Google consent and iOS remain open.
 - Verification and resource changes were local. No hosted deployment was performed.
 
 
 The Stop hook rewrites the auto block below. Read it at session start; never @-import it.
+
+## FEAT-028 review
+
+- Five new assertion-red acceptance cases were recorded and frozen as `FEAT-028-b1`. The controller preserves later edits during acknowledgements, scopes durable drafts by author/document/page and rejects invalid or wrong-page acknowledgements.
+- Android changed text and quote bodies, attribution and highlight colour, and added a quote to page two. The original image zone and geometry stayed unchanged. The Postgres snapshot records two pages and 19 words after conflict resolution.
+- Removing the loopback API connection showed save failure and blocked page navigation. Force-stopping and reopening restored the draft, and saving after reconnection acknowledged it. A competing Postgres revision remained unchanged by the stale mobile save; keeping the local draft and explicitly discarding it were both reviewed.
+- Text-body editing replaces formatting only in the edited block, as stated in the sheet. Dragging, resizing, image editing and iOS remain outside this slice. FEAT-027 hosted Google consent remains open. No production deployment or billing changes were made.
+- Solo Harness accepted source `c5a74cd` against `FEAT-028-b1`: five frozen cases and all 123 unit tests passed, with no missing or skipped tests. A tool restart interrupted the first verification; its database-startup retry failed before collection, and verification passed after Postgres answered a query. No tests were weakened or changed.
+- Final APK embedded bundle SHA-256: `746222CFCAD48B6B9281B57C25C09089EE035C6E9E7694BCAD09149DA59E1DA7`. Its hash matches the repository export. Installed-artifact checks confirmed `Canvas`/`Preview` badges and that pending text `Text saved before opening canvas.` reached the canvas as saved content.
+
+## FEAT-027 review
+
+- Local native OAuth used an explicitly labelled protocol contract, SecureStore and the real API handlers against dedicated Postgres. Browser cancellation, new-user onboarding, existing-user Home, sign-out and cold restart passed. This does not establish real Google identity verification.
+- Android created, renamed, edited and reopened two Journal pages with 16 words; Library state filters and Explore search/read-time filtering passed. Reader restored page two, bookmark and the `second` highlight at offsets 2–8; comments persisted and deleted, and poll votes cast, switched and withdrew.
+- A native hardware Backspace attempt left Reader text unchanged. The keyboard stays suppressed while Android selection works. Shared highlight fill/text pairs participate in the independent WCAG contrast checks.
+- The current native build is a local review artifact, using loopback APIs. Hosted Google consent needs the user's interactive account sign-in. No production deployment or billing change was made; the existing Firebase project remains on Spark.
+- A separate APK export with the managed Neon Auth URL reached the real accounts.google.com sign-in page for Neon Auth after correcting emulator DNS. The browser is awaiting the user's private sign-in and consent; no successful hosted session exchange is claimed. App content continues to use dedicated local Postgres.
 
 ## FEAT-004 review
 
@@ -180,37 +201,39 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Verification used local Postgres and the demo Firebase emulators with the existing migrations. Production stays on Firebase Spark.
 
 <!-- auto:start -->
-Updated: 2026-12-06T20:59:06.647Z
-Branch: feat/feat-025-remove-firebase · HEAD 7c59016
+Updated: 2026-12-12T10:12:01.261Z
+Branch: feat/feat-028-mobile-canvas · HEAD c5a74cd
 Last commits:
-- 7c59016 docs(FEAT-007..FEAT-024): step 15 test-only reopen notes for FEAT-025
-- 60d4645 docs(FEAT-003): ISS-2 port Security Rules tests to Neon API authorisation tests
-- 1e39b91 test(FEAT-025): red, Firebase removal checks (baseline b1)
+- c5a74cd feat(FEAT-028): edit and recover native canvas blocks
+- 6ac918a test(FEAT-028): freeze mobile canvas editing behavior
+- 1759857 docs(FEAT-027): normalize Google hostname in handoff
 Features:
-- FEAT-001: accepted (baseline FEAT-001-b1)
-- FEAT-002: verified (baseline FEAT-002-b2)
-- FEAT-003: red-running (baseline FEAT-003-b2)
-- FEAT-004: verified (baseline FEAT-004-b5)
-- FEAT-005: verified (baseline FEAT-005-b3)
-- FEAT-006: verified (baseline FEAT-006-b2)
-- FEAT-007: verified (baseline FEAT-007-b2)
-- FEAT-008: verified (baseline FEAT-008-b3)
-- FEAT-009: verified (baseline FEAT-009-b2)
-- FEAT-010: verified (baseline FEAT-010-b2)
-- FEAT-011: verified (baseline FEAT-011-b2)
-- FEAT-012: verified (baseline FEAT-012-b2)
-- FEAT-013: verified (baseline FEAT-013-b2)
-- FEAT-014: verified (baseline FEAT-014-b1)
-- FEAT-015: verified (baseline FEAT-015-b2)
-- FEAT-016: verified (baseline FEAT-016-b2)
-- FEAT-017: verified (baseline FEAT-017-b2)
-- FEAT-018: accepted (baseline FEAT-018-b1)
-- FEAT-019: accepted (baseline FEAT-019-b1)
-- FEAT-020: accepted (baseline FEAT-020-b1)
-- FEAT-021: accepted (baseline FEAT-021-b1)
-- FEAT-022: accepted (baseline FEAT-022-b1)
-- FEAT-023: accepted (baseline FEAT-023-b1)
-- FEAT-024: accepted (baseline FEAT-024-b1)
-- FEAT-025: frozen (baseline FEAT-025-b1)
-Active run: FEAT-003-test-writer-05 (running)
+- FEAT-001: verified (baseline FEAT-001-b2)
+- FEAT-002: verified (baseline FEAT-002-b3)
+- FEAT-003: verified (baseline FEAT-003-b4)
+- FEAT-004: verified (baseline FEAT-004-b6)
+- FEAT-005: verified (baseline FEAT-005-b4)
+- FEAT-006: verified (baseline FEAT-006-b3)
+- FEAT-007: verified (baseline FEAT-007-b3)
+- FEAT-008: verified (baseline FEAT-008-b4)
+- FEAT-009: verified (baseline FEAT-009-b4)
+- FEAT-010: verified (baseline FEAT-010-b4)
+- FEAT-011: verified (baseline FEAT-011-b4)
+- FEAT-012: verified (baseline FEAT-012-b4)
+- FEAT-013: verified (baseline FEAT-013-b3)
+- FEAT-014: verified (baseline FEAT-014-b2)
+- FEAT-015: verified (baseline FEAT-015-b3)
+- FEAT-016: verified (baseline FEAT-016-b3)
+- FEAT-017: verified (baseline FEAT-017-b3)
+- FEAT-018: verified (baseline FEAT-018-b2)
+- FEAT-019: verified (baseline FEAT-019-b2)
+- FEAT-020: verified (baseline FEAT-020-b2)
+- FEAT-021: verified (baseline FEAT-021-b2)
+- FEAT-022: verified (baseline FEAT-022-b2)
+- FEAT-023: verified (baseline FEAT-023-b2)
+- FEAT-024: verified (baseline FEAT-024-b2)
+- FEAT-025: accepted (baseline FEAT-025-b2)
+- FEAT-027: verified (baseline FEAT-027-b1)
+- FEAT-028: accepted (baseline FEAT-028-b1)
+Active run: FEAT-028-feature-dev-02 (returned)
 <!-- auto:end -->

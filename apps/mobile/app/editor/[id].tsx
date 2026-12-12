@@ -24,8 +24,8 @@ import { mobileNeonEditor } from "@/lib/neon-editor";
 import { DbError } from "@manifest/db";
 import type { CanvasContent, Document, Page, TypographyPreset as Preset } from "@manifest/types";
 
-// FEAT-017: documents open and save through the Neon editor only (ADR-008). Publishing, sharing
-// and the canvas preview stay hidden until their Phase 8 steps.
+// Documents open and save through the Neon editor (ADR-008). FEAT-028 opens
+// individual canvas blocks only after pending text saves have completed.
 
 type SaveStatus = "saved" | "saving" | "unsaved" | "offline" | "error" | "conflict";
 
@@ -107,6 +107,8 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [loadError, setLoadError] = useState<string>();
   const [changingPages, setChangingPages] = useState(false);
+  const [canvasOpening, setCanvasOpening] = useState(false);
+  const returningFromCanvas = useRef(false);
   const pagesRef = useRef<Page[]>([]);
   const pendingTexts = useRef(new Map<string, TextDraft>());
   const conflicts = useRef(new Set<string>());
@@ -296,6 +298,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   const wordCount = countWords(pages.map((page) => editedTexts[page.id] ?? ""));
 
   const handleTextChange = useCallback((text: string) => {
+    if (isGoingBackRef.current) return;
     const page = pagesRef.current.find(({ id: pageId }) => pageId === currentPageId);
     if (!page) return;
     const existing = pendingTexts.current.get(page.id);
@@ -306,6 +309,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   }, [currentPageId, persistDrafts, scheduleSave]);
 
   function handleTitleChange(text: string) {
+    if (isGoingBackRef.current) return;
     setTitle(text);
     pendingTitle.current = text;
     scheduleSave();
@@ -317,6 +321,49 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
     pendingPreset.current = preset;
     scheduleSave();
   }
+
+  async function openCanvas() {
+    if (isGoingBackRef.current || changingPagesRef.current) return;
+    isGoingBackRef.current = true;
+    setCanvasOpening(true);
+    if (timer.current !== undefined) clearTimeout(timer.current);
+    let opened = false;
+    try {
+      if (inFlight.current) await inFlight.current;
+      if (!mounted.current) return;
+      if (!await savePending()) { Alert.alert("Changes not saved", "Save your text changes before opening the canvas."); return; }
+      await draftWrite.current;
+      if (!mounted.current) return;
+      returningFromCanvas.current = true;
+      opened = true;
+      router.push({ pathname: "/canvas-preview/[id]", params: { id, pageId: currentPageId } });
+    } finally {
+      if (!opened) { isGoingBackRef.current = false; if (mounted.current) setCanvasOpening(false); }
+    }
+  }
+
+  useFocusEffect(useCallback(() => {
+    if (!returningFromCanvas.current) return;
+    returningFromCanvas.current = false;
+    let current = true;
+    void (async () => {
+      try {
+        const opened = await mobileNeonEditor({ kind: "open", documentId: id });
+        if (opened.document.ownerId !== uid) throw new Error("Only the author can edit this document.");
+        if (!current || !mounted.current) return;
+        const selectedId = pagesRef.current[pageIndex]?.id;
+        setDoc(opened.document);
+        setTitle(opened.document.title);
+        setPreset(opened.document.typographyPreset);
+        replacePages(() => opened.pages);
+        setEditedTexts(Object.fromEntries(opened.pages.map(page => [page.id, getPageText(page.content)])));
+        setPageIndex(Math.max(0, opened.pages.findIndex(page => page.id === selectedId)));
+        setSaveStatus("saved");
+      } catch { if (current && mounted.current) setLoadError("Couldn't refresh the document after canvas editing. Reopen it before writing."); }
+      finally { if (current && mounted.current) { isGoingBackRef.current = false; setCanvasOpening(false); } }
+    })();
+    return () => { current = false; };
+  }, [id, uid, pageIndex]));
 
   const openRoute = useCallback(async (route: "back") => {
     if (isGoingBackRef.current) return;
@@ -545,6 +592,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           {/* Title input */}
           <TextInput
             value={title}
+            editable={!canvasOpening}
             onChangeText={handleTitleChange}
             accessibilityLabel="Document title"
             selectionColor={ui.accent}
@@ -581,6 +629,12 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
               : "A page changed on the server. The conflicting draft is kept on this device."}
           </Text>
         )}
+
+        <Pressable accessibilityRole="button" accessibilityLabel="Edit canvas" disabled={canvasOpening || changingPages}
+          accessibilityState={{ disabled: canvasOpening || changingPages }} onPress={() => void openCanvas()}
+          style={{ minHeight: 44, paddingHorizontal: 20, justifyContent: "center", borderBottomWidth: 0.5, borderColor: ui.border }}>
+          <Text style={{ color: ui.accent, fontFamily: fonts.sansMedium }}>{canvasOpening ? "Opening canvas…" : "Edit canvas"}</Text>
+        </Pressable>
 
         {/* ── Typography preset strip ──────────────────────────────────────── */}
         <View
@@ -631,6 +685,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
         >
           <TextInput
             value={currentText}
+            editable={!canvasOpening}
             onChangeText={handleTextChange}
             selectionColor={ui.accent}
             cursorColor={ui.accent}
@@ -709,7 +764,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
                         textTransform: "uppercase",
                       }}
                     >
-                      web only
+                      {block.type === "image" ? "preview" : "canvas"}
                     </Text>
                   </View>
                 ))}

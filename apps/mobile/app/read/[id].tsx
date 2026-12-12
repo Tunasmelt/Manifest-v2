@@ -9,6 +9,7 @@ import {
   ScrollView,
   Dimensions,
   StatusBar,
+  Platform,
   Alert,
 } from "react-native";
 import Animated, {
@@ -23,7 +24,7 @@ import { mobileNeonEditor, mobileNeonInteract, mobileNeonRead } from "@/lib/neon
 import type { Poll } from "@manifest/db/interactions";
 import { CommentsSheet } from "@/components/reader/CommentsSheet";
 import { readerHighlightRow, type ReaderHighlightRow } from "@manifest/db/highlights";
-import { elevation, fonts, motion, palette, paperTones, radius, typeScale } from "@manifest/config/tokens";
+import { elevation, fonts, motion, palette, paperTones, radius, readerHighlights, typeScale } from "@manifest/config/tokens";
 import { Button } from "@manifest/ui";
 import { readerBlockText } from "@manifest/types";
 import { useAuth } from "@/lib/auth-context";
@@ -53,10 +54,10 @@ const TONE_KEYS = Object.keys(TONES) as ToneKey[];
 // ── Highlight colors ─────────────────────────────────────────────────────────
 
 const HIGHLIGHT_COLORS: { id: HighlightColor; bg: string; label: string }[] = [
-  { id: "yellow", bg: "rgba(255,235,59,0.45)",  label: "Yellow" },
-  { id: "green",  bg: "rgba(129,199,132,0.45)", label: "Green"  },
-  { id: "blue",   bg: "rgba(100,181,246,0.45)", label: "Blue"   },
-  { id: "pink",   bg: "rgba(240,98,146,0.35)",  label: "Pink"   },
+  { id: "yellow", bg: readerHighlights.yellow.bg, label: "Yellow" },
+  { id: "green",  bg: readerHighlights.green.bg, label: "Green" },
+  { id: "blue",   bg: readerHighlights.blue.bg, label: "Blue" },
+  { id: "pink",   bg: readerHighlights.pink.bg, label: "Pink" },
 ];
 
 // ── Plain text extraction from TipTap JSON ───────────────────────────────────
@@ -331,7 +332,7 @@ export default function MobileReaderScreen() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: toneConfig.bg }}>
-      <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
+      <StatusBar barStyle={dark ? "light-content" : "dark-content"} backgroundColor={toneConfig.bg} />
 
       {/* ══ Top bar: back, centred italic title, page count, bookmark ═══════ */}
       <Animated.View
@@ -531,6 +532,13 @@ function PageView({
   const [selection, setSelection] = useState<{ start: number; end: number } | null>(null);
   const [showPicker, setShowPicker] = useState(false);
   const [tappedHighlight, setTappedHighlight] = useState<HighlightRow | null>(null);
+  const selectionInput = useRef<TextInput>(null);
+
+  function focusSelection() {
+    // Focus on touch-down so the first Android long press can select a word.
+    if (Platform.OS === "android") selectionInput.current?.focus();
+    onTap();
+  }
 
   function handleSelectionChange(e: { nativeEvent: { selection: { start: number; end: number } } }) {
     const { start, end } = e.nativeEvent.selection;
@@ -538,10 +546,9 @@ function PageView({
       setSelection({ start, end });
       setShowPicker(true);
       setTappedHighlight(null);
-    } else {
-      setShowPicker(false);
-      setSelection(null);
     }
+    // Native selection can collapse when our colour toolbar takes focus. Keep the
+    // last range until the reader chooses a colour or dismisses the backdrop.
   }
 
   function handleHighlightColor(color: HighlightColor) {
@@ -603,10 +610,10 @@ function PageView({
           {tappedHighlight ? (
             <>
               <Text className="mr-1 font-sans text-[13px] text-content-2">Remove?</Text>
-              <Pressable onPress={handleDeleteTapped} accessibilityRole="button" className="h-9 justify-center rounded-pill bg-danger-fill px-4">
+              <Pressable onPress={handleDeleteTapped} accessibilityRole="button" className="min-h-touch justify-center rounded-pill bg-danger-fill px-4">
                 <Text className="font-sans-medium text-[13px] text-on-danger">Delete</Text>
               </Pressable>
-              <Pressable onPress={() => { setTappedHighlight(null); setShowPicker(false); }} accessibilityRole="button" className="h-9 justify-center px-3">
+              <Pressable onPress={() => { setTappedHighlight(null); setShowPicker(false); }} accessibilityRole="button" className="min-h-touch justify-center px-3">
                 <Text className="font-sans-medium text-[13px] text-content-2">Cancel</Text>
               </Pressable>
             </>
@@ -632,7 +639,8 @@ function PageView({
         </View>
       )}
 
-      {/* Text content — using TextInput(editable=false) for selection API */}
+      {/* Android disables selection with editable=false. Keep its controlled value fixed,
+          suppress typing UI, and allow selection for signed-in readers only. */}
       <Pressable
         onPress={onTap}
         style={{ width: screenWidth, flex: 1 }}
@@ -641,8 +649,13 @@ function PageView({
           segments.length === 1 && !segments[0]!.highlight ? (
             // No highlights: render as single TextInput for simplicity + selection
             <TextInput
+              ref={selectionInput}
               value={fullText}
-              editable={false}
+              editable={Platform.OS === "android" && isAuthenticated}
+              showSoftInputOnFocus={false}
+              caretHidden
+              onPressIn={focusSelection}
+              onChangeText={() => {}}
               multiline
               scrollEnabled
               onSelectionChange={handleSelectionChange}
@@ -674,7 +687,7 @@ function PageView({
                     <Text
                       key={i}
                       style={seg.highlight
-                        ? { backgroundColor: HIGHLIGHT_COLORS.find((c) => c.id === seg.highlight)?.bg }
+                        ? { backgroundColor: readerHighlights[seg.highlight].bg, color: readerHighlights[seg.highlight].text }
                         : undefined
                       }
                     >
@@ -687,8 +700,13 @@ function PageView({
               {/* Transparent TextInput overlay purely for selection detection */}
               {isAuthenticated && (
                 <TextInput
+                  ref={selectionInput}
                   value={fullText}
-                  editable={false}
+                  editable={Platform.OS === "android"}
+                  showSoftInputOnFocus={false}
+                  caretHidden
+                  onPressIn={focusSelection}
+                  onChangeText={() => {}}
                   multiline
                   onSelectionChange={handleSelectionChange}
                   style={{

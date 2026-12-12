@@ -216,3 +216,15 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Preserved the carried assertions through Solo Harness test-only reopens and verified all 25 refreshed feature gates. FEAT-025 passed nine frozen checks and 117 unit tests under Node 22.
 - Fixed Studio failure handling, Neon sign-out and request-time sitemap loading. Web production builds, all app typechecks, the Functions build and architecture checks passed.
 - Android JavaScript export stalled at Metro startup. Fresh mobile device review remains open.
+
+## 2026-12-10 — FEAT-027 native Google sign-in and Android review
+- Added Neon OAuth challenge/verifier exchange through the system authentication browser, a fixed noncacheable HTTPS-to-app relay, and Google controls on native login and signup. Sessions remain in SecureStore.
+- Completed the local Android auth/onboarding, editing, Reader, Library, Explore, comments and polls review against dedicated Postgres; screenshots and persisted data are in `docs/reviews/feat-027`.
+- Fixed Metro's eager store hashing on Windows, Android Reader text selection and toolbar range retention, status-bar surfaces, comment action targets and highlight contrast. Added explicit Expo asset and crypto dependencies.
+- Final regression passed 379 cases; workspace typechecks, architecture checks, web build and targeted contrast/auth checks passed. Real Google consent and iOS remain open pending separate evidence.
+
+## 2026-12-12 — FEAT-028 mobile canvas editing
+- Added editing for individual text, quote and highlight blocks, quote attribution, highlight colour and creation of new blocks. Existing image zones, geometry and untouched rich content are preserved.
+- Added author/document/page-scoped local canvas drafts, revision-safe single-flight saves, retry controls and explicit conflict discard confirmation. The text editor flushes before opening the canvas and refreshes on return.
+- Android review covered block saves, new blocks, page switching, failed-save recovery after restart, conflicts without overwriting the server, discard confirmation and return to the text editor. Evidence lives in `docs/reviews/feat-028`.
+- The regression passed 387 tests across 70 files, including web build and app typechecks. Architecture checks passed. Production was not deployed or reconfigured; Firebase Spark remains unchanged.

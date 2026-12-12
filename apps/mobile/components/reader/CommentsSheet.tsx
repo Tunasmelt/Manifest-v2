@@ -142,7 +142,8 @@ export function CommentsSheet({
             >
               Comments
             </Text>
-            <Pressable onPress={onClose} hitSlop={12}>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close comments"
+              style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
               <Text style={{ color: ui.textMuted, fontSize: 20, lineHeight: 22 }}>×</Text>
             </Pressable>
           </View>
@@ -296,7 +297,8 @@ function CommentItem({
         </Text>
 
         {isMine && (
-          <Pressable onPress={onDelete} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete comment">
+          <Pressable onPress={onDelete} accessibilityRole="button" accessibilityLabel="Delete comment"
+            style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
             <Text style={{ color: ui.textMuted, fontSize: 16 }}>×</Text>
           </Pressable>
         )}
