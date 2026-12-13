@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manifest — interaction reference</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..600,0..100,0..1&family=DM+Mono:wght@400;500&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Generated from apps/web/app/globals.css (interaction layer). Regenerate when it changes. */
+/* ═════════════════════════════════════════════════════════════════════════════
+   Interaction system — motion, loading, feedback (docs/INTERACTION.md).
+   Values mirror packages/config/interaction.ts; keep both in step.
+   Rules: animate transform and opacity only; exits faster than entries;
+   no animation on keyboard-driven actions; hover effects only on fine pointers.
+═════════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --mf-dur-press: 120ms;
+  --mf-dur-base: 180ms;
+  --mf-dur-state: 200ms;
+  --mf-dur-sheet: 280ms;
+  --mf-dur-page: 300ms;
+  --mf-dur-exit: 140ms;
+  --mf-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --mf-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --mf-ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --mf-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --mf-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --mf-press-scale: 0.97;
+  --mf-press-scale-sm: 0.94;
+  --mf-stagger-step: 40ms;
+  --mf-rise: 6px;
+  --mf-skeleton-cycle: 1600ms;
+  --mf-spinner-cycle: 800ms;
+  --mf-progress-cycle: 1400ms;
+  --mf-skeleton-base: #26211c;
+  --mf-skeleton-sheen: rgba(242, 237, 227, 0.06);
+  --mf-focus: #d4a24c;
+}
+
+/* ── Focus: visible for keyboard only, never animated ───────────────────────── */
+.mf-focus:focus-visible,
+.mf-press:focus-visible {
+  outline: 2px solid var(--mf-focus);
+  outline-offset: 2px;
+}
+
+/* ── Press feedback for anything clickable ──────────────────────────────────── */
+.mf-press {
+  transition:
+    transform var(--mf-dur-base) var(--mf-ease-out),
+    background-color var(--mf-dur-press) ease,
+    border-color var(--mf-dur-press) ease,
+    color var(--mf-dur-press) ease,
+    opacity var(--mf-dur-press) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.mf-press:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(var(--mf-press-scale));
+  transition-duration: var(--mf-dur-press);
+}
+.mf-press-sm:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(var(--mf-press-scale-sm));
+}
+.mf-press:disabled,
+.mf-press[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mf-lift:hover {
+    border-color: #4a4136;
+    background-color: #1c1815;
+  }
+}
+
+/* ── Entrance: fade and rise, never from scale(0) ───────────────────────────── */
+.mf-enter {
+  transition:
+    opacity var(--mf-dur-base) var(--mf-ease-out),
+    transform var(--mf-dur-base) var(--mf-ease-out);
+  transition-delay: calc(min(var(--i, 0), 5) * var(--mf-stagger-step));
+  @starting-style {
+    opacity: 0;
+    transform: translateY(var(--mf-rise));
+  }
+}
+
+/* Content replacing a placeholder: fade only, no movement, no layout shift. */
+.mf-reveal {
+  animation: mf-fade-in var(--mf-dur-base) var(--mf-ease-out) both;
+}
+@keyframes mf-fade-in {
+  from { opacity: 0; }
+}
+
+/* ── Popovers and menus scale from their trigger ────────────────────────────── */
+.mf-pop {
+  transform-origin: var(--mf-origin, top left);
+  transition:
+    opacity var(--mf-dur-base) var(--mf-ease-out),
+    transform var(--mf-dur-base) var(--mf-ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* ── Skeleton: shaped like the content, sheen sweeps left to right ──────────── */
+.mf-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--mf-skeleton-base);
+  border-radius: 6px;
+}
+.mf-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--mf-skeleton-sheen), transparent);
+  animation: mf-sheen var(--mf-skeleton-cycle) linear infinite;
+}
+@keyframes mf-sheen {
+  to { transform: translateX(100%); }
+}
+
+/* ── Spinner: small gold arc for unknown, short waits ───────────────────────── */
+.mf-spinner {
+  display: inline-block;
+  width: var(--mf-spinner-size, 16px);
+  height: var(--mf-spinner-size, 16px);
+  border-radius: 50%;
+  border: 2px solid rgba(212, 162, 76, 0.22);
+  border-top-color: currentColor;
+  animation: mf-spin var(--mf-spinner-cycle) linear infinite;
+  flex: none;
+}
+@keyframes mf-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Progress: determinate fill or indeterminate sweep ──────────────────────── */
+.mf-progress {
+  position: relative;
+  height: var(--mf-progress-height, 2px);
+  overflow: hidden;
+  background-color: #332c25;
+  border-radius: 999px;
+}
+.mf-progress > span {
+  position: absolute;
+  inset: 0;
+  background-color: #d4a24c;
+  border-radius: inherit;
+  transform-origin: left center;
+  transform: scaleX(var(--mf-progress, 0));
+  transition: transform var(--mf-dur-page) var(--mf-ease-standard);
+}
+.mf-progress[data-indeterminate="true"] > span {
+  transform: translateX(-100%) scaleX(0.4);
+  animation: mf-progress-sweep var(--mf-progress-cycle) var(--mf-ease-standard) infinite;
+}
+@keyframes mf-progress-sweep {
+  0%   { transform: translateX(-100%) scaleX(0.4); }
+  100% { transform: translateX(250%) scaleX(0.4); }
+}
+
+/* ── Button busy state: label keeps its width, spinner sits on top ──────────── */
+.mf-busy {
+  position: relative;
+}
+.mf-busy > .mf-busy-label {
+  transition: opacity var(--mf-dur-base) ease, filter var(--mf-dur-base) ease;
+}
+.mf-busy[aria-busy="true"] > .mf-busy-label {
+  opacity: 0;
+  filter: blur(2px);
+}
+.mf-busy > .mf-busy-spinner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity var(--mf-dur-base) ease;
+  pointer-events: none;
+}
+.mf-busy[aria-busy="true"] > .mf-busy-spinner {
+  opacity: 1;
+}
+
+/* ── Status crossfade: save indicator and other inline status text ──────────── */
+.mf-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mf-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+  transition: background-color var(--mf-dur-state) ease;
+}
+.mf-status[data-state="saving"] .mf-status-dot {
+  animation: mf-breathe 1200ms ease-in-out infinite;
+}
+.mf-status-label {
+  animation: mf-fade-in var(--mf-dur-base) ease both;
+}
+@keyframes mf-breathe {
+  50% { opacity: 0.35; }
+}
+
+/* Check mark that draws itself once, for completed actions. */
+.mf-check path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: mf-draw var(--mf-dur-sheet) var(--mf-ease-out) forwards;
+}
+@keyframes mf-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* ── Toast: enters from the bottom, leaves faster than it came ──────────────── */
+.mf-toast {
+  transition:
+    opacity var(--mf-dur-base) var(--mf-ease-out),
+    transform var(--mf-dur-base) var(--mf-ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.mf-toast[data-leaving="true"] {
+  opacity: 0;
+  transform: translateY(8px);
+  transition-duration: var(--mf-dur-exit);
+  transition-timing-function: var(--mf-ease-exit);
+}
+
+/* Error shake: once, small, only for a rejected submit. */
+.mf-shake {
+  animation: mf-shake 280ms var(--mf-ease-standard);
+}
+@keyframes mf-shake {
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+
+/* ── Reduced motion: drop movement, keep fades and essential progress ───────── */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --mf-press-scale: 1;
+    --mf-press-scale-sm: 1;
+    --mf-rise: 0px;
+    --mf-stagger-step: 0ms;
+  }
+  .mf-skeleton::after { animation: none; display: none; }
+  .mf-shake { animation: none; }
+  .mf-pop { @starting-style { transform: none; } }
+  .mf-toast { @starting-style { transform: none; } }
+  .mf-toast[data-leaving="true"] { transform: none; }
+  .mf-progress[data-indeterminate="true"] > span {
+    animation: mf-breathe 1600ms ease-in-out infinite;
+    transform: none;
+  }
+  .mf-spinner { animation-duration: 1600ms; }
+  .mf-status[data-state="saving"] .mf-status-dot { animation: none; }
+  .mf-check path { animation: none; stroke-dashoffset: 0; }
+}
+
+/* ── Page chrome for this reference only ── */
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #14110f; color: #f2ede3; font: 15px/1.55 Figtree, 'Nunito Sans', ui-rounded, system-ui, sans-serif; font-variation-settings: "SOFT" 100, "WONK" 0; -webkit-font-smoothing: antialiased; }
+main { max-width: 980px; margin: 0 auto; padding: 56px 24px 120px; }
+.kicker { font: 500 11px/1.45 'DM Mono', monospace; letter-spacing: 1.2px; text-transform: uppercase; color: #9c9386; }
+h1 { font: 400 40px/1.1 Fraunces, serif; letter-spacing: -0.8px; margin: 8px 0 12px; }
+h2 { font: 400 22px/1.27 Fraunces, serif; margin: 0 0 4px; }
+.lede { color: #c4bba9; max-width: 60ch; margin: 0; }
+section { border-top: 1px solid #332c25; padding: 40px 0; display: grid; grid-template-columns: 240px 1fr; gap: 32px; }
+section > header p { color: #9c9386; font-size: 13px; margin: 6px 0 0; }
+.stage { display: flex; flex-direction: column; gap: 16px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.panel { background: #1c1815; border: 1px solid #332c25; border-radius: 14px; padding: 20px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 14px; border: 1px solid; font: 500 15px Figtree, sans-serif; cursor: pointer; }
+.btn.sm { min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13px; }
+.primary { background: #d4a24c; border-color: #d4a24c; color: #14110f; }
+.secondary { background: transparent; border-color: #4a4136; color: #f2ede3; }
+.ghost { background: transparent; border-color: transparent; color: #d4a24c; }
+.danger { background: #9e3f27; border-color: #9e3f27; color: #fff; }
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover { background: #a8803b; border-color: #a8803b; }
+  .secondary:hover, .ghost:hover { background: #26211c; }
+}
+.chip { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #4a4136; background: transparent; color: #c4bba9; font: 500 13px Figtree; cursor: pointer; }
+.chip[aria-pressed="true"] { border-color: #d4a24c; color: #d4a24c; background: rgba(212,162,76,.08); }
+.card { display: block; text-align: left; width: 100%; background: #1c1815; border: 1px solid #332c25; border-radius: 14px; padding: 16px; color: inherit; font: inherit; cursor: pointer; }
+.card .t { font: 400 20px/1.3 Fraunces, serif; margin: 6px 0 4px; }
+.card .m { color: #9c9386; font-size: 13px; }
+.mono { font: 12px 'DM Mono', monospace; letter-spacing: .06em; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td, th { text-align: left; padding: 8px 10px; border-bottom: 1px solid #26211c; vertical-align: top; }
+th { color: #9c9386; font-weight: 500; }
+code { font: 12px 'DM Mono', monospace; color: #d4a24c; }
+.track { position: relative; height: 32px; background: #1c1815; border-radius: 8px; overflow: hidden; }
+.puck { position: absolute; top: 6px; left: 6px; width: 20px; height: 20px; border-radius: 6px; background: #d4a24c; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field input { min-height: 44px; border-radius: 10px; border: 1px solid #4a4136; background: #26211c; color: #f2ede3; padding: 0 12px; font: 15px Figtree; }
+.field input:focus-visible { outline: 2px solid #d4a24c; outline-offset: 2px; }
+.field .err { color: #e08263; font-size: 13px; min-height: 20px; }
+.badge { display: inline-flex; min-height: 24px; align-items: center; padding: 0 10px; border-radius: 999px; font: 500 11px 'DM Mono'; letter-spacing: 1px; text-transform: uppercase; transition: background-color 200ms ease, color 200ms ease; }
+.toggle { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: #c4bba9; cursor: pointer; }
+.rm-on, .rm-on * { }
+body.reduce { --mf-press-scale: 1; --mf-press-scale-sm: 1; --mf-rise: 0px; --mf-stagger-step: 0ms; }
+body.reduce .mf-skeleton::after { display: none; }
+body.reduce .mf-progress[data-indeterminate="true"] > span { animation: mf-breathe 1600ms ease-in-out infinite; transform: none; }
+body.reduce .mf-spinner { animation-duration: 1600ms; }
+body.reduce .mf-shake { animation: none; }
+body.reduce .mf-toast { transform: none !important; }
+body.reduce .puck { transition-property: opacity !important; }
+.toasts { position: fixed; inset-inline: 0; bottom: 24px; display: flex; justify-content: center; pointer-events: none; padding: 0 16px; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; max-width: 440px; padding: 4px 4px 4px 16px; background: #26211c; border: 1px solid #4a4136; border-radius: 14px; box-shadow: 0 6px 14px rgba(0,0,0,.28); }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+@media (max-width: 720px) { section { grid-template-columns: 1fr; gap: 16px; } h1 { font-size: 32px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">Manifest · design system</div>
+  <h1>Motion, loading and feedback</h1>
+  <p class="lede">Live reference for <code>docs/INTERACTION.md</code>. Every demo uses the same <code>--mf-*</code> variables and <code>.mf-*</code> classes as the web app.</p>
+  <p style="margin-top:20px"><label class="toggle"><input type="checkbox" id="rm"> Simulate reduced motion</label></p>
+
+  <section>
+    <header><h2>Press</h2><p>Scale 0.97 in 120 ms, release 180 ms ease-out. Chips 0.94. Tab to see the focus ring.</p></header>
+    <div class="stage">
+      <div class="row">
+        <button class="btn primary mf-press">Publish</button>
+        <button class="btn secondary mf-press">Preview</button>
+        <button class="btn ghost mf-press">Cancel</button>
+        <button class="btn danger mf-press">Delete</button>
+        <button class="btn primary mf-press" disabled>Disabled</button>
+      </div>
+      <div class="row" id="chips">
+        <button class="chip mf-press mf-press-sm" aria-pressed="true">Essays</button>
+        <button class="chip mf-press mf-press-sm" aria-pressed="false">Short fiction</button>
+        <button class="chip mf-press mf-press-sm" aria-pressed="false">Poetry</button>
+        <button class="chip mf-press mf-press-sm" aria-pressed="false">Letters</button>
+      </div>
+      <button class="card mf-press mf-lift"><span class="kicker">Journal · 6 min</span><div class="t">The weight of small rooms</div><div class="m">Edited 2 h ago</div></button>
+    </div>
+  </section>
+
+  <section>
+    <header><h2>Busy button</h2><p>Label keeps its width; spinner appears only after 150 ms and stays ≥ 400 ms. Disabled while busy.</p></header>
+    <div class="stage">
+      <div class="row">
+        <button class="btn primary mf-press mf-busy" data-wait="1400"><span class="mf-busy-label">Publish now</span><span class="mf-busy-spinner"><span class="mf-spinner" style="color:#14110f;border-color:rgba(20,17,15,.2);border-top-color:#14110f"></span></span></button>
+        <button class="btn secondary mf-press mf-busy" data-wait="90"><span class="mf-busy-label">Fast follow (90 ms)</span><span class="mf-busy-spinner"><span class="mf-spinner"></span></span></button>
+        <button class="btn secondary mf-press mf-busy" data-wait="9500"><span class="mf-busy-label">Slow export</span><span class="mf-busy-spinner"><span class="mf-spinner"></span></span></button>
+      </div>
+      <p class="mono" id="busy-log" style="color:#9c9386;margin:0">Press a button.</p>
+    </div>
+  </section>
+
+  <section>
+    <header><h2>Skeleton → content</h2><p>Shaped like the content. Sheen 1.6 s linear. Content fades in 180 ms, staggered 40 ms, no layout shift.</p></header>
+    <div class="stage">
+      <div class="row"><button class="btn sm secondary mf-press" id="reload">Reload list</button></div>
+      <div id="list" style="display:flex;flex-direction:column;gap:12px"></div>
+    </div>
+  </section>
+
+  <section>
+    <header><h2>Spinner &amp; progress</h2><p>Spinner for short unknown waits. Bar fills over 300 ms when progress is known; sweeps when not.</p></header>
+    <div class="stage">
+      <div class="row"><span class="mf-spinner" style="color:#d4a24c"></span><span class="mf-spinner" style="color:#d4a24c;--mf-spinner-size:24px"></span><span class="mono" style="color:#9c9386">Loading comments…</span></div>
+      <div class="mf-progress" style="--mf-progress-height:4px" id="det"><span></span></div>
+      <div class="row"><button class="btn sm secondary mf-press" id="upload">Simulate upload</button><span class="mono" id="pct" style="color:#9c9386">0%</span></div>
+      <div class="mf-progress" data-indeterminate="true"><span></span></div>
+    </div>
+  </section>
+
+  <section>
+    <header><h2>Autosave</h2><p>Quiet mono status. Saving breathes; Saved reads for 1.6 s then settles; problems stay gold.</p></header>
+    <div class="stage panel">
+      <div class="row" style="justify-content:space-between">
+        <span style="font:400 17px Fraunces">Untitled journal</span>
+        <span class="mf-status mono" id="save" data-state="saved" style="color:#9c9386;transition:color 200ms ease"><span class="mf-status-dot"></span><span class="mf-status-label">Saved</span></span>
+      </div>
+      <div class="row">
+        <button class="btn sm secondary mf-press" id="type">Type</button>
+        <button class="btn sm secondary mf-press" id="fail">Fail a save</button>
+        <button class="btn sm secondary mf-press" id="offline">Go offline</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <header><h2>Toasts</h2><p>One at a time. Enter 180 ms, leave 140 ms. Undo stays 6 s; errors stay until dismissed. Hover pauses.</p></header>
+    <div class="stage"><div class="row">
+      <button class="btn sm secondary mf-press" data-toast="success">Published</button>
+      <button class="btn sm secondary mf-press" data-toast="undo">Delete page (Undo)</button>
+      <button class="btn sm secondary mf-press" data-toast="danger">Network error</button>
+    </div></div>
+  </section>
+
+  <section>
+    <header><h2>Content state</h2><p>Pill crossfades colour in 200 ms.</p></header>
+    <div class="stage"><div class="row">
+      <span class="badge" id="state">Private</span>
+      <button class="btn sm secondary mf-press" id="next-state">Next state</button>
+    </div></div>
+  </section>
+
+  <section>
+    <header><h2>Form error</h2><p>Inline message, one 280 ms shake, focus moves to the field.</p></header>
+    <div class="stage">
+      <form id="form" class="panel" style="display:flex;flex-direction:column;gap:12px;max-width:380px" novalidate>
+        <div class="field"><label class="kicker" for="u">Username</label><input id="u" autocomplete="off" placeholder="at least 3 characters"><div class="err" id="uerr" aria-live="polite"></div></div>
+        <button class="btn primary mf-press" type="submit">Continue</button>
+      </form>
+    </div>
+  </section>
+
+  <section>
+    <header><h2>Easing</h2><p>Same 300 ms distance with each curve. ease-in is never used for UI.</p></header>
+    <div class="stage" id="curves"></div>
+    <div></div>
+    <div class="row"><button class="btn sm secondary mf-press" id="run">Run</button></div>
+  </section>
+
+  <section>
+    <header><h2>Tokens</h2><p>From <code>packages/config/interaction.ts</code>.</p></header>
+    <table>
+      <tr><th>Token</th><th>Value</th><th>Use</th></tr>
+      <tr><td><code>press</code></td><td>120 ms</td><td>Press-in, hover colour</td></tr>
+      <tr><td><code>base</code></td><td>180 ms</td><td>Fades, menus, toasts, list entries</td></tr>
+      <tr><td><code>stateChange</code></td><td>200 ms</td><td>Pills, toggles</td></tr>
+      <tr><td><code>sheet</code></td><td>280 ms</td><td>Sheets, dialogs</td></tr>
+      <tr><td><code>pageTurn</code></td><td>300 ms</td><td>Reader, progress fill</td></tr>
+      <tr><td><code>exit</code></td><td>140 ms</td><td>Anything leaving</td></tr>
+      <tr><td><code>loading.showAfterMs</code></td><td>150 ms</td><td>No indicator below this</td></tr>
+      <tr><td><code>loading.minVisibleMs</code></td><td>400 ms</td><td>Hold once shown</td></tr>
+      <tr><td><code>loading.slowAfterMs</code></td><td>8 s</td><td>"Still working…" + way out</td></tr>
+    </table>
+  </section>
+</main>
+<div class="toasts" aria-live="polite"></div>
+<script>
+const SHOW=150, HOLD=400, SLOW=8000;
+document.getElementById('rm').addEventListener('change', e => document.body.classList.toggle('reduce', e.target.checked));
+document.getElementById('chips').addEventListener('click', e => { const c=e.target.closest('.chip'); if(c) c.setAttribute('aria-pressed', c.getAttribute('aria-pressed')!=='true'); });
+
+// Busy buttons follow planIndicator.
+const log=document.getElementById('busy-log');
+document.querySelectorAll('[data-wait]').forEach(btn => btn.addEventListener('click', () => {
+  const wait=+btn.dataset.wait, label=btn.querySelector('.mf-busy-label'), original=label.textContent;
+  btn.disabled=true; let shownAt=null; const t0=performance.now();
+  const show=setTimeout(()=>{ btn.setAttribute('aria-busy','true'); shownAt=performance.now(); log.textContent='Spinner shown after '+SHOW+' ms'; }, SHOW);
+  const slow=setTimeout(()=>{ log.textContent='Still working… (slow after 8 s) · Cancel'; }, SLOW);
+  setTimeout(()=>{ clearTimeout(show); clearTimeout(slow);
+    const hold = shownAt===null ? 0 : Math.max(0, HOLD-(performance.now()-shownAt));
+    setTimeout(()=>{ btn.removeAttribute('aria-busy'); btn.disabled=false; log.textContent = shownAt===null ? 'Done in '+wait+' ms — no spinner shown' : 'Done in '+wait+' ms — spinner held ≥ '+HOLD+' ms'; }, hold);
+  }, wait);
+}));
+
+// Skeleton list.
+const list=document.getElementById('list');
+const docs=[['Journal · 6 min','The weight of small rooms','Edited 2 h ago'],['Novel · 14 min','Chapter four: the ferry','Draft · 3 readers'],['Magazine · 9 min','On margins','Publishes in 2d 14h'],['Journal · 3 min','Notes from the 6:40 train','Public · 128 reads']];
+function skeleton(){ list.setAttribute('role','status'); list.setAttribute('aria-label','Loading documents'); list.innerHTML=docs.map(()=>'<div class="card" aria-hidden="true" style="display:flex;flex-direction:column;gap:12px"><span class="mf-skeleton" style="width:72px;height:10px"></span><span class="mf-skeleton" style="width:80%;height:22px"></span><span class="mf-skeleton" style="width:55%;height:12px"></span></div>').join(''); }
+function content(){ list.removeAttribute('role'); list.removeAttribute('aria-label'); list.innerHTML=docs.map((d,i)=>'<button class="card mf-press mf-lift mf-enter" style="--i:'+i+'"><span class="kicker">'+d[0]+'</span><div class="t">'+d[1]+'</div><div class="m">'+d[2]+'</div></button>').join(''); }
+function reload(){ skeleton(); setTimeout(content, 1600); }
+document.getElementById('reload').addEventListener('click', reload); reload();
+
+// Progress.
+const det=document.getElementById('det'), pct=document.getElementById('pct');
+document.getElementById('upload').addEventListener('click', () => { let p=0; const step=()=>{ p=Math.min(1,p+Math.random()*0.18); det.style.setProperty('--mf-progress',p); pct.textContent=Math.round(p*100)+'%'; if(p<1) setTimeout(step,350); else pct.textContent='Uploaded'; }; det.style.setProperty('--mf-progress',0); step(); });
+
+// Autosave.
+const save=document.getElementById('save'); let settle;
+function setSave(state, text, color){ clearTimeout(settle); save.dataset.state=state; save.style.color=color; save.innerHTML='<span class="mf-status-dot"></span><span class="mf-status-label">'+text+'</span>'; }
+document.getElementById('type').addEventListener('click', ()=>{ setSave('saving','Saving…','#d4a24c'); setTimeout(()=>{ setSave('saved','Saved','#c4bba9'); settle=setTimeout(()=>{ save.style.color='#9c9386'; },1600); },900); });
+document.getElementById('fail').addEventListener('click', ()=>{ setSave('saving','Saving…','#d4a24c'); setTimeout(()=>{ setSave('error','Save failed','#d4a24c'); toast('danger','Couldn’t save page 2. Your edits are kept.','Retry'); },900); });
+document.getElementById('offline').addEventListener('click', ()=> setSave('offline','Offline','#d4a24c'));
+
+// Toasts.
+const host=document.querySelector('.toasts'); let timer, remaining, started, current;
+const dots={neutral:'#d4a24c',success:'#7a9472',danger:'#e08263'};
+function leave(el){ el.dataset.leaving='true'; setTimeout(()=>el.remove(),140); }
+function toast(tone,msg,action){ clearTimeout(timer); if(current) current.remove();
+  const el=document.createElement('div'); el.className='toast mf-toast'; el.setAttribute('role', tone==='danger'?'alert':'status');
+  el.innerHTML='<span class="dot" style="background:'+dots[tone]+'"></span><span style="flex:1;padding:8px 0">'+msg+'</span>'+(action?'<button class="btn sm ghost mf-press mf-press-sm" data-act>'+action+'</button>':'')+'<button class="btn sm ghost mf-press mf-press-sm" aria-label="Dismiss" style="color:#c4bba9;min-width:36px;padding:0" data-x>×</button>';
+  host.appendChild(el); current=el;
+  el.querySelector('[data-x]').onclick=()=>{ clearTimeout(timer); leave(el); };
+  const act=el.querySelector('[data-act]'); if(act) act.onclick=()=>{ clearTimeout(timer); leave(el); if(action==='Undo') setTimeout(()=>toast('neutral','Page restored'),160); };
+  if(tone==='danger') return;
+  remaining= action?6000:3200; started=Date.now(); timer=setTimeout(()=>leave(el),remaining);
+  el.onpointerenter=()=>{ clearTimeout(timer); remaining-=Date.now()-started; };
+  el.onpointerleave=()=>{ started=Date.now(); timer=setTimeout(()=>leave(el),Math.max(0,remaining)); };
+}
+document.querySelectorAll('[data-toast]').forEach(b=>b.addEventListener('click',()=>{ const k=b.dataset.toast;
+  if(k==='success') toast('success','Published. Readers can find it in Explore.');
+  if(k==='undo') toast('neutral','Page 3 deleted','Undo');
+  if(k==='danger') toast('danger','Couldn’t reach Manifest. Check your connection.','Retry'); }));
+
+// Content state.
+const states=[['Private','rgba(138,130,117,0.14)','#A89F8E'],['Draft','rgba(122,148,114,0.14)','#A8C29F'],['Scheduled','rgba(212,162,76,0.14)','#D4A24C'],['Public','rgba(199,90,58,0.16)','#E08263']]; let si=0;
+const badge=document.getElementById('state'); function paint(){ const s=states[si]; badge.textContent=s[0]; badge.style.background=s[1]; badge.style.color=s[2]; } paint();
+document.getElementById('next-state').addEventListener('click',()=>{ si=(si+1)%states.length; paint(); });
+
+// Form.
+const form=document.getElementById('form'), u=document.getElementById('u'), uerr=document.getElementById('uerr');
+form.addEventListener('submit', e=>{ e.preventDefault(); if(u.value.trim().length>=3){ uerr.textContent=''; toast('success','Username saved'); return; }
+  uerr.textContent='Use at least 3 characters.'; u.style.borderColor='#e08263'; form.classList.remove('mf-shake'); void form.offsetWidth; form.classList.add('mf-shake'); u.focus(); });
+u.addEventListener('input',()=>{ if(u.value.trim().length>=3){ uerr.textContent=''; u.style.borderColor=''; } });
+
+// Easing.
+const curves=[['ease.out','cubic-bezier(0.23,1,0.32,1)'],['ease.standard','cubic-bezier(0.2,0,0,1)'],['ease.drawer','cubic-bezier(0.32,0.72,0,1)'],['ease-in (never)','cubic-bezier(0.42,0,1,1)']];
+const box=document.getElementById('curves');
+box.innerHTML=curves.map(c=>'<div><div class="mono" style="color:#9c9386;margin-bottom:6px">'+c[0]+' · <code>'+c[1]+'</code></div><div class="track"><div class="puck" style="transition:transform 300ms '+c[1]+', opacity 300ms ease"></div></div></div>').join('');
+let out=false; document.getElementById('run').addEventListener('click',()=>{ out=!out; box.querySelectorAll('.puck').forEach(p=>{ const w=p.parentElement.clientWidth-32; if(document.body.classList.contains('reduce')){ p.style.opacity='0'; setTimeout(()=>{ p.style.transition='none'; p.style.transform=out?'translateX('+w+'px)':'none'; void p.offsetWidth; p.style.transition=''; p.style.opacity='1'; },120);} else p.style.transform=out?'translateX('+w+'px)':'none'; }); });
+</script>
+</body>
+</html>

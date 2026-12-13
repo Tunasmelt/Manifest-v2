@@ -1,25 +1,14 @@
+import { Skeleton, SkeletonList } from "@/components/ui/Skeleton";
+
+/** Route loading: page-shaped placeholders instead of a bare "Loading…" label. */
 export default function AppLoading() {
   return (
-    <div
-      style={{
-        minHeight:      "60vh",
-        display:        "flex",
-        alignItems:     "center",
-        justifyContent: "center",
-      }}
-    >
-      <span
-        style={{
-          fontFamily:    "var(--font-mono)",
-          fontSize:       10,
-          letterSpacing: "0.2em",
-          textTransform: "uppercase",
-          color:         "#3A342C",
-          animation:     "pulse 1.5s ease-in-out infinite",
-        }}
-      >
-        Loading…
-      </span>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-10">
+      <div aria-hidden className="flex flex-col gap-3">
+        <Skeleton width={96} height={10} />
+        <Skeleton width="45%" height={30} />
+      </div>
+      <SkeletonList count={4} label="Loading page" />
     </div>
   );
 }
