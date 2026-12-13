@@ -10,9 +10,11 @@ import { SourceSerif4_400Regular } from "@expo-google-fonts/source-serif-4/400Re
 import { SourceSerif4_400Regular_Italic } from "@expo-google-fonts/source-serif-4/400Regular_Italic";
 import { SourceSerif4_600SemiBold } from "@expo-google-fonts/source-serif-4/600SemiBold";
 import { Geist_400Regular } from "@expo-google-fonts/geist/400Regular";
-import { Geist_500Medium } from "@expo-google-fonts/geist/500Medium";
 import { Geist_600SemiBold } from "@expo-google-fonts/geist/600SemiBold";
-import { JetBrainsMono_500Medium } from "@expo-google-fonts/jetbrains-mono/500Medium";
+import { Figtree_400Regular } from "@expo-google-fonts/figtree/400Regular";
+import { Figtree_500Medium } from "@expo-google-fonts/figtree/500Medium";
+import { Figtree_600SemiBold } from "@expo-google-fonts/figtree/600SemiBold";
+import { DMMono_500Medium } from "@expo-google-fonts/dm-mono/500Medium";
 import { palette } from "@manifest/config/tokens";
 import { ToastProvider } from "@manifest/ui";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
@@ -72,10 +74,13 @@ export default function RootLayout() {
     SourceSerif4_400Regular,
     SourceSerif4_400Regular_Italic,
     SourceSerif4_600SemiBold,
+    Figtree_400Regular,
+    Figtree_500Medium,
+    Figtree_600SemiBold,
+    DMMono_500Medium,
+    // Magazine typography preset.
     Geist_400Regular,
-    Geist_500Medium,
     Geist_600SemiBold,
-    JetBrainsMono_500Medium,
   });
   return (
     <SafeAreaProvider>

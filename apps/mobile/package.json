@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@babel/runtime": "^7.29.2",
+    "@expo-google-fonts/dm-mono": "0.4.2",
+    "@expo-google-fonts/figtree": "0.4.1",
     "@expo-google-fonts/fraunces": "0.4.1",
     "@expo-google-fonts/geist": "0.4.2",
     "@expo-google-fonts/jetbrains-mono": "0.4.1",

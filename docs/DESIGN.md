@@ -5,7 +5,7 @@ The visual and interaction spec, merged from the pre-kickoff `IMPLEMENTATION_PLA
 ## Visual language
 - Dark editorial: background ink `#14110F`, primary text paper `#F2EDE3`.
 - One accent, gold `#D4A24C`: calls to action, active states, progress fills, streak indicators.
-- Type stack (soft, 2026-12-13): Figtree (UI sans, rounded curves), Fraunces with its SOFT axis at 100 (display and headings), DM Mono (kickers and labels), Source Serif 4 (reader body serif). The magazine typography preset keeps Geist so published documents look the same. Web uses this stack now; mobile still ships Geist and JetBrains Mono until `@expo-google-fonts/figtree` and `@expo-google-fonts/dm-mono` are approved, and its Fraunces files have no SOFT axis.
+- Type stack (soft, 2026-12-13): Figtree (UI sans, rounded curves), Fraunces with its SOFT axis at 100 (display and headings), DM Mono (kickers and labels), Source Serif 4 (reader body serif). The magazine typography preset keeps Geist so published documents look the same. Web and mobile both use it; mobile's static Fraunces files have no SOFT axis, so mobile headings keep the standard Fraunces shapes.
 - Two weights: Regular for body, Medium for labels.
 - Generous whitespace: line height 1.75 in the reader, 1.55 in UI.
 
@@ -64,7 +64,7 @@ Tokens live in `packages/config/tokens.ts`; the Tailwind preset (`packages/confi
 | Elevation | none, low, mid, high. Dark UI separates layers mainly with surface colour and 1 px borders; shadows only under sheets, toasts and floating reader controls. |
 | Motion | fast 120, base 180, state change 200, sheet 280, page turn 300, reader chrome 300, reader idle 3500, toast 3200 ms. Easing standard (0.2,0,0,1), enter (0.05,0.7,0.1,1), exit (0.3,0,0.8,0.15). Reduce motion: skeleton shimmer stops; sheets fade in place (120 ms) instead of sliding. |
 | Touch targets | 44 px minimum (`touchTarget`); small buttons keep 36 px visible height and extend with hit slop. |
-| Fonts on mobile | Loaded with expo-font from `@expo-google-fonts/*`, one family name per weight (for example `Fraunces_500Medium`), because Android ignores `fontWeight` for custom faces. |
+| Fonts on mobile | Loaded with expo-font from `@expo-google-fonts/*`, one family name per weight (for example `Figtree_500Medium`), because Android ignores `fontWeight` for custom faces. |
 | Primitives | Button (primary, secondary, ghost, danger; sm/md/lg), TextField (mono kicker label, helper, error, gold focus border), Card (surface, raised, outline, oxblood), ListRow, Sheet, SegmentedControl, Toast, EmptyState, Skeleton, Avatar, Badge (content state colours). They use token-driven React Native styles so they render the same whether or not a screen uses NativeWind. |
 
 Motion, loading states and feedback beyond these tokens: [INTERACTION.md](INTERACTION.md).
