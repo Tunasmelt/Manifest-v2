@@ -6,6 +6,7 @@
     "./theme": "./theme.ts",
     "./tailwind": "./tailwind.ts",
     "./tsconfig": "./tsconfig.base.json",
-    "./tokens": "./tokens.ts"
+    "./tokens": "./tokens.ts",
+    "./interaction": "./interaction.ts"
   }
 }

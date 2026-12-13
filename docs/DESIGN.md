@@ -67,6 +67,8 @@ Tokens live in `packages/config/tokens.ts`; the Tailwind preset (`packages/confi
 | Fonts on mobile | Loaded with expo-font from `@expo-google-fonts/*`, one family name per weight (for example `Fraunces_500Medium`), because Android ignores `fontWeight` for custom faces. |
 | Primitives | Button (primary, secondary, ghost, danger; sm/md/lg), TextField (mono kicker label, helper, error, gold focus border), Card (surface, raised, outline, oxblood), ListRow, Sheet, SegmentedControl, Toast, EmptyState, Skeleton, Avatar, Badge (content state colours). They use token-driven React Native styles so they render the same whether or not a screen uses NativeWind. |
 
+Motion, loading states and feedback beyond these tokens: [INTERACTION.md](INTERACTION.md).
+
 ### Mobile screen decisions (FEAT-026)
 - Tab label "Create" is renamed "Write", matching the tab bar above.
 - Auth: one shell with a Fraunces title, a mono kicker and a full-width gold primary button; errors appear inline above the button.
