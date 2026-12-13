@@ -29,9 +29,12 @@ Verify the shipped authentication flows against managed Neon Auth on a named non
 - Account owner handles interactive credentials, Google consent and new/reset passwords. Email destination was supplied in chat; do not put email addresses, passwords, OTPs, JWTs, verifier links or session cookies in committed evidence. Record account aliases and non-secret resource IDs instead.
 - Install an Android review artifact using a distinct application ID where practical, and identify package, source revision, bundle/APK hash, endpoints and runtime. Never clear another app's data. Existing native build caches may be reused only after checking native dependency compatibility and the exact packaged current JavaScript bundle.
 - Record actual observed success, failure and pending items separately. Local loopback protocol fixtures never substitute for managed Google identity, actual inbox delivery, or physical-device evidence. iOS remains FEAT-041.
+- Keep reset-email copy consistent with emailed codes and the managed service's account-enumeration protection: a successful request is not proof that an account exists or a message was delivered. This is a copy-only correction; do not introduce account discovery.
 
 ## Paths
 - apps/web/middleware.ts
+- apps/web/app/(auth)/forgot-password/page.tsx
+- apps/web/components/auth/ForgotPasswordForm.tsx
 - tests/acceptance/feat-033-hosted-auth.test.ts (planned)
 - tests/unit/feat-033-callback.test.ts (planned)
 - docs/reviews/feat-033/README.md (planned)

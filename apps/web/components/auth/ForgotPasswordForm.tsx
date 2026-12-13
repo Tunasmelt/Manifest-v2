@@ -76,7 +76,7 @@ export function ForgotPasswordForm() {
     return (
       <form onSubmit={resetPassword} className="flex flex-col gap-5">
         <p className="text-sm text-muted">
-          We sent a reset code to <strong>{email}</strong>.
+          If an account exists for <strong>{email}</strong>, check its inbox for a reset code.
         </p>
         <div className="flex flex-col gap-1.5">
           <label className="text-sm font-medium text-ink" htmlFor="otp">

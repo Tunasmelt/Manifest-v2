@@ -9,7 +9,7 @@ export default function ForgotPasswordPage() {
       <div className="mb-8">
         <h1 className="text-2xl font-medium text-ink">Reset your password</h1>
         <p className="mt-1.5 text-sm text-muted">
-          We&apos;ll send a link to your email.{" "}
+          Enter your account email to receive a reset code.{" "}
           <a href="/login" className="text-ink underline hover:text-accent transition-colors">
             Back to sign in
           </a>
