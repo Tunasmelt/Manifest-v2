@@ -22,6 +22,10 @@ One meaning per term. Code, tests, tickets and docs use these words and no synon
 | page | One fixed-format canvas inside a document, holding blocks | screen, route |
 | block | One positioned element on a page: text, image zone, quote or highlight block | paragraph, slot |
 | image zone | A block that holds an uploaded image and makes text reflow around it | image slot |
+| flow content | A page's rich text that authors type directly, with float images; replaces blocks on converted pages | block, layout |
+| float image | A photo placed in flow content at left, right or center that text wraps beside | image zone, inline image |
+| photo tray | A document's set of up to five uploaded photos available to place on its pages | gallery, photo sack |
+| page overflow | Flow content that does not fit a page and continues on the next page | pagination break |
 | format | A document's fixed page shape: portrait, landscape or square | layout |
 | typography preset | A document-level type style: novel, journal or magazine | font, theme |
 | content state | A document's visibility: private, draft or public | status, visibility |
@@ -83,6 +87,9 @@ One meaning per term. Code, tests, tickets and docs use these words and no synon
 - FEAT-026 Design system and mobile restyle (see docs/features/FEAT-026.md)
 - FEAT-027 Native Neon Google sign-in (see docs/features/FEAT-027.md)
 - FEAT-028 Mobile canvas editing (see docs/features/FEAT-028.md)
+- FEAT-045 Flowing page content, photo tray and page overflow (see docs/features/FEAT-045.md)
+- FEAT-046 Web flowing page editor — draft (see docs/features/FEAT-046.md)
+- FEAT-047 Mobile flowing page editor — draft (see docs/features/FEAT-047.md)
 
 ## Non-goals
 - AI-generated content or AI writing assistance of any kind.
