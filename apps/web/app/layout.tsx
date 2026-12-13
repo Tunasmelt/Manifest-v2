@@ -17,14 +17,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         {/*
           Design type system:
-          - Source Serif 4: body serif (canvas + reader body text)
-          - Fraunces:        display / headings / wordmark / drop caps
-          - JetBrains Mono:  monospace (kickers, labels, code)
-          - Inter Tight:     secondary UI sans
-          - Geist:           loaded via Vercel's font package (no CDN needed)
+          - Figtree:         UI sans (soft, rounded curves)
+          - Fraunces:        display / headings / wordmark / drop caps, SOFT axis at 100
+          - DM Mono:         monospace (kickers, labels)
+          - Source Serif 4:  body serif (canvas + reader body text)
+          - Geist:           magazine typography preset only
         */}
         <link
-          href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,300..700;1,8..60,300..700&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=JetBrains+Mono:wght@400;500&family=Inter+Tight:ital,wght@0,300..700;1,300..700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,300..700;1,8..60,300..700&family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&family=Figtree:ital,wght@0,300..800;1,300..800&family=DM+Mono:wght@400;500&family=Geist:wght@300..700&display=swap"
           rel="stylesheet"
         />
       </head>

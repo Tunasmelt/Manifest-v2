@@ -234,3 +234,4 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Web: `--mf-*` motion variables and `.mf-*` classes in `globals.css`; `Button` with width-stable busy state, `Spinner`, `Skeleton` family, `ProgressBar`, `Toaster`/`toast()` with Undo and pause; route loading uses skeletons; the save indicator crossfades and settles.
 - Mobile: `Spinner`, `ProgressBar`, `PressableScale`, `FadeIn`, `useLoadingIndicator`; `Button` loading keeps its width; toasts gain actions, persistent errors and background pause.
 - Not reviewed on a device; existing screens adopt the components as they are touched.
+- Softer type on web: Figtree replaces Geist for UI, DM Mono replaces JetBrains Mono, Fraunces renders with SOFT 100. The magazine typography preset keeps Geist via `--font-magazine`. Mobile is unchanged pending font package approval.

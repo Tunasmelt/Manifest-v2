@@ -13,7 +13,7 @@ import type { TextBlock as TTextBlock, TypographyPreset } from "@manifest/types"
 const PRESET_STYLES: Record<TypographyPreset, React.CSSProperties> = {
   novel:    { fontFamily: "var(--font-serif)",   fontSize: 16, lineHeight: 1.8 },
   journal:  { fontFamily: "var(--font-display)", fontSize: 15, lineHeight: 1.75 },
-  magazine: { fontFamily: "var(--font-sans)",    fontSize: 16, lineHeight: 1.55 },
+  magazine: { fontFamily: "var(--font-magazine)",    fontSize: 16, lineHeight: 1.55 },
 };
 
 const EMPTY_DOC = JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] });
