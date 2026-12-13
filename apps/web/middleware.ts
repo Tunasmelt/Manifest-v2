@@ -21,7 +21,7 @@ export async function middleware(request: NextRequest) {
     });
     const challenge = (request.headers.get("cookie") ?? "").split(";").some((part) =>
       /^__Secure-neon-auth\.session_chall[ae]nge=\S+$/.test(part.trim()));
-    if (values.length !== 1 || !/^[A-Za-z0-9._~-]{1,4096}$/.test(values[0]) || !challenge) {
+    if (values.length !== 1 || !/^[A-Za-z0-9._~-]{1,4096}$/.test(values[0] ?? "") || !challenge) {
       return failed();
     }
     try {
