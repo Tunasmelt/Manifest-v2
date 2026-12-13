@@ -1,6 +1,6 @@
 # Manifest — remaining feature slices
 
-Planned on 2026-12-12 from the project review. FEAT-029 is accepted; [browser evidence](reviews/feat-029/README.md) records the observed flows. FEAT-030 CI/dependency remediation passes; historical warning/harness follow-ups remain in [its review](reviews/feat-030/README.md). FEAT-031 polls/focus mode is implemented and locally reviewed in [its review](reviews/feat-031/README.md). FEAT-032's isolated Neon APIs and Vercel HTTPS Preview pass [hosted review](reviews/feat-032/README.md); [HANDOFF.md](HANDOFF.md) records final gates and GitHub state. FEAT-033–044 remain planned and reserve IDs here. Create each remaining `docs/features/FEAT-NNN.md`, agree its interfaces and paths, and run `harness analyze` before its Solo Harness brief. Reserving an ID does not create a harness baseline or establish acceptance.
+Planned on 2026-12-12 from the project review. FEAT-029 is accepted; [browser evidence](reviews/feat-029/README.md) records the observed flows. FEAT-030 CI/dependency remediation passes; historical warning/harness follow-ups remain in [its review](reviews/feat-030/README.md). FEAT-031 polls/focus mode is implemented and locally reviewed in [its review](reviews/feat-031/README.md). FEAT-032's isolated APIs and FEAT-033's hosted web/Android authentication are reviewed in [FEAT-032](reviews/feat-032/README.md) and [FEAT-033](reviews/feat-033/README.md); [HANDOFF.md](HANDOFF.md) records final gates and GitHub state. FEAT-034–044 remain planned and reserve IDs here. Create each remaining `docs/features/FEAT-NNN.md`, agree its interfaces and paths, and run `harness analyze` before its Solo Harness brief. Reserving an ID does not create a harness baseline or establish acceptance.
 
 ## Baseline at the project review, before FEAT-029
 
@@ -62,6 +62,8 @@ Inventory actual deployed resources first. Declare/build the profile and editor 
 Deploy a named non-production HTTPS frontend with `/auth/mobile`, trusted Auth origin settings and application API connectivity. Demonstrate authenticated profile creation, document create/save/reopen, denial of unauthorized writes, avatar and private image reads/writes, and public-reader access. Record deployment revisions, environment names and endpoint origins without credentials. An enabled publish trigger is configuration evidence; observe an actual due draft publishing before claiming delivery.
 
 ### FEAT-033 — Hosted Google and email authentication
+
+Hosted web and physical Android review completed, with owner-performed credential checks explicitly distinguished from automated observations. Fixed the real Google callback/session ordering bug. [Deployment, credential-review and managed OTP-expiry evidence](reviews/feat-033/README.md). Production is unchanged; the original acceptance scope follows.
 
 Use real managed Neon Auth for web and Android consent, verifier/session exchange, sign-out, restart restoration, first-profile onboarding and an actual emailed reset code. Cover cancellation, expired codes, rejected verifiers and cold/warm callback handling. Interactive credentials and consent stay with the account owner. Local protocol fixtures do not close this slice. Record iOS authentication evidence under FEAT-041 as well.
 
