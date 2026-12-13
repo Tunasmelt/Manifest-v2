@@ -7,6 +7,7 @@ import {
   CanvasContentSchema, CanvasFormatSchema, ContentStateSchema, DocumentSchema, PageSchema, TypographyPresetSchema,
   type CanvasContent, type ContentState, type Document, type Page,
 } from "../../packages/types/src/document";
+import { TrayPhotoSchema, type TrayPhoto } from "../../packages/types/src/flow";
 import type { Profile } from "../../packages/types/src/profile";
 import { documentAccess, ownRecordAccess, storageUploadAllowed, type DocumentAccess } from "./access";
 import type { HighlightColor, HighlightInput } from "../../packages/types/src/highlight";
@@ -25,6 +26,9 @@ import { IMAGE_EXTENSIONS, readImageBody, sniffImage, splitStoragePath, type Obj
 import { listWritingSessions, readAuthorHome, readDashboard, readStudio } from "./studio";
 
 const IMAGE_BUCKET = "document-images";
+/** FEAT-045: a document's photo tray holds at most this many photos. */
+const MAX_TRAY_PHOTOS = 5;
+const TrayPathSchema = TrayPhotoSchema.shape.storagePath.max(512);
 
 export interface NeonEditorOptions {
   /** Neon Object Storage for image zones; without it the image routes answer 503. */
@@ -409,7 +413,7 @@ async function deletePage(
     );
 
     const pages = existing.filter((page) => page.id !== pageId).map((page, position) => ({ ...page, position }));
-    const totalWords = pages.reduce((total, page) => total + countWords(page.content.blocks), 0);
+    const totalWords = pages.reduce((total, page) => total + countWords(page.content), 0);
     const updatedAt = new Date(Math.max(Date.now(), document.document_updated_at.getTime() + 1));
     await client.query(
       `update manifest_editor.documents set page_count = $1, word_count = $2, read_time_minutes = $3, updated_at = $4
@@ -436,14 +440,28 @@ function placedImages(content: CanvasContent): Set<string> {
   return new Set(content.blocks.flatMap((block) => block.type === "image" && block.storagePath ? [block.storagePath] : []));
 }
 
+// FEAT-045: the photos a page's flow content places as float images.
+function floatImages(content: CanvasContent): Set<string> {
+  return new Set((content.flow?.content ?? []).flatMap((node) => node.type === "floatImage" ? [node.attrs.storagePath] : []));
+}
+
+// A save sends either blocks or, for flow content (FEAT-045), flow with no blocks.
+function savedContent(command: Record<string, unknown>): CanvasContent {
+  if (command.flow === undefined) return validate(CanvasContentSchema, { blocks: command.blocks }, "Invalid page content.");
+  if (command.blocks !== undefined && !(Array.isArray(command.blocks) && command.blocks.length === 0)) {
+    throw new DbError("Save either blocks or flow content, not both.", "invalid");
+  }
+  return validate(CanvasContentSchema, { blocks: [], flow: command.flow }, "Invalid page content.");
+}
+
 async function savePage(pool: Pool, uid: string, command: Record<string, unknown>, removedImages?: string[]) {
   const documentId = validate(DocumentSchema.shape.id, command.documentId, "Invalid document ID.");
   const pageId = validate(PageSchema.shape.id, command.pageId, "Invalid page ID.");
   const expected = validate(PageSchema.shape.updatedAt, command.expectedUpdatedAt, "Invalid page revision.");
-  const content = validate(CanvasContentSchema, { blocks: command.blocks }, "Invalid page content.");
-  if (!removedImages && content.blocks.some((block) => block.type === "image" &&
+  const content = savedContent(command);
+  if (!removedImages && (floatImages(content).size || content.blocks.some((block) => block.type === "image" &&
       (block.imageUrl !== undefined || block.storagePath !== undefined ||
-       block.imageWidth !== undefined || block.imageHeight !== undefined))) {
+       block.imageWidth !== undefined || block.imageHeight !== undefined)))) {
     throw new DbError("Image uploads are unavailable in the text preview.", "invalid");
   }
   // The image record, not the client, supplies an image's size; a client-sent imageUrl is dropped.
@@ -480,7 +498,20 @@ async function savePage(pool: Pool, uid: string, command: Record<string, unknown
           return { ...block, imageWidth: size.width, imageHeight: size.height };
         });
       }
-      const dropped = [...placedImages(page.content)].filter((path) => !next.has(path));
+      // A float image must be one of this document's photos: in its photo tray or uploaded to one of its pages.
+      const floats = floatImages(content);
+      if (floats.size) {
+        const known = await client.query<{ storage_path: string }>(
+          `select storage_path from manifest_editor.images where document_id = $1 and storage_path = any($2::text[])`,
+          [documentId, [...floats]],
+        );
+        if (known.rowCount !== floats.size) {
+          throw new DbError("Add this photo to the document's photo tray before placing it.", "invalid");
+        }
+      }
+      // Only this page's own uploads are deleted when they leave it; tray photos have no page and stay in the tray.
+      const previous = new Set([...placedImages(page.content), ...floatImages(page.content)]);
+      const dropped = [...previous].filter((path) => !next.has(path) && !floats.has(path));
       if (dropped.length) {
         const deleted = await client.query<{ storage_path: string }>(
           `delete from manifest_editor.images where page_id = $1 and storage_path = any($2::text[]) returning storage_path`,
@@ -490,8 +521,8 @@ async function savePage(pool: Pool, uid: string, command: Record<string, unknown
       }
     }
 
-    const oldWords = countWords(page.content.blocks);
-    const words = countWords(content.blocks);
+    const oldWords = countWords(page.content);
+    const words = countWords(content);
     const totalWords = document.word_count + words - oldWords;
     const updatedAt = new Date(Math.max(now.getTime(), rows[0].updated_at.getTime() + 1, document.document_updated_at.getTime() + 1));
     await client.query(
@@ -548,6 +579,86 @@ async function uploadImage(pool: Pool, store: ObjectStore, uid: string, request:
     if (stored) await deleteObjects(store, [`${IMAGE_BUCKET}/${stored.key}`]);
     throw error;
   }
+}
+
+// FEAT-045: the owner adds a photo to the document's photo tray, stored under {ownerId}/{documentId}/tray/.
+async function uploadTrayPhoto(pool: Pool, store: ObjectStore, uid: string, request: Request, url: URL): Promise<UploadedImage> {
+  const documentId = validate(DocumentSchema.shape.id, url.searchParams.get("documentId"), "Invalid document ID.").toLowerCase();
+  const bytes = await readImageBody(request);
+  const image = sniffImage(bytes);
+  if (!image) throw new DbError("Upload a JPEG, PNG, GIF or WebP image.", "invalid");
+  const name = `${randomUUID()}.${IMAGE_EXTENSIONS[image.contentType]}`;
+  const decision = storageUploadAllowed(
+    { path: `${IMAGE_BUCKET}/${uid}/${name}`, contentType: image.contentType, size: bytes.byteLength }, uid,
+  );
+  if (!decision.ok) throw new DbError(decision.reason, "invalid");
+
+  let stored: string | undefined;
+  try {
+    return await transaction(pool, async (client) => {
+      const document = await lockDocument(client, documentId, uid, "manage");
+      const { rows } = await client.query<{ count: number; latest: Date | null }>(
+        `select count(*)::integer as count, max(created_at) as latest
+         from manifest_editor.images where document_id = $1 and in_tray`, [documentId],
+      );
+      if ((rows[0]?.count ?? 0) >= MAX_TRAY_PHOTOS) {
+        throw new DbError("The photo tray holds up to five photos. Remove one before adding another.", "invalid");
+      }
+      // Upload order is kept even when two uploads land in the same millisecond.
+      const latest = rows[0]?.latest?.getTime() ?? 0;
+      const createdAt = new Date(Math.max(Date.now(), latest + 1));
+      const key = `${document.owner_id}/${documentId}/tray/${name}`;
+      const storagePath = `${IMAGE_BUCKET}/${key}`;
+      await client.query(
+        `insert into manifest_editor.images (storage_path, document_id, page_id, in_tray, content_type, width, height, created_at)
+         values ($1, $2, null, true, $3, $4, $5, $6)`,
+        [storagePath, documentId, image.contentType, image.width, image.height, createdAt],
+      );
+      await store.put(IMAGE_BUCKET, key, bytes, image.contentType);
+      stored = storagePath;
+      return { storagePath, imageWidth: image.width, imageHeight: image.height };
+    });
+  } catch (error) {
+    if (stored) await deleteObjects(store, [stored]);
+    throw error;
+  }
+}
+
+async function listTray(pool: Pool, uid: string, documentId: string): Promise<TrayPhoto[]> {
+  const { rows: documents } = await pool.query<DocumentRow>(
+    `select d.id as document_id, ${DOCUMENT_FIELDS} from manifest_editor.documents d where d.id = $1`, [documentId],
+  );
+  await requireAccess(pool, documents[0], uid, "manage");
+  const { rows } = await pool.query<{ storage_path: string; content_type: TrayPhoto["contentType"]; width: number; height: number; created_at: Date }>(
+    `select storage_path, content_type, width, height, created_at from manifest_editor.images
+     where document_id = $1 and in_tray order by created_at, storage_path`, [documentId],
+  );
+  return rows.map((row) => ({
+    storagePath: row.storage_path, contentType: row.content_type, width: row.width, height: row.height,
+    createdAt: row.created_at.toISOString(),
+  }));
+}
+
+// A photo placed on a page stays until it is removed from that page's flow content.
+async function removeTrayPhoto(
+  pool: Pool, uid: string, documentId: string, storagePath: string, removed: string[],
+): Promise<{ storagePath: string }> {
+  return transaction(pool, async (client) => {
+    await lockDocument(client, documentId, uid, "manage");
+    const photo = await client.query(
+      "select 1 from manifest_editor.images where storage_path = $1 and document_id = $2 and in_tray for update",
+      [storagePath, documentId],
+    );
+    if (!photo.rowCount) throw new DbError("Photo not found in the photo tray.", "not-found");
+    const placed = await client.query(
+      `select 1 from manifest_editor.pages where document_id = $1 and content -> 'flow' -> 'content' @> $2::jsonb limit 1`,
+      [documentId, JSON.stringify([{ type: "floatImage", attrs: { storagePath } }])],
+    );
+    if (placed.rowCount) throw new DbError("Remove this photo from its page before removing it from the photo tray.", "conflict");
+    await client.query("delete from manifest_editor.images where storage_path = $1", [storagePath]);
+    removed.push(storagePath);
+    return { storagePath };
+  });
 }
 
 // FEAT-012: an anthology cover for its owner, stored under document-images/{ownerId}/anthologies/{anthologyId}/.
@@ -703,6 +814,9 @@ export function createNeonEditorHandler(pool: Pool, verify: VerifyToken, options
         if (!reading && url.searchParams.has("anthologyId")) {
           return reply({ data: await uploadAnthologyCover(pool, store, actor!.uid, request, url) });
         }
+        if (!reading && url.searchParams.get("target") === "tray") {
+          return reply({ data: await uploadTrayPhoto(pool, store, actor!.uid, request, url) });
+        }
         if (!reading) return reply({ data: await uploadImage(pool, store, actor!.uid, request, url) });
         const storagePath = imageStoragePath(url.pathname);
         if (!storagePath) throw new DbError("Image not found.", "not-found");
@@ -826,6 +940,13 @@ export function createNeonEditorHandler(pool: Pool, verify: VerifyToken, options
         }
         if (command.kind === "typography") return reply({ data: await updateTypography(pool, actor.uid, id, command.typographyPreset) });
         return reply({ data: await renameDocument(pool, actor.uid, id, command.title) });
+      }
+      if (command.kind === "trayList" || command.kind === "trayRemove") {
+        const id = validate(DocumentSchema.shape.id, command.documentId, "Invalid document ID.").toLowerCase();
+        const storagePath = command.kind === "trayRemove" ? validate(TrayPathSchema, command.storagePath, "Invalid photo.") : "";
+        if (!store || !removed) throw new DbError("Image storage is unavailable.", "network");
+        if (command.kind === "trayList") return reply({ data: await listTray(pool, actor.uid, id) });
+        return committed(await removeTrayPhoto(pool, actor.uid, id, storagePath, removed));
       }
       if (!["profile", "create", "open", "save", "append"].some((kind) => kind === command.kind)) {
         throw new DbError("Unknown editor command.", "invalid");

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FlowDocSchema } from "./flow";
 
 export const ContentStateSchema = z.enum(["private", "draft", "public"]);
 export type ContentState = z.infer<typeof ContentStateSchema>;
@@ -73,8 +74,10 @@ export const CanvasBlockSchema = z.discriminatedUnion("type", [
 ]);
 export type CanvasBlock = z.infer<typeof CanvasBlockSchema>;
 
+// FEAT-045: when flow is present it is the page content and blocks is empty.
 export const CanvasContentSchema = z.object({
   blocks: z.array(CanvasBlockSchema),
+  flow: FlowDocSchema.optional(),
 });
 export type CanvasContent = z.infer<typeof CanvasContentSchema>;
 
