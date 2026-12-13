@@ -49,10 +49,13 @@
   --color-paper-cool:    #e8e0d0;  /* → tone-paper */
 
   /* ── Font stacks ─────────────────────────────────────────────────────────── */
-  --font-sans:    'Geist', 'Inter Tight', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  /* Soft type: Figtree for UI, DM Mono for kickers, Fraunces at SOFT 100 for display. */
+  --font-sans:    'Figtree', 'Nunito Sans', ui-rounded, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  /* Magazine typography preset keeps Geist so published documents look unchanged. */
+  --font-magazine: 'Geist', 'Inter Tight', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-serif:   'Source Serif 4', 'Source Serif Pro', ui-serif, Georgia, serif;
   --font-display: 'Fraunces', 'Source Serif 4', ui-serif, Georgia, serif;
-  --font-mono:    'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
+  --font-mono:    'DM Mono', 'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
 }
 
 /* ── Base reset ──────────────────────────────────────────────────────────────── */
@@ -62,6 +65,8 @@
 
 body {
   font-family: var(--font-sans);
+  /* Rounds Fraunces' terminals everywhere it is used; other faces ignore these axes. */
+  font-variation-settings: "SOFT" 100, "WONK" 0;
   background-color: #14110f;
   color: #f2ede3;
   -webkit-font-smoothing: antialiased;

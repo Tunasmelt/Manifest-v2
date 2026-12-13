@@ -33,7 +33,7 @@ type Props = {
 const PRESET_FONT_FAMILY: Record<NonNullable<TypographyPreset>, string> = {
   novel:    "var(--font-serif)",    // Source Serif 4
   journal:  "var(--font-display)",  // Fraunces
-  magazine: "var(--font-sans)",     // Geist
+  magazine: "var(--font-magazine)", // Geist
 };
 
 

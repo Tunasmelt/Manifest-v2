@@ -6,7 +6,7 @@
 <title>Manifest — interaction reference</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..600&family=JetBrains+Mono:wght@400;500&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..600,0..100,0..1&family=DM+Mono:wght@400;500&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* Generated from apps/web/app/globals.css (interaction layer). Regenerate when it changes. */
 /* ═════════════════════════════════════════════════════════════════════════════
@@ -276,18 +276,18 @@
 /* ── Page chrome for this reference only ── */
 :root { color-scheme: dark; }
 * { box-sizing: border-box; }
-body { margin: 0; background: #14110f; color: #f2ede3; font: 15px/1.55 'Inter Tight', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: #14110f; color: #f2ede3; font: 15px/1.55 Figtree, 'Nunito Sans', ui-rounded, system-ui, sans-serif; font-variation-settings: "SOFT" 100, "WONK" 0; -webkit-font-smoothing: antialiased; }
 main { max-width: 980px; margin: 0 auto; padding: 56px 24px 120px; }
-.kicker { font: 500 11px/1.45 'JetBrains Mono', monospace; letter-spacing: 1.2px; text-transform: uppercase; color: #9c9386; }
-h1 { font: 500 40px/1.1 Fraunces, serif; letter-spacing: -0.8px; margin: 8px 0 12px; }
-h2 { font: 500 22px/1.27 Fraunces, serif; margin: 0 0 4px; }
+.kicker { font: 500 11px/1.45 'DM Mono', monospace; letter-spacing: 1.2px; text-transform: uppercase; color: #9c9386; }
+h1 { font: 400 40px/1.1 Fraunces, serif; letter-spacing: -0.8px; margin: 8px 0 12px; }
+h2 { font: 400 22px/1.27 Fraunces, serif; margin: 0 0 4px; }
 .lede { color: #c4bba9; max-width: 60ch; margin: 0; }
 section { border-top: 1px solid #332c25; padding: 40px 0; display: grid; grid-template-columns: 240px 1fr; gap: 32px; }
 section > header p { color: #9c9386; font-size: 13px; margin: 6px 0 0; }
 .stage { display: flex; flex-direction: column; gap: 16px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .panel { background: #1c1815; border: 1px solid #332c25; border-radius: 14px; padding: 20px; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 14px; border: 1px solid; font: 500 15px 'Inter Tight', sans-serif; cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 14px; border: 1px solid; font: 500 15px Figtree, sans-serif; cursor: pointer; }
 .btn.sm { min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13px; }
 .primary { background: #d4a24c; border-color: #d4a24c; color: #14110f; }
 .secondary { background: transparent; border-color: #4a4136; color: #f2ede3; }
@@ -297,23 +297,23 @@ section > header p { color: #9c9386; font-size: 13px; margin: 6px 0 0; }
   .primary:hover { background: #a8803b; border-color: #a8803b; }
   .secondary:hover, .ghost:hover { background: #26211c; }
 }
-.chip { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #4a4136; background: transparent; color: #c4bba9; font: 500 13px 'Inter Tight'; cursor: pointer; }
+.chip { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #4a4136; background: transparent; color: #c4bba9; font: 500 13px Figtree; cursor: pointer; }
 .chip[aria-pressed="true"] { border-color: #d4a24c; color: #d4a24c; background: rgba(212,162,76,.08); }
 .card { display: block; text-align: left; width: 100%; background: #1c1815; border: 1px solid #332c25; border-radius: 14px; padding: 16px; color: inherit; font: inherit; cursor: pointer; }
-.card .t { font: 500 20px/1.3 Fraunces, serif; margin: 6px 0 4px; }
+.card .t { font: 400 20px/1.3 Fraunces, serif; margin: 6px 0 4px; }
 .card .m { color: #9c9386; font-size: 13px; }
-.mono { font: 12px 'JetBrains Mono', monospace; letter-spacing: .06em; }
+.mono { font: 12px 'DM Mono', monospace; letter-spacing: .06em; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 td, th { text-align: left; padding: 8px 10px; border-bottom: 1px solid #26211c; vertical-align: top; }
 th { color: #9c9386; font-weight: 500; }
-code { font: 12px 'JetBrains Mono', monospace; color: #d4a24c; }
+code { font: 12px 'DM Mono', monospace; color: #d4a24c; }
 .track { position: relative; height: 32px; background: #1c1815; border-radius: 8px; overflow: hidden; }
 .puck { position: absolute; top: 6px; left: 6px; width: 20px; height: 20px; border-radius: 6px; background: #d4a24c; }
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field input { min-height: 44px; border-radius: 10px; border: 1px solid #4a4136; background: #26211c; color: #f2ede3; padding: 0 12px; font: 15px 'Inter Tight'; }
+.field input { min-height: 44px; border-radius: 10px; border: 1px solid #4a4136; background: #26211c; color: #f2ede3; padding: 0 12px; font: 15px Figtree; }
 .field input:focus-visible { outline: 2px solid #d4a24c; outline-offset: 2px; }
 .field .err { color: #e08263; font-size: 13px; min-height: 20px; }
-.badge { display: inline-flex; min-height: 24px; align-items: center; padding: 0 10px; border-radius: 999px; font: 500 11px 'JetBrains Mono'; letter-spacing: 1px; text-transform: uppercase; transition: background-color 200ms ease, color 200ms ease; }
+.badge { display: inline-flex; min-height: 24px; align-items: center; padding: 0 10px; border-radius: 999px; font: 500 11px 'DM Mono'; letter-spacing: 1px; text-transform: uppercase; transition: background-color 200ms ease, color 200ms ease; }
 .toggle { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: #c4bba9; cursor: pointer; }
 .rm-on, .rm-on * { }
 body.reduce { --mf-press-scale: 1; --mf-press-scale-sm: 1; --mf-rise: 0px; --mf-stagger-step: 0ms; }
@@ -390,7 +390,7 @@ body.reduce .puck { transition-property: opacity !important; }
     <header><h2>Autosave</h2><p>Quiet mono status. Saving breathes; Saved reads for 1.6 s then settles; problems stay gold.</p></header>
     <div class="stage panel">
       <div class="row" style="justify-content:space-between">
-        <span style="font:500 17px Fraunces">Untitled journal</span>
+        <span style="font:400 17px Fraunces">Untitled journal</span>
         <span class="mf-status mono" id="save" data-state="saved" style="color:#9c9386;transition:color 200ms ease"><span class="mf-status-dot"></span><span class="mf-status-label">Saved</span></span>
       </div>
       <div class="row">

@@ -5,7 +5,7 @@ The visual and interaction spec, merged from the pre-kickoff `IMPLEMENTATION_PLA
 ## Visual language
 - Dark editorial: background ink `#14110F`, primary text paper `#F2EDE3`.
 - One accent, gold `#D4A24C`: calls to action, active states, progress fills, streak indicators.
-- Type stack: Source Serif 4 (body serif), Fraunces (display and headings), JetBrains Mono (kickers and labels), Geist (UI sans).
+- Type stack (soft, 2026-12-13): Figtree (UI sans, rounded curves), Fraunces with its SOFT axis at 100 (display and headings), DM Mono (kickers and labels), Source Serif 4 (reader body serif). The magazine typography preset keeps Geist so published documents look the same. Web uses this stack now; mobile still ships Geist and JetBrains Mono until `@expo-google-fonts/figtree` and `@expo-google-fonts/dm-mono` are approved, and its Fraunces files have no SOFT axis.
 - Two weights: Regular for body, Medium for labels.
 - Generous whitespace: line height 1.75 in the reader, 1.55 in UI.
 
