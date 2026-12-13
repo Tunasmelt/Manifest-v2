@@ -1,8 +1,15 @@
-import type { CanvasFormat, Document, Page, Profile, TypographyPreset } from "@manifest/types";
+import type { CanvasFormat, ContentState, Document, Page, Profile, TypographyPreset } from "@manifest/types";
 import { DbError } from "./errors";
 
 export type NeonDocumentCursor = Pick<Document, "updatedAt" | "id">;
 export type NeonDocumentList = { items: Document[]; nextCursor: NeonDocumentCursor | null };
+
+export interface NeonPublication {
+  contentState: ContentState;
+  draftToken: string | null;
+  scheduledPublishAt: string | null;
+  publishedAt: string | null;
+}
 
 export type NeonEditorCommand =
   | { kind: "profile" }
@@ -15,6 +22,9 @@ export type NeonEditorCommand =
   | { kind: "open"; documentId: string }
   | { kind: "rename"; documentId: string; title: string }
   | { kind: "typography"; documentId: string; typographyPreset: TypographyPreset }
+  | { kind: "publication"; documentId: string; nextState: ContentState }
+  | { kind: "schedulePublish"; documentId: string; publishAt: string }
+  | { kind: "cancelSchedule"; documentId: string }
   | { kind: "save"; documentId: string; pageId: string; blocks: unknown; expectedUpdatedAt: string; timeZone?: string };
 
 type Results = {
@@ -29,6 +39,9 @@ type Results = {
   deletePage: { pages: Page[] };
   deleteDocument: { id: string };
   save: Page;
+  publication: NeonPublication;
+  schedulePublish: NeonPublication;
+  cancelSchedule: NeonPublication;
 };
 
 export async function requestNeonEditor<C extends NeonEditorCommand>(

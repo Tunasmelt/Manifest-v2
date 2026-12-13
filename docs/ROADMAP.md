@@ -1,6 +1,6 @@
 # Manifest — remaining feature slices
 
-Planned on 2026-12-12 from the project review. FEAT-029 is accepted; [browser evidence](reviews/feat-029/README.md) records the observed flows. FEAT-030 CI/dependency remediation passes; historical warning/harness follow-ups remain in [its review](reviews/feat-030/README.md). FEAT-031 polls/focus mode is implemented and locally reviewed in [its review](reviews/feat-031/README.md). FEAT-032's isolated APIs and FEAT-033's hosted web/Android authentication are reviewed in [FEAT-032](reviews/feat-032/README.md) and [FEAT-033](reviews/feat-033/README.md); [HANDOFF.md](HANDOFF.md) records final gates and GitHub state. FEAT-034–044 remain planned and reserve IDs here. Create each remaining `docs/features/FEAT-NNN.md`, agree its interfaces and paths, and run `harness analyze` before its Solo Harness brief. Reserving an ID does not create a harness baseline or establish acceptance.
+Planned on 2026-12-12 from the project review. FEAT-029 is accepted; [browser evidence](reviews/feat-029/README.md) records the observed flows. FEAT-030 CI/dependency remediation passes; historical warning/harness follow-ups remain in [its review](reviews/feat-030/README.md). FEAT-031 polls/focus mode is implemented and locally reviewed in [its review](reviews/feat-031/README.md). FEAT-032's isolated APIs and FEAT-033's hosted web/Android authentication are reviewed in [FEAT-032](reviews/feat-032/README.md) and [FEAT-033](reviews/feat-033/README.md); [HANDOFF.md](HANDOFF.md) records final gates and GitHub state. FEAT-034 mobile publication controls is implemented and physically reviewed in [its review](reviews/feat-034/README.md). FEAT-035–044 remain planned and reserve IDs here. Create each remaining `docs/features/FEAT-NNN.md`, agree its interfaces and paths, and run `harness analyze` before its Solo Harness brief. Reserving an ID does not create a harness baseline or establish acceptance.
 
 ## Baseline at the project review, before FEAT-029
 
@@ -71,6 +71,8 @@ Use real managed Neon Auth for web and Android consent, verifier/session exchang
 
 ### FEAT-034 — Publication controls
 
+Implemented and reviewed on the physical Pixel against isolated hosted review APIs, including scheduling, cancellation, retained history, rejected requests and conflict recovery. [Artifact hashes and coverage boundaries](reviews/feat-034/README.md). Production is unchanged; the original scope follows.
+
 Reuse the existing publication handlers for state transitions, scheduled publish and cancellation. Show current state, draft link availability and scheduled time. Preserve pending text/canvas work before a publication action; reject invalid transitions and prevent other users from changing publication. Verify timezone boundaries and first-published time after rollback/republication.
 
 ### FEAT-035 — Draft links and collaborators
@@ -114,6 +116,8 @@ Prove backup/restore and migration rollback or forward-recovery procedures again
 ### FEAT-044 — Signed mobile releases
 
 Make Android and iOS release builds reproducible from a clean checkout. Verify identifiers, versions/build numbers, icons/splash assets, backend endpoints, trusted HTTPS callbacks and absence of loopback/fixture settings in release artifacts. Keep signing credentials outside the repository. Install signed artifacts and review auth, create/save/reopen, reader, media and failure handling. App-store submission/publication is a separate action; producing an artifact does not publish it.
+
+FEAT-034's physical Pixel review exposed Android's 16 KB page-size compatibility warning in the cached debug native libraries (including Expo modules, Reanimated/worklets and Skia). Rebuild or update the affected native artifacts and verify alignment plus installation on a 16 KB device before release. Dismissing that debug warning for a product review does not close this release requirement.
 
 ## Findings coverage
 

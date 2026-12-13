@@ -17,12 +17,15 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-rou
 import { SafeAreaView } from "react-native-safe-area-context";
 import { fonts, palette, typeScale } from "@manifest/config/tokens";
 
-const ui = palette.dark;
 import { useAuth } from "@/lib/auth-context";
 import { buildPageContent, getPageText, readTextDrafts, textDraftStatus, writeTextDrafts, type TextDraft } from "@/lib/editor-drafts";
 import { mobileNeonEditor } from "@/lib/neon-editor";
+import { changeMobilePublication, type MobilePublicationCommand, type NeonPublication } from "@/lib/publication";
+import { PublicationSheet } from "@/components/editor/PublicationSheet";
 import { DbError } from "@manifest/db";
 import type { CanvasContent, Document, Page, TypographyPreset as Preset } from "@manifest/types";
+
+const ui = palette.dark;
 
 // Documents open and save through the Neon editor (ADR-008). FEAT-028 opens
 // individual canvas blocks only after pending text saves have completed.
@@ -108,6 +111,10 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   const [loadError, setLoadError] = useState<string>();
   const [changingPages, setChangingPages] = useState(false);
   const [canvasOpening, setCanvasOpening] = useState(false);
+  const [publicationOpen, setPublicationOpen] = useState(false);
+  const [publicationBusy, setPublicationBusy] = useState(false);
+  const [publicationError, setPublicationError] = useState<string>();
+  const publicationLock = useRef(false);
   const returningFromCanvas = useRef(false);
   const pagesRef = useRef<Page[]>([]);
   const pendingTexts = useRef(new Map<string, TextDraft>());
@@ -223,6 +230,51 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
       await savePending();
     }, 1800);
   }, [savePending]);
+
+  function applyPublication(publication: NeonPublication) {
+    setDoc(current => current && ({ ...current, contentState: publication.contentState,
+      draftToken: publication.draftToken ?? undefined, publishedAt: publication.publishedAt ?? undefined,
+      scheduledPublishAt: publication.scheduledPublishAt ?? undefined }));
+  }
+
+  async function refreshPublication() {
+    if (publicationLock.current || isGoingBackRef.current || changingPagesRef.current) return;
+    publicationLock.current = true;
+    setPublicationBusy(true);
+    setPublicationError(undefined);
+    try {
+      const { document } = await mobileNeonEditor({ kind: "open", documentId: id });
+      if (document.ownerId !== uid) throw new Error("Only the author can manage publication.");
+      if (mounted.current) applyPublication({ contentState: document.contentState, draftToken: document.draftToken ?? null,
+        publishedAt: document.publishedAt ?? null, scheduledPublishAt: document.scheduledPublishAt ?? null });
+    } catch {
+      if (mounted.current) setPublicationError("Couldn't check publication. Retry before making changes. Your writing is kept.");
+    } finally {
+      publicationLock.current = false;
+      if (mounted.current) setPublicationBusy(false);
+    }
+  }
+
+  async function changePublication(command: MobilePublicationCommand) {
+    if (publicationLock.current) throw new Error("A publication request is already in progress.");
+    publicationLock.current = true;
+    setPublicationBusy(true);
+    if (timer.current !== undefined) clearTimeout(timer.current);
+    try {
+      const result = await changeMobilePublication(command, {
+        flush: async () => {
+          // An active save may have captured an earlier edit; flush any remainder too.
+          if (inFlight.current) await inFlight.current;
+          return mounted.current && await savePending();
+        },
+        send: mobileNeonEditor,
+      });
+      if (mounted.current) applyPublication(result);
+    } finally {
+      publicationLock.current = false;
+      if (mounted.current) setPublicationBusy(false);
+    }
+  }
 
   useEffect(() => {
     let current = true;
@@ -592,7 +644,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           {/* Title input */}
           <TextInput
             value={title}
-            editable={!canvasOpening}
+            editable={!canvasOpening && !publicationOpen}
             onChangeText={handleTitleChange}
             accessibilityLabel="Document title"
             selectionColor={ui.accent}
@@ -621,6 +673,13 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           </Pressable>
 
         </View>
+
+        <Pressable accessibilityRole="button" accessibilityLabel="Publication controls" disabled={canvasOpening || changingPages || publicationBusy}
+          accessibilityState={{ disabled: canvasOpening || changingPages || publicationBusy }}
+          onPress={() => { setPublicationOpen(true); void refreshPublication(); }}
+          style={{ minHeight: 44, paddingHorizontal: 20, justifyContent: "center", borderBottomWidth: 0.5, borderColor: ui.border }}>
+          <Text style={{ color: ui.accent, fontFamily: fonts.sansMedium }}>Publication · {doc.contentState}</Text>
+        </Pressable>
 
         {hasConflicts && (
           <Text accessibilityLiveRegion="polite" style={{ color: ui.accent, fontSize: 12, padding: 12 }}>
@@ -685,7 +744,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
         >
           <TextInput
             value={currentText}
-            editable={!canvasOpening}
+            editable={!canvasOpening && !publicationOpen}
             onChangeText={handleTextChange}
             selectionColor={ui.accent}
             cursorColor={ui.accent}
@@ -891,6 +950,10 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           </View>
         </View>
       </KeyboardAvoidingView>
+      <PublicationSheet visible={publicationOpen} documentId={id} busy={publicationBusy} refreshError={publicationError}
+        publication={{ contentState: doc.contentState, draftToken: doc.draftToken ?? null,
+          publishedAt: doc.publishedAt ?? null, scheduledPublishAt: doc.scheduledPublishAt ?? null }}
+        onRefresh={refreshPublication} onChange={changePublication} onClose={() => { if (!publicationLock.current) setPublicationOpen(false); }} />
     </SafeAreaView>
   );
 }
