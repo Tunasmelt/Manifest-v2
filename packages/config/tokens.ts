@@ -110,10 +110,14 @@ export const fonts = {
   serif: 'SourceSerif4_400Regular',
   serifItalic: 'SourceSerif4_400Regular_Italic',
   serifBold: 'SourceSerif4_600SemiBold',
-  sans: 'Geist_400Regular',
-  sansMedium: 'Geist_500Medium',
-  sansSemiBold: 'Geist_600SemiBold',
-  mono: 'JetBrainsMono_500Medium',
+  // Soft UI type (DESIGN.md): Figtree and DM Mono.
+  sans: 'Figtree_400Regular',
+  sansMedium: 'Figtree_500Medium',
+  sansSemiBold: 'Figtree_600SemiBold',
+  mono: 'DMMono_500Medium',
+  // The magazine typography preset keeps Geist so published documents look unchanged.
+  magazine: 'Geist_400Regular',
+  magazineSemiBold: 'Geist_600SemiBold',
 } as const;
 
 export type TypeStyle = { fontFamily: string; fontSize: number; lineHeight: number; letterSpacing: number };
@@ -145,9 +149,9 @@ export const typeScale: Record<TypographyPresetName, Record<TypeRole, TypeStyle>
   },
   magazine: {
     display: t(fonts.display, 36, 1.12, -0.6),
-    title: t(fonts.sansSemiBold, 26, 1.23, -0.3),
-    heading: t(fonts.sansSemiBold, 19, 1.4, -0.1),
-    body: t(fonts.sans, 17, 1.75),
+    title: t(fonts.magazineSemiBold, 26, 1.23, -0.3),
+    heading: t(fonts.magazineSemiBold, 19, 1.4, -0.1),
+    body: t(fonts.magazine, 17, 1.75),
     caption: t(fonts.mono, 12, 1.5, 0.6),
   },
 };
