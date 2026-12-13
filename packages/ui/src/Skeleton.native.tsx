@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { AccessibilityInfo, Animated, View, type DimensionValue, type StyleProp, type ViewStyle } from "react-native";
+import { loading } from "@manifest/config/interaction";
 import { radius, space } from "@manifest/config/tokens";
 import { ui } from "./theme";
 
@@ -20,8 +21,8 @@ export function Skeleton({ width = "100%", height = 14, rounded = "sm", style }:
       if (reduce || cancelled) return;
       loop = Animated.loop(
         Animated.sequence([
-          Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
-          Animated.timing(pulse, { toValue: 0.5, duration: 700, useNativeDriver: true }),
+          Animated.timing(pulse, { toValue: 1, duration: loading.skeletonCycleMs / 2, useNativeDriver: true }),
+          Animated.timing(pulse, { toValue: 0.5, duration: loading.skeletonCycleMs / 2, useNativeDriver: true }),
         ]),
       );
       loop.start();

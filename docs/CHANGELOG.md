@@ -228,3 +228,9 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Added author/document/page-scoped local canvas drafts, revision-safe single-flight saves, retry controls and explicit conflict discard confirmation. The text editor flushes before opening the canvas and refreshes on return.
 - Android review covered block saves, new blocks, page switching, failed-save recovery after restart, conflicts without overwriting the server, discard confirmation and return to the text editor. Evidence lives in `docs/reviews/feat-028`.
 - The regression passed 387 tests across 70 files, including web build and app typechecks. Architecture checks passed. Production was not deployed or reconfigured; Firebase Spark remains unchanged.
+
+## 2026-12-13 — Interaction system: motion, loading and feedback
+- Added `docs/INTERACTION.md` and `packages/config/interaction.ts`: durations, easing, press scale, stagger, loading thresholds (show after 150 ms, hold 400 ms, slow after 8 s), feedback timing and reduced-motion rules, with unit tests.
+- Web: `--mf-*` motion variables and `.mf-*` classes in `globals.css`; `Button` with width-stable busy state, `Spinner`, `Skeleton` family, `ProgressBar`, `Toaster`/`toast()` with Undo and pause; route loading uses skeletons; the save indicator crossfades and settles.
+- Mobile: `Spinner`, `ProgressBar`, `PressableScale`, `FadeIn`, `useLoadingIndicator`; `Button` loading keeps its width; toasts gain actions, persistent errors and background pause.
+- Not reviewed on a device; existing screens adopt the components as they are touched.
