@@ -2,12 +2,12 @@
   "name": "@manifest/functions",
   "version": "0.0.1",
   "private": true,
-  "main": "lib/index.js",
+  "main": "lib/editor/index.mjs",
   "engines": {
-    "node": "22"
+    "node": "22 || 24"
   },
   "scripts": {
-    "build": "tsc --noEmit && esbuild neon/index.ts --bundle --platform=node --target=node22 --format=esm --packages=external --outfile=lib/index.js",
+    "build": "tsc --noEmit && node ../scripts/build-neon-functions.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

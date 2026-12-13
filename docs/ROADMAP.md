@@ -1,6 +1,6 @@
 # Manifest — remaining feature slices
 
-Planned on 2026-12-12 from the project review. FEAT-029 is accepted; [browser evidence](reviews/feat-029/README.md) records the observed flows. FEAT-030 CI/dependency remediation passes; historical warning/harness follow-ups remain in [its review](reviews/feat-030/README.md). FEAT-031 polls/focus mode is implemented and locally reviewed in [its review](reviews/feat-031/README.md); [HANDOFF.md](HANDOFF.md) records the final gate. FEAT-032–044 remain planned and reserve IDs here. Create each remaining `docs/features/FEAT-NNN.md`, agree its interfaces and paths, and run `harness analyze` before its Solo Harness brief. Reserving an ID does not create a harness baseline or establish acceptance.
+Planned on 2026-12-12 from the project review. FEAT-029 is accepted; [browser evidence](reviews/feat-029/README.md) records the observed flows. FEAT-030 CI/dependency remediation passes; historical warning/harness follow-ups remain in [its review](reviews/feat-030/README.md). FEAT-031 polls/focus mode is implemented and locally reviewed in [its review](reviews/feat-031/README.md). FEAT-032's isolated Neon APIs and Vercel HTTPS Preview pass [hosted review](reviews/feat-032/README.md); [HANDOFF.md](HANDOFF.md) records final gates and GitHub state. FEAT-033–044 remain planned and reserve IDs here. Create each remaining `docs/features/FEAT-NNN.md`, agree its interfaces and paths, and run `harness analyze` before its Solo Harness brief. Reserving an ID does not create a harness baseline or establish acceptance.
 
 ## Baseline at the project review, before FEAT-029
 
@@ -54,6 +54,8 @@ CI installation and dependency remediation now pass [hosted verification](review
 Wire the existing `PollCreator` and `FocusMode` into `EditorShell`. Poll creation remains author-only, respects the active page, reports request failures and becomes visible in the reader after reopening. Opening/exiting focus mode flushes or preserves unsaved edits, retains page/preset selection and supports keyboard exit. Do not add another editor or duplicate existing API handlers.
 
 ### FEAT-032 — Hosted Neon API and HTTPS review environment
+
+Implemented and reviewed on `review-feat-032`, with a separate Vercel Hobby Preview. [Deployment IDs, endpoints, migration/runtime/storage proof and observed schedule delivery](reviews/feat-032/README.md). The review backend expires December 20, 2026; production is unchanged. The original acceptance scope follows.
 
 Inventory actual deployed resources first. Declare/build the profile and editor entry points alongside publication, verify migrations and storage credentials, and provide endpoint settings for web and mobile. Choose and test a supported runtime consistently; record the existing hosted Node 24/build Node 22 discrepancy rather than assuming compatibility.
 

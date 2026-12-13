@@ -29,7 +29,7 @@
 
 ## Remaining slices — planned on 2026-12-12
 
-The project review found integration and release gaps after FEAT-028. [ROADMAP.md](ROADMAP.md) defines dependencies, completion evidence, the findings-to-feature mapping and deployment boundaries. FEAT-029 is accepted; FEAT-030 hosted CI and dependency remediation pass, with historical harness/warning follow-ups recorded in HANDOFF. FEAT-031 web polls/focus mode is implemented and locally reviewed; HANDOFF records its final gate. FEAT-032 is next, requiring an explicitly named non-production hosted review environment. FEAT-032–044 remain reserved roadmap IDs, not implemented features or harness baselines.
+The project review found integration and release gaps after FEAT-028. [ROADMAP.md](ROADMAP.md) defines dependencies, completion evidence, the findings-to-feature mapping and deployment boundaries. FEAT-029 is accepted; FEAT-030 hosted CI and dependency remediation pass, with historical harness/warning follow-ups recorded in HANDOFF. FEAT-031 web polls/focus mode is implemented and locally reviewed. FEAT-032's isolated APIs and HTTPS review environment pass hosted review; HANDOFF records final gates. FEAT-033 real-account authentication is next. FEAT-033–044 remain reserved roadmap IDs, not implemented features or harness baselines.
 
 | Phase | Order | Slices |
 | --- | --- | --- |
