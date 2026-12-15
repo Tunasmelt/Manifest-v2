@@ -8,29 +8,7 @@ import type { ContentState, Document, Page } from "@manifest/types";
 import { accessToken } from "./neon-auth";
 
 // FEAT-008: collaborators and the shared list on the Neon editor.
-export type CollaboratorRole = "viewer" | "commenter" | "editor";
-export interface Collaborator {
-  uid: string;
-  username: string;
-  role: CollaboratorRole;
-}
-export interface SharedDocument {
-  document: Document;
-  role: CollaboratorRole;
-}
-
-export type NeonSharingCommand =
-  | { kind: "invite"; documentId: string; username: string; role: CollaboratorRole }
-  | { kind: "revoke"; documentId: string; collaboratorUid: string }
-  | { kind: "collaborators"; documentId: string }
-  | { kind: "shared" };
-
-type SharingResults = {
-  invite: Collaborator;
-  revoke: { uid: string };
-  collaborators: Collaborator[];
-  shared: SharedDocument[];
-};
+export type { CollaboratorRole, Collaborator, SharedDocument, NeonSharingCommand } from "@manifest/db/neon-editor";
 
 // FEAT-013: the signed-in author's studio, writing sessions and home on the Neon editor.
 export interface WritingSession {
@@ -59,9 +37,8 @@ type StudioResults = {
   home: AuthorHome;
 };
 
-type Command = NeonEditorCommand | NeonSharingCommand | NeonReaderCommand | NeonStudioCommand;
+type Command = NeonEditorCommand | NeonReaderCommand | NeonStudioCommand;
 type Result<C> = C extends NeonStudioCommand ? StudioResults[C["kind"]]
-  : C extends NeonSharingCommand ? SharingResults[C["kind"]]
   : C extends NeonReaderCommand ? NeonReaderResults[C["kind"]]
   : C extends NeonEditorCommand ? Awaited<ReturnType<typeof requestNeonEditor<C & NeonEditorCommand>>> : never;
 

@@ -5,6 +5,7 @@ import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { mobileNeonEditor } from "@/lib/neon-editor";
+import { openMobileEditing } from "@/lib/sharing";
 import { useAuth } from "@/lib/auth-context";
 import { createCanvasPageEditor, canvasBlockText, updateCanvasBlock, type CanvasController, type CanvasPatch, type CanvasSnapshot } from "@/lib/canvas-editor";
 import { plainToTipTap } from "@/lib/editor-drafts";
@@ -62,8 +63,10 @@ function CanvasEditor({ id, initialPageId, uid, authLoading }: { id: string; ini
     if (!uid) { setError("Sign in to edit this document."); setLoading(false); return; }
     void (async () => {
       try {
-        const opened = await mobileNeonEditor({ kind: "open", documentId: id });
-        if (opened.document.ownerId !== uid) throw new Error("Only the author can edit this canvas.");
+        const opened = await openMobileEditing(id, uid, {
+          open: () => mobileNeonEditor({ kind: "open", documentId: id }),
+          shared: () => mobileNeonEditor({ kind: "shared" }),
+        });
         const map = new Map<string, CanvasController>();
         for (const page of opened.pages) {
           map.set(page.id, await createCanvasPageEditor({ storage: AsyncStorage, uid: "neon:" + uid, documentId: id, page,
@@ -143,7 +146,11 @@ function CanvasEditor({ id, initialPageId, uid, authLoading }: { id: string; ini
         moving.current = true;
         setBusy(true);
         try {
-          const opened = await mobileNeonEditor({ kind: "open", documentId: id });
+          if (!uid) throw new Error("Sign in to edit this document.");
+          const opened = await openMobileEditing(id, uid, {
+            open: () => mobileNeonEditor({ kind: "open", documentId: id }),
+            shared: () => mobileNeonEditor({ kind: "shared" }),
+          });
           const latest = opened.pages.find(page => page.id === editor.snapshot().page.id);
           if (!latest) throw new Error("This page no longer exists. Your local draft is kept.");
           await editor.useServerPage(latest);

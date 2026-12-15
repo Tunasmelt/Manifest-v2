@@ -4,6 +4,15 @@ import { DbError } from "./errors";
 export type NeonDocumentCursor = Pick<Document, "updatedAt" | "id">;
 export type NeonDocumentList = { items: Document[]; nextCursor: NeonDocumentCursor | null };
 
+export type CollaboratorRole = "viewer" | "commenter" | "editor";
+export interface Collaborator { uid: string; username: string; role: CollaboratorRole }
+export interface SharedDocument { document: Document; role: CollaboratorRole }
+export type NeonSharingCommand =
+  | { kind: "invite"; documentId: string; username: string; role: CollaboratorRole }
+  | { kind: "revoke"; documentId: string; collaboratorUid: string }
+  | { kind: "collaborators"; documentId: string }
+  | { kind: "shared" };
+
 export interface NeonPublication {
   contentState: ContentState;
   draftToken: string | null;
@@ -11,7 +20,7 @@ export interface NeonPublication {
   publishedAt: string | null;
 }
 
-export type NeonEditorCommand =
+export type NeonEditorCommand = NeonSharingCommand
   | { kind: "profile" }
   | { kind: "list"; cursor?: NeonDocumentCursor }
   | { kind: "create"; format: CanvasFormat; typographyPreset: TypographyPreset; title?: string }
@@ -42,6 +51,10 @@ type Results = {
   publication: NeonPublication;
   schedulePublish: NeonPublication;
   cancelSchedule: NeonPublication;
+  invite: Collaborator;
+  revoke: { uid: string };
+  collaborators: Collaborator[];
+  shared: SharedDocument[];
 };
 
 export async function requestNeonEditor<C extends NeonEditorCommand>(
@@ -64,7 +77,7 @@ export async function requestNeonEditor<C extends NeonEditorCommand>(
       case 400: throw new DbError("Invalid editor request.", "invalid");
       case 401:
       case 403: throw new DbError("You cannot edit this document.", "forbidden");
-      case 404: throw new DbError("Document or page not found.", "not-found");
+      case 404: throw new DbError(command.kind === "invite" ? "Document or username not found. Check the username and retry." : "Document or page not found.", "not-found");
       case 409: {
         if (command.kind === "deletePage" || command.kind === "deleteDocument") {
           const body = await response.json().catch(() => null) as { error?: unknown } | null;

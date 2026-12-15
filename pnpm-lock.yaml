@@ -156,6 +156,9 @@ importers:
       expo-auth-session:
         specifier: ^6.0.3
         version: 6.0.3(expo@52.0.49(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@expo/metro-runtime@4.0.1(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1)))(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1))(react@18.3.1))(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1))(react@18.3.1)
+      expo-clipboard:
+        specifier: ~7.0.1
+        version: 7.0.1(expo@52.0.49(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@expo/metro-runtime@4.0.1(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1)))(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1))(react@18.3.1))(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1))(react@18.3.1)
       expo-constants:
         specifier: ~17.0.8
         version: 17.0.8(expo@52.0.49(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@expo/metro-runtime@4.0.1(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1)))(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1))(react@18.3.1))(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1))
@@ -4087,6 +4090,13 @@ packages:
   expo-auth-session@6.0.3:
     resolution: {integrity: sha512-s7LmmMPiiY1NXrlcXkc4+09Hlfw9X1CpaQOCDkwfQEodG1uCYGQi/WImTnDzw5YDkWI79uC8F1mB8EIerilkDA==}
     peerDependencies:
+      react: '*'
+      react-native: '*'
+
+  expo-clipboard@7.0.1:
+    resolution: {integrity: sha512-rqYk0+WoqitPcPKxmMxSpLonX1E5Ije3LBYfnYMbH3xU5Gr8EAH9QnOWOi4BgahUPvcot6nbFEnx+DqARrmxKQ==}
+    peerDependencies:
+      expo: '*'
       react: '*'
       react-native: '*'
 
@@ -11566,6 +11576,12 @@ snapshots:
     transitivePeerDependencies:
       - expo
       - supports-color
+
+  expo-clipboard@7.0.1(expo@52.0.49(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@expo/metro-runtime@4.0.1(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1)))(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1))(react@18.3.1))(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1))(react@18.3.1):
+    dependencies:
+      expo: 52.0.49(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@expo/metro-runtime@4.0.1(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1)))(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1))(react@18.3.1)
+      react: 18.3.1
+      react-native: 0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1)
 
   expo-constants@17.0.8(expo@52.0.49(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@expo/metro-runtime@4.0.1(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1)))(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1))(react@18.3.1))(react-native@0.77.3(@babel/core@7.29.6)(@babel/preset-env@7.29.2(@babel/core@7.29.6))(@types/react@18.3.28)(react@18.3.1)):
     dependencies:

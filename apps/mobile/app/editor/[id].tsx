@@ -22,6 +22,8 @@ import { buildPageContent, getPageText, readTextDrafts, textDraftStatus, writeTe
 import { mobileNeonEditor } from "@/lib/neon-editor";
 import { changeMobilePublication, type MobilePublicationCommand, type NeonPublication } from "@/lib/publication";
 import { PublicationSheet } from "@/components/editor/PublicationSheet";
+import { SharingSheet } from "@/components/editor/SharingSheet";
+import { openMobileEditing } from "@/lib/sharing";
 import { DbError } from "@manifest/db";
 import type { CanvasContent, Document, Page, TypographyPreset as Preset } from "@manifest/types";
 
@@ -112,6 +114,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   const [changingPages, setChangingPages] = useState(false);
   const [canvasOpening, setCanvasOpening] = useState(false);
   const [publicationOpen, setPublicationOpen] = useState(false);
+  const [sharingOpen, setSharingOpen] = useState(false);
   const [publicationBusy, setPublicationBusy] = useState(false);
   const [publicationError, setPublicationError] = useState<string>();
   const publicationLock = useRef(false);
@@ -237,6 +240,13 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
       scheduledPublishAt: publication.scheduledPublishAt ?? undefined }));
   }
 
+  async function flushWriting() {
+    if (timer.current !== undefined) clearTimeout(timer.current);
+    // An active save may have captured an earlier edit; flush the remainder too.
+    if (inFlight.current) await inFlight.current;
+    return mounted.current && await savePending();
+  }
+
   async function refreshPublication() {
     if (publicationLock.current || isGoingBackRef.current || changingPagesRef.current) return;
     publicationLock.current = true;
@@ -256,17 +266,14 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   }
 
   async function changePublication(command: MobilePublicationCommand) {
+    if (!uid || doc?.ownerId !== uid) throw new DbError("Only the author can manage publication.", "forbidden");
     if (publicationLock.current) throw new Error("A publication request is already in progress.");
     publicationLock.current = true;
     setPublicationBusy(true);
     if (timer.current !== undefined) clearTimeout(timer.current);
     try {
       const result = await changeMobilePublication(command, {
-        flush: async () => {
-          // An active save may have captured an earlier edit; flush any remainder too.
-          if (inFlight.current) await inFlight.current;
-          return mounted.current && await savePending();
-        },
+        flush: flushWriting,
         send: mobileNeonEditor,
       });
       if (mounted.current) applyPublication(result);
@@ -289,8 +296,10 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
 
     async function load() {
       try {
-        const { document, pages: editorPages } = await mobileNeonEditor({ kind: "open", documentId: id });
-        if (document.ownerId !== viewer) throw new Error("You cannot edit this document.");
+        const { document, pages: editorPages } = await openMobileEditing(id, viewer, {
+          open: () => mobileNeonEditor({ kind: "open", documentId: id }),
+          shared: () => mobileNeonEditor({ kind: "shared" }),
+        });
         if (!current) return;
         const texts = Object.fromEntries(editorPages.map((page) => [page.id, getPageText(page.content)]));
         try {
@@ -400,8 +409,11 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
     let current = true;
     void (async () => {
       try {
-        const opened = await mobileNeonEditor({ kind: "open", documentId: id });
-        if (opened.document.ownerId !== uid) throw new Error("Only the author can edit this document.");
+        if (!uid) throw new Error("Sign in to edit this document.");
+        const opened = await openMobileEditing(id, uid, {
+          open: () => mobileNeonEditor({ kind: "open", documentId: id }),
+          shared: () => mobileNeonEditor({ kind: "shared" }),
+        });
         if (!current || !mounted.current) return;
         const selectedId = pagesRef.current[pageIndex]?.id;
         setDoc(opened.document);
@@ -644,7 +656,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           {/* Title input */}
           <TextInput
             value={title}
-            editable={!canvasOpening && !publicationOpen}
+            editable={!canvasOpening && !publicationOpen && !sharingOpen}
             onChangeText={handleTitleChange}
             accessibilityLabel="Document title"
             selectionColor={ui.accent}
@@ -674,12 +686,19 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
 
         </View>
 
-        <Pressable accessibilityRole="button" accessibilityLabel="Publication controls" disabled={canvasOpening || changingPages || publicationBusy}
+        {doc.ownerId === uid && <Pressable accessibilityRole="button" accessibilityLabel="Publication controls" disabled={canvasOpening || changingPages || publicationBusy}
           accessibilityState={{ disabled: canvasOpening || changingPages || publicationBusy }}
           onPress={() => { setPublicationOpen(true); void refreshPublication(); }}
           style={{ minHeight: 44, paddingHorizontal: 20, justifyContent: "center", borderBottomWidth: 0.5, borderColor: ui.border }}>
           <Text style={{ color: ui.accent, fontFamily: fonts.sansMedium }}>Publication · {doc.contentState}</Text>
-        </Pressable>
+        </Pressable>}
+
+        {doc.ownerId === uid && <Pressable accessibilityRole="button" accessibilityLabel="Sharing controls" disabled={canvasOpening || changingPages || publicationBusy}
+          accessibilityState={{ disabled: canvasOpening || changingPages || publicationBusy }}
+          onPress={() => { if (!isGoingBackRef.current && !changingPagesRef.current && !publicationLock.current) setSharingOpen(true); }}
+          style={{ minHeight: 44, paddingHorizontal: 20, justifyContent: "center", borderBottomWidth: 0.5, borderColor: ui.border }}>
+          <Text style={{ color: ui.accent, fontFamily: fonts.sansMedium }}>Draft link and collaborators</Text>
+        </Pressable>}
 
         {hasConflicts && (
           <Text accessibilityLiveRegion="polite" style={{ color: ui.accent, fontSize: 12, padding: 12 }}>
@@ -744,7 +763,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
         >
           <TextInput
             value={currentText}
-            editable={!canvasOpening && !publicationOpen}
+            editable={!canvasOpening && !publicationOpen && !sharingOpen}
             onChangeText={handleTextChange}
             selectionColor={ui.accent}
             cursorColor={ui.accent}
@@ -950,10 +969,11 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           </View>
         </View>
       </KeyboardAvoidingView>
-      <PublicationSheet visible={publicationOpen} documentId={id} busy={publicationBusy} refreshError={publicationError}
+      {doc.ownerId === uid && <PublicationSheet visible={publicationOpen} documentId={id} busy={publicationBusy} refreshError={publicationError}
         publication={{ contentState: doc.contentState, draftToken: doc.draftToken ?? null,
           publishedAt: doc.publishedAt ?? null, scheduledPublishAt: doc.scheduledPublishAt ?? null }}
-        onRefresh={refreshPublication} onChange={changePublication} onClose={() => { if (!publicationLock.current) setPublicationOpen(false); }} />
+        onRefresh={refreshPublication} onChange={changePublication} onClose={() => { if (!publicationLock.current) setPublicationOpen(false); }} />}
+      {uid && doc.ownerId === uid && <SharingSheet visible={sharingOpen} documentId={id} uid={uid} flush={flushWriting} onClose={() => setSharingOpen(false)} />}
     </SafeAreaView>
   );
 }
