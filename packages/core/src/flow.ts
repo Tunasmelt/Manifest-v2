@@ -78,8 +78,8 @@ function tiptapParagraphs(content: string): FlowInlineValue[][] {
   try {
     parsed = JSON.parse(content);
   } catch {
-    // Older editor data can contain plain text.
-    return content ? [[{ type: "text", text: content }]] : [];
+    // Older editor data can contain plain text, as in countWords.
+    parsed = content ? { type: "paragraph", content: [{ type: "text", text: content }] } : null;
   }
   return paragraphsOf(parsed);
 }
