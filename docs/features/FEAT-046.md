@@ -46,6 +46,11 @@ Authors write directly on the page in a word-processor-like editor: type anywher
 ## Paths
 - packages/editor/package.json (planned)
 - packages/editor/src/index.ts (planned)
+- packages/editor/src/** (planned)
+- packages/editor/tsconfig.json (planned)
+- pnpm-lock.yaml
+- apps/web/app/(editor)/editor/[id]/page.tsx
+- apps/web/app/(reader)/read/[id]/page.tsx
 - .dependency-cruiser.cjs
 - apps/web/package.json
 - apps/web/components/editor/EditorShell.tsx
