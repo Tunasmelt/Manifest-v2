@@ -34,6 +34,9 @@ Replace the positioned block layout with flowing page content: authors type dire
 ## Running acceptance tests
 - Pure tests for REQ-140–142. REQ-143–144 use a dedicated loopback Postgres database like FEAT-028 and a local object store.
 
+## Issues
+ISS-100 (deferred). REQ-140–144 duplicate the IDs of FEAT-032 (REQ-140), FEAT-033 (REQ-141–142) and FEAT-034 (REQ-143–144), so `harness analyze` fails on main. Fix: renumber FEAT-045 to unused IDs and rename its frozen acceptance test IDs through `reopen-red FEAT-045 --iss ISS-100`, then record-red, freeze and verify. Needs the harness state where FEAT-045 is frozen; this cloud container has none. Kept separate from FEAT-046.
+
 ## Paths
 - packages/types/src/flow.ts (planned)
 - packages/types/src/document.ts
