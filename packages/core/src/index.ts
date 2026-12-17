@@ -5,3 +5,4 @@ export { parseImageDimensions, type ImageDimensions } from './image';
 export { isMood, MOODS, TYPOGRAPHY_PRESETS, type TypographySpec } from './constants';
 export { anchorQuote, type HighlightAnchor } from "./anchor";
 export { computeStreaks, localDateKey } from "./streaks";
+export { blocksToFlow, countFlowWords, flowText, paginateFlow, type FlowMeasure, type FlowPageSplit } from "./flow";

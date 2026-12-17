@@ -22,6 +22,10 @@ One meaning per term. Code, tests, tickets and docs use these words and no synon
 | page | One fixed-format canvas inside a document, holding blocks | screen, route |
 | block | One positioned element on a page: text, image zone, quote or highlight block | paragraph, slot |
 | image zone | A block that holds an uploaded image and makes text reflow around it | image slot |
+| flow content | A page's rich text that authors type directly, with float images; replaces blocks on converted pages | block, layout |
+| float image | A photo placed in flow content at left, right or center that text wraps beside | image zone, inline image |
+| photo tray | A document's set of up to five uploaded photos available to place on its pages | gallery, photo sack |
+| page overflow | Flow content that does not fit a page and continues on the next page | pagination break |
 | format | A document's fixed page shape: portrait, landscape or square | layout |
 | typography preset | A document-level type style: novel, journal or magazine | font, theme |
 | content state | A document's visibility: private, draft or public | status, visibility |
@@ -86,6 +90,9 @@ One meaning per term. Code, tests, tickets and docs use these words and no synon
 - FEAT-029 Web onboarding and route restoration — implemented and locally reviewed; final gate recorded in HANDOFF (see docs/features/FEAT-029.md)
 - FEAT-030 Quality gates and harness reconciliation — hosted CI and dependency remediation verified; historical harness and warning follow-ups tracked in HANDOFF (see docs/features/FEAT-030.md)
 - FEAT-031 Web poll creation and focus mode — implemented and locally reviewed; final gate in HANDOFF (see docs/features/FEAT-031.md)
+- FEAT-045 Flowing page content, photo tray and page overflow (see docs/features/FEAT-045.md)
+- FEAT-046 Web flowing page editor — draft (see docs/features/FEAT-046.md)
+- FEAT-047 Mobile flowing page editor — draft (see docs/features/FEAT-047.md)
 
 ## Planned continuation
 
@@ -98,4 +105,4 @@ The post-FEAT-028 review is tracked in [ROADMAP.md](ROADMAP.md) and [PHASES.md](
 - Video or audio content types; monetisation and paywalls.
 - Native desktop apps.
 - Third-party search engines (Algolia, Typesense) and third-party analytics.
-- Outside the original migration merge: full offline navigation, notifications, ePub export, soundscapes, discover-similar and framework upgrades. Native canvas continuation is now planned explicitly in FEAT-039/040; it remains unimplemented until those slices pass their checks.
+- Outside the original migration merge: full offline navigation, notifications, ePub export, soundscapes, discover-similar and framework upgrades. Native canvas continuation is now planned in FEAT-045–047 (flowing page content), which supersede FEAT-039/040; it remains unimplemented until those slices pass their checks.

@@ -1,4 +1,5 @@
 import { TYPOGRAPHY_PRESETS, type TypographyPreset } from './constants';
+import { countFlowWords } from './flow';
 
 type WordCountBlock = { type: "image" } | { type: "text" | "quote" | "highlight"; content: string };
 
@@ -19,8 +20,18 @@ function textOf(node: unknown): string {
   return content.map(textOf).join(hasInlineContent ? '' : ' ');
 }
 
-/** Count words in block bodies. Image zones and quote attributions are excluded. */
-export function countWords(blocks: readonly WordCountBlock[]): number {
+type WordCountContent = { blocks: readonly WordCountBlock[]; flow?: { content: readonly unknown[] } };
+
+/**
+ * Count words in block bodies, or in a page's flow content when it has one (FEAT-045).
+ * Image zones, float images and quote attributions on block pages are excluded.
+ */
+export function countWords(input: readonly WordCountBlock[] | WordCountContent): number {
+  if (!Array.isArray(input)) {
+    const content = input as WordCountContent;
+    return content.flow ? countFlowWords(content.flow) : countWords(content.blocks);
+  }
+  const blocks = input as readonly WordCountBlock[];
   let total = 0;
   for (const block of blocks) {
     if (block.type === 'image') continue;
