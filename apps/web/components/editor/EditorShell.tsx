@@ -1,7 +1,7 @@
 "use client";
 
 import type { DocumentView } from "@/lib/view-types";
-import { useCallback, useState, useEffect, useRef } from "react";
+import { useCallback, useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useEditorStore, type SaveStatus } from "@manifest/db/stores/editor";
 import { useAutosave } from "@/hooks/use-autosave";
 import { updateDocumentTitle, updateTypographyPreset } from "@/lib/actions/documents";
@@ -15,6 +15,8 @@ import { SchedulePublishButton } from "@/components/editor/SchedulePublishButton
 import { CollaboratorPanel } from "@/components/editor/CollaboratorPanel";
 import { PollCreator } from "@/components/editor/PollCreator";
 import { FocusMode } from "@/components/editor/FocusMode";
+import { FlowEditor, FlowSession, type FlowActions } from "@/components/editor/flow/FlowEditor";
+import { PhotoTray } from "@/components/editor/flow/PhotoTray";
 import type { Collaborator } from "@/lib/server/neon-editor";
 import type { CanvasContent, ContentState } from "@manifest/types";
 
@@ -41,11 +43,20 @@ type Props = {
   publication: Publication | null;
   /** The owner's collaborators; null hides the collaborator controls. */
   collaborators?: Collaborator[] | null;
+  /** FEAT-046: flow pages (flow content, block pages converted on open); absent keeps the block canvas only. */
+  flow?: { actions: FlowActions; canEdit: boolean; isOwner: boolean } | null;
 };
 
+const noSubscription = () => () => {};
+const noVersion = () => 0;
+
 export function EditorShell({
-  document: doc, viewerUid, initialPages, publication: initialPublication, collaborators = null,
+  document: doc, viewerUid, initialPages, publication: initialPublication, collaborators = null, flow = null,
 }: Props) {
+  const flowSession = useRef<FlowSession | null>(null);
+  if (flow && !flowSession.current) flowSession.current = new FlowSession(doc.id, viewerUid, flow.actions);
+  const session = flowSession.current;
+  useSyncExternalStore(session?.subscribe ?? noSubscription, session?.getVersion ?? noVersion, session?.getVersion ?? noVersion);
   const [publication, setPublication] = useState<Publication | null>(initialPublication);
   const [title, setTitle] = useState(doc.title);
   const savedTitle = useRef<string | null>(doc.title);
@@ -117,6 +128,17 @@ export function EditorShell({
   }, [title, saveTitle]);
 
   useAutosave(doc.id, viewerUid);
+
+  // FEAT-046: the active page opens in the flow editor when it has flow content; an editor opens a block page
+  // converted to flow content (REQ-160) unless Undo kept it as blocks.
+  const activePage = pages[activePageIndex];
+  const activeFlow = (activePage?.content as { flow?: unknown } | undefined)?.flow;
+  const flowMode = !!session && !!activePage && (!!activeFlow || (!!flow?.canEdit && session.isFlowPage(activePage)));
+  const conversion = session && activePage ? session.undoFor(activePage.id) : undefined;
+  useLayoutEffect(() => {
+    if (flowMode && !activeFlow && activePage) session?.convert(activePage.id);
+  }, [flowMode, activeFlow, activePage, session]);
+  useEffect(() => () => session?.flush(), [session]);
 
   async function savePreset(preset: TypographyPreset) {
     try {
@@ -258,13 +280,29 @@ export function EditorShell({
       {/* ══ Body: page sidebar + canvas ═════════════════════════════════════ */}
       <div className="flex flex-1 overflow-hidden">
         <div style={{ display: focused ? "none" : "flex", flexShrink: 0 }}><PageSidebar format={doc.format} documentId={doc.id} /></div>
-        <div className="flex-1 overflow-hidden">
-          <Canvas
-            format={doc.format}
-            typographyPreset={typographyPreset}
-            documentId={doc.id}
-          />
+        <div className="flex-1 overflow-hidden" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+          {conversion && activePage && session && (
+            <div role="note" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "8px 16px", background: "#1C1815", color: "#F2EDE3", fontSize: 12, borderBottom: "1px solid #332C25" }}>
+              <span>This page now flows as one text.</span>
+              {conversion.dropped.length > 0 && <span>Empty image zones were removed: {conversion.dropped.join(", ")}.</span>}
+              <button type="button" onClick={() => void session.undoConversion(activePage.id)} style={{ minHeight: 32, padding: "0 10px", borderRadius: 6, border: "1px solid #50463A", background: "transparent", color: "#F2EDE3", cursor: "pointer" }}>
+                Undo conversion
+              </button>
+            </div>
+          )}
+          <div style={{ flex: 1, minHeight: 0 }}>
+            {flowMode && session && activePage
+              ? activeFlow ? <FlowEditor key={activePage.id} session={session} pageId={activePage.id} editable={!!flow?.canEdit} /> : null
+              : (
+                <Canvas
+                  format={doc.format}
+                  typographyPreset={typographyPreset}
+                  documentId={doc.id}
+                />
+              )}
+          </div>
         </div>
+        {flow?.isOwner && session && !focused && <PhotoTray documentId={doc.id} session={session} />}
       </div>
     </div>
     </FocusMode>

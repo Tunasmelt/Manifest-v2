@@ -13,6 +13,7 @@
     "@manifest/config": "workspace:*",
     "@manifest/core": "workspace:*",
     "@manifest/db": "workspace:*",
+    "@manifest/editor": "workspace:*",
     "@manifest/types": "workspace:*",
     "@manifest/ui": "workspace:*",
     "@neon/auth": "^0.8.2",
