@@ -74,9 +74,9 @@ it("[REQ-139.b] review migrations initialize usable local tables and record unch
       readdirSync(directory).filter(name => name.endsWith(".sql")).map(name => ({
         name, checksum: createHash("sha256").update(readFileSync(join(directory, name), "utf8").replace(/\r\n/g, "\n")).digest("hex"),
       }))).sort((a, b) => a.name.localeCompare(b.name));
-    expect(expected).toHaveLength(12);
+    expect(expected).toHaveLength(13);
     const applied = await migrateReview(pool, branch);
-    expect(applied).toHaveLength(12);
+    expect(applied).toHaveLength(13);
     expect([...applied].sort()).toEqual(expected.map(file => file.name).sort());
     expect((await pool.query("select name, checksum from manifest_meta.migrations order by name")).rows).toEqual(expected);
     expect(await migrateReview(pool, branch)).toEqual([]);
