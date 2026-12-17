@@ -91,7 +91,7 @@ One meaning per term. Code, tests, tickets and docs use these words and no synon
 - FEAT-030 Quality gates and harness reconciliation — hosted CI and dependency remediation verified; historical harness and warning follow-ups tracked in HANDOFF (see docs/features/FEAT-030.md)
 - FEAT-031 Web poll creation and focus mode — implemented and locally reviewed; final gate in HANDOFF (see docs/features/FEAT-031.md)
 - FEAT-045 Flowing page content, photo tray and page overflow (see docs/features/FEAT-045.md)
-- FEAT-046 Web flowing page editor — draft (see docs/features/FEAT-046.md)
+- FEAT-046 Web flowing page editor (see docs/features/FEAT-046.md)
 - FEAT-047 Mobile flowing page editor — draft (see docs/features/FEAT-047.md)
 
 ## Planned continuation
