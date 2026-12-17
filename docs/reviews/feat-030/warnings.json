@@ -1,0 +1,429 @@
+[
+  {
+    "app": "web",
+    "file": "apps/web/app/layout.tsx",
+    "line": 25,
+    "rule": "@next/next/no-page-custom-font",
+    "message": "Custom fonts not added in `pages/_document.js` will only load for a single page. This is discouraged. See: https://nextjs.org/docs/messages/no-page-custom-font"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/EditorShell.tsx",
+    "line": 143,
+    "rule": "@next/next/no-location-assign-relative-destination",
+    "message": "Do not use `window.location.assign()` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/FocusMode.tsx",
+    "line": 62,
+    "rule": "react-hooks/refs",
+    "message": "Error: Cannot access refs during render"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/FormatPicker.tsx",
+    "line": 3,
+    "rule": "@typescript-eslint/no-unused-vars",
+    "message": "'Page' is defined but never used."
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/canvas/Canvas.tsx",
+    "line": 3,
+    "rule": "@typescript-eslint/no-unused-vars",
+    "message": "'Page' is defined but never used."
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/canvas/Canvas.tsx",
+    "line": 15,
+    "rule": "@typescript-eslint/no-unused-vars",
+    "message": "'TQuoteBlock' is defined but never used."
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/canvas/Canvas.tsx",
+    "line": 81,
+    "rule": "react-hooks/exhaustive-deps",
+    "message": "The 'blocks' logical expression could make the dependencies of useEffect Hook (at line 222) change on every render. To fix this, wrap the initialization of 'blocks' in its own useMemo() Hook."
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/canvas/Canvas.tsx",
+    "line": 86,
+    "rule": "react-hooks/refs",
+    "message": "Error: Cannot access refs during render"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/canvas/Canvas.tsx",
+    "line": 459,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/canvas/Canvas.tsx",
+    "line": 644,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/canvas/HighlightBlock.tsx",
+    "line": 36,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/canvas/ImageZoneBlock.tsx",
+    "line": 29,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/canvas/ImageZoneBlock.tsx",
+    "line": 174,
+    "rule": "@next/next/no-img-element",
+    "message": "Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/canvas/QuoteBlock.tsx",
+    "line": 27,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/canvas/TextBlock.tsx",
+    "line": 37,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/editor/canvas/use-block-drag.ts",
+    "line": 31,
+    "rule": "react-hooks/refs",
+    "message": "Error: Cannot access refs during render"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/explore/ExploreClient.tsx",
+    "line": 168,
+    "rule": null,
+    "message": "Unused eslint-disable directive (no problems were reported from 'react-hooks/exhaustive-deps')."
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/explore/ExploreClient.tsx",
+    "line": 176,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/nav/AppNav.tsx",
+    "line": 30,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/profile/ProfileHeader.tsx",
+    "line": 54,
+    "rule": "@next/next/no-img-element",
+    "message": "Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/reader/CommentsPanel.tsx",
+    "line": 46,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/reader/ReaderCanvas.tsx",
+    "line": 273,
+    "rule": null,
+    "message": "Unused eslint-disable directive (no problems were reported from 'react/no-danger')."
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/reader/ReaderShell.tsx",
+    "line": 110,
+    "rule": "react-hooks/immutability",
+    "message": "Error: Cannot access variable before it is declared"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/reader/ReaderShell.tsx",
+    "line": 111,
+    "rule": "react-hooks/immutability",
+    "message": "Error: Cannot access variable before it is declared"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/reader/ReaderShell.tsx",
+    "line": 161,
+    "rule": "react-hooks/purity",
+    "message": "Error: Cannot call impure function during render"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/reader/ReaderShell.tsx",
+    "line": 203,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/reader/ReaderShell.tsx",
+    "line": 243,
+    "rule": "react-hooks/preserve-manual-memoization",
+    "message": "Compilation Skipped: Existing memoization could not be preserved"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/reader/ReaderShell.tsx",
+    "line": 254,
+    "rule": "react-hooks/preserve-manual-memoization",
+    "message": "Compilation Skipped: Existing memoization could not be preserved"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/reader/ReaderShell.tsx",
+    "line": 259,
+    "rule": "react-hooks/preserve-manual-memoization",
+    "message": "Compilation Skipped: Existing memoization could not be preserved"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/reader/ReaderShell.tsx",
+    "line": 276,
+    "rule": "react-hooks/preserve-manual-memoization",
+    "message": "Compilation Skipped: Existing memoization could not be preserved"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/reader/ReaderShell.tsx",
+    "line": 286,
+    "rule": "react-hooks/preserve-manual-memoization",
+    "message": "Compilation Skipped: Existing memoization could not be preserved"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/search/SearchPalette.tsx",
+    "line": 65,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/search/SearchPalette.tsx",
+    "line": 110,
+    "rule": "@next/next/no-location-assign-relative-destination",
+    "message": "Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/settings/SettingsShell.tsx",
+    "line": 231,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/settings/SettingsShell.tsx",
+    "line": 302,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/components/studio/StudioBoard.tsx",
+    "line": 539,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "web",
+    "file": "apps/web/lib/actions/documents.ts",
+    "line": 85,
+    "rule": "@typescript-eslint/no-unused-vars",
+    "message": "'_position' is defined but never used."
+  },
+  {
+    "app": "web",
+    "file": "apps/web/lib/actions/profile.ts",
+    "line": 71,
+    "rule": "@typescript-eslint/no-unused-vars",
+    "message": "'_opts' is defined but never used."
+  },
+  {
+    "app": "web",
+    "file": "apps/web/postcss.config.mjs",
+    "line": 1,
+    "rule": "import/no-anonymous-default-export",
+    "message": "Assign object to a variable before exporting as module default"
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/app/(tabs)/explore/index.tsx",
+    "line": 157,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/app/(tabs)/explore/index.tsx",
+    "line": 174,
+    "rule": "react-hooks/exhaustive-deps",
+    "message": "The ref value 'seqRef.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'seqRef.current' to a variable inside the effect, and use that variable in the cleanup function."
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/app/(tabs)/explore/index.tsx",
+    "line": 183,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/app/(tabs)/profile/index.tsx",
+    "line": 36,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/app/canvas-preview/[id].tsx",
+    "line": 62,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/app/editor/[id].tsx",
+    "line": 21,
+    "rule": "import/first",
+    "message": "Import in body of module; reorder to top."
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/app/editor/[id].tsx",
+    "line": 22,
+    "rule": "import/first",
+    "message": "Import in body of module; reorder to top."
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/app/editor/[id].tsx",
+    "line": 23,
+    "rule": "import/first",
+    "message": "Import in body of module; reorder to top."
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/app/editor/[id].tsx",
+    "line": 24,
+    "rule": "import/first",
+    "message": "Import in body of module; reorder to top."
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/app/editor/[id].tsx",
+    "line": 25,
+    "rule": "import/first",
+    "message": "Import in body of module; reorder to top."
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/app/editor/[id].tsx",
+    "line": 232,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/app/editor/[id].tsx",
+    "line": 627,
+    "rule": "react-hooks/refs",
+    "message": "Error: Cannot access refs during render"
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/app/editor/[id].tsx",
+    "line": 627,
+    "rule": "react-hooks/refs",
+    "message": "Error: Cannot access refs during render"
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/app/read/[id].tsx",
+    "line": 178,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/components/editor/canvas/CanvasPreview.tsx",
+    "line": 15,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/components/reader/CommentsSheet.tsx",
+    "line": 60,
+    "rule": "react-hooks/set-state-in-effect",
+    "message": "Error: Calling setState synchronously within an effect can trigger cascading renders"
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/lib/neon-auth.ts",
+    "line": 257,
+    "rule": "@typescript-eslint/no-require-imports",
+    "message": "A `require()` style import is forbidden."
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/lib/neon-auth.ts",
+    "line": 258,
+    "rule": "@typescript-eslint/no-require-imports",
+    "message": "A `require()` style import is forbidden."
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/lib/neon-auth.ts",
+    "line": 259,
+    "rule": "@typescript-eslint/no-require-imports",
+    "message": "A `require()` style import is forbidden."
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/lib/neon-auth.ts",
+    "line": 308,
+    "rule": "@typescript-eslint/no-require-imports",
+    "message": "A `require()` style import is forbidden."
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/lib/neon-auth.ts",
+    "line": 312,
+    "rule": "@typescript-eslint/no-require-imports",
+    "message": "A `require()` style import is forbidden."
+  },
+  {
+    "app": "mobile",
+    "file": "apps/mobile/tailwind.config.ts",
+    "line": 4,
+    "rule": "@typescript-eslint/no-require-imports",
+    "message": "A `require()` style import is forbidden."
+  }
+]

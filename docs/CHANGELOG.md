@@ -229,6 +229,61 @@ Condensed from the old top-level `CHANGELOG.md`; full detail is in git history.
 - Android review covered block saves, new blocks, page switching, failed-save recovery after restart, conflicts without overwriting the server, discard confirmation and return to the text editor. Evidence lives in `docs/reviews/feat-028`.
 - The regression passed 387 tests across 70 files, including web build and app typechecks. Architecture checks passed. Production was not deployed or reconfigured; Firebase Spark remains unchanged.
 
+## 2026-12-12 — Remaining feature plan
+- Added ROADMAP with FEAT-029–044, dependencies, completion evidence and coverage for every main project-review finding.
+- Added a draft FEAT-029 web onboarding spec. Reserved FEAT-030–044 in the roadmap; their specs and harness baselines are created when work starts.
+- Reconciled PHASES/SPEC wording for native canvas continuation and the distinction between code merged to main and actual deployment. No app code, harness state, hosted resources or billing changed.
+
+## 2026-12-12 — FEAT-029 web onboarding and route restoration
+
+- Removed the Neon editor onboarding bypass; preserved safe return paths through login, signup, username and interests. Profile failures now expose a retryable response and onboarding retry.
+- Four frozen assertion-red cases, three focused unit cases and a local browser/Postgres review cover onboarding, reload, document persistence and returning-account routes. Full regression passed 394 tests across 72 files; scoped web lint, architecture and lockfile checks passed. Solo Harness accepted `741ceaf` against `FEAT-029-b1`, with four frozen cases and 126 unit tests passing and none skipped or missing. Production unchanged.
+
+## 2026-12-13 — FEAT-030 quality gates and reconciliation
+
+- Fixed Reader captured mutation and canvas apostrophe lint errors without rule changes. Added bounded exact-version OSV scanning with fail-closed HTTP/format/deadline handling and CLI status codes. No dependency or lockfile changes.
+- Full regression passed 401 tests across 74 files; workspace lint/typechecks, architecture, lockfile checks, web/Functions builds and Android JavaScript export passed. Warning inventory assigns follow-ups to all 61 warnings.
+- OSV completed coverage of 1,452 locked versions: 151 advisory IDs across 43 affected versions. Findings remain open for remediation; no clean security gate is claimed. Added clean-checkout commands and an owner-installable CI workflow draft. Hosted CI and accepted-state/FEAT-026 harness limitations remain explicit. Production unchanged; final gate refresh is recorded in HANDOFF.
+- Pinned current runner/support CRLF bytes across checkouts, preserving acceptance LF. A checkout hash probe passed. Historical FEAT-001–025 mixed-ending snapshots remain incompatible; diagnostic states were recovered with supported restore commands. Solo Harness accepted FEAT-030 at `3b9afbc` (4 frozen + 129 unit cases) and freshly verified FEAT-027 (5 frozen + 129 unit cases). No stale or unsupported historical gate is represented as fresh.
+
+## 2026-12-13 — Hosted CI installation and failure repairs
+
+- Installed the owner-authorized GitHub quality workflow. The first hosted failure exposed missing clean-runner databases; added a fixed-loopback bootstrap. The second run passed all checks except the strict audit, correctly reporting the original vulnerabilities.
+- Remediated affected dependencies with reviewed version overrides, Turbo/Zod upgrades and small pnpm patches preserving Metro asset loading, URI decoding and legacy callback/sync cleanup. Five new compatibility tests reproduce and cover the API changes; patch and lockfile bytes are pinned across checkouts.
+- Hosted run [49037649081](https://github.com/Tunasmelt/Manifest-v2/actions/runs/49037649081), source `c75a0d7`, passed every step: 406 tests/75 files, frozen installation, lint/types/architecture/lockfile, web/Functions builds, Android export and strict OSV audit. The downloaded artifact confirms 1,437 locked versions and zero findings, with the same lockfile hash as local verification. No audit suppressions, merge or production deployment.
+
+## 2026-12-13 — FEAT-031 web polls and focus mode
+
+- Wired existing owner poll creation and focus mode into the web editor. Focus preserves the mounted canvas/autosave, selected page/preset and visible save status; Escape/button exit restore keyboard focus. Polls default to the active page ID, retain failed forms, and reject stale ID/index placement inside the existing transaction.
+- Real browser review found and fixed incompatible ProseMirror model copies that broke typing, plus low-contrast paper text. Verified typing before/during focus, failure retention/retry, saved reload and the reopened public Reader poll against dedicated local Postgres. Synthetic snapshot confirms two Journal pages, 22 body words and one page-two poll with two options.
+- Full regression passed 412 tests across 78 files. Scoped lint, architecture, lockfile gate and Functions types/build passed; exact-version audit completed 1,442 versions with zero findings. Solo Harness accepted source `38472cf` against FEAT-031-b1: four frozen cases and 136 unit tests passed, none skipped or missing. Production unchanged.
+
+## 2026-12-13 — FEAT-032 isolated hosted review
+
+- Build profile, editor and publication APIs as self-contained Node 24 artifacts; declare their prebuilt Neon archives and remove profile cold-start DDL. Added a guarded review migration runner reusing existing advisory locks/checksums and all twelve unchanged migrations.
+- Provisioned schema-only `review-feat-032` with isolated Auth/storage/functions/schedule and a separate Vercel Hobby HTTPS Preview. Real managed synthetic identities passed profile/document/media writes, unauthorized-write denial, browser onboarding, typing/save/reload and signed-out Reader/media. Observed schedule delivery at 10:39:01.305 UTC for a 10:39:00 UTC draft. [Deployment evidence and endpoint settings](reviews/feat-032/README.md).
+- Full regression: 416 tests/80 files; workspace types, lint, architecture, lockfile and Functions build pass. Node 24 deployment checks pass separately. Solo Harness accepted `adac871`, FEAT-032-b1, three frozen + 137 unit cases, no skips/missing tests. Production/Firebase unchanged; no main merge. Review backend expires December 20. Real-account Google/email and mobile release reviews remain separate slices.
+
+## 2026-12-13 — FEAT-033 hosted web/Android authentication
+
+- Fixed web Google callback/session ordering through the installed SDK, preserving secure cookies and clean destinations while rejecting unbound/duplicate/malformed verifiers. Kept native relay behavior independent. Corrected reset copy to describe codes and conditional account delivery.
+- Reviewed real managed Google on web and Pixel, protected access/reload, Android process restoration, sign-out, provider cancellation and cold/warm rejected callbacks. Owner confirmed real emails, private password changes, email sign-in and onboarding. Disposable managed-service tests proved invalid-code and natural-expiry rejection without changing the password; no OTP was read. [Evidence and confidence boundaries](reviews/feat-033/README.md).
+- Accepted `319cd3e`, FEAT-033-b1: three frozen + 138 unit cases, no skips/missing tests. Full regression passed 420 tests/82 files; types, lint, architecture, lockfile and hosted web builds passed. Isolated review backend/HTTPS Preview and separately installed Android review package only; production and Firebase unchanged. FEAT-034 is next.
+
+## 2026-12-13 — FEAT-034 mobile publication controls
+
+- Added native author publication controls for private/draft/public, rollback, scheduling and cancellation, reusing existing APIs, shared command types and the current editor save flow. Refreshes publication metadata without replacing local writing; failed saves/requests retain acknowledged state and retry fields. Strict local date/time validation rejects invalid calendar/clock/DST-gap and non-future input.
+- Physical Pixel review against isolated hosted APIs passed typed save/reopen, state transitions, retained publication history, Asia/Dubai schedule conversion, cancellation, invalid/rejected requests and real save-conflict blocking/recovery after process restart. Final separately installed debug artifact uses the existing design-system Button; its packaged bundle matches the current export. [Evidence and limitations](reviews/feat-034/README.md).
+- Solo Harness accepted `9ff5ebe`, FEAT-034-b1: four frozen + 140 unit cases, none skipped/missing. Full bounded regression passed 426 tests/84 files; types, lint, architecture, lockfile, web/Functions and Android builds passed. Existing mobile lint warnings reduced from 22 to 17; no dependency change. Native 16 KB compatibility remains an explicit FEAT-044 release task.
+- Removed the disposable hosted identity and both test documents, restored external native build settings, and preserved the owner's review app/writing. Production, main and Firebase Spark remain unchanged. FEAT-035 draft links/collaborators is next.
+
+## 2026-12-15 — FEAT-035 local sharing implementation; device review deferred
+
+- Added native author draft-link copy/open, invite/role change/confirmed revoke and truthful failure/retry state. Reused the existing APIs, save flow and draft recovery; invited editors can enter text/canvas editing while author publication/sharing controls stay hidden. Public-only comments policy is unchanged.
+- Added Expo Clipboard 7.0.1 for SDK 52, preserving all unrelated dependency resolutions. Prepared a separately named, uninstalled debug APK containing the current-source bundle and native clipboard class; no device runtime success is inferred from compilation. [Artifact and review plan](reviews/feat-035/README.md).
+- Solo Harness verified `c7f49ac`, FEAT-035-b1: five frozen + 143 unit cases, none skipped/missing. Full regression passed 434 tests/86 files; types, lint, architecture, lockfile, web/Functions and Android builds passed. A fresh frozen install and Node compilation cache resolved the existing lint subprocess's startup timeout without test/rule changes. Audit covered 1,443 versions with zero findings.
+- Physical review was explicitly deferred by the owner; three review-only requirements remain open and the feature is not accepted. Production/Firebase Spark and hosted data/settings are unchanged. Native cache settings were restored; automatic approval review blocked removal of the temporary clipboard junction, which remains documented for later cleanup.
+
 ## 2026-12-13 — Interaction system: motion, loading and feedback
 - Added `docs/INTERACTION.md` and `packages/config/interaction.ts`: durations, easing, press scale, stagger, loading thresholds (show after 150 ms, hold 400 ms, slow after 8 s), feedback timing and reduced-motion rules, with unit tests.
 - Web: `--mf-*` motion variables and `.mf-*` classes in `globals.css`; `Button` with width-stable busy state, `Spinner`, `Skeleton` family, `ProgressBar`, `Toaster`/`toast()` with Undo and pause; route loading uses skeletons; the save indicator crossfades and settles.

@@ -1,0 +1,41 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+deleted file mode 100644
+index f116f1414d76ddfe643ec9a55806ae4ac35c8f38..0000000000000000000000000000000000000000
+diff --git a/rimraf.js b/rimraf.js
+index 34da4171d755982aa94a42e316d24fbc3b8ff1dd..999f82ecd215bfd88a3d4b6f80d0ee6806b17b51 100644
+--- a/rimraf.js
++++ b/rimraf.js
+@@ -103,14 +103,14 @@ const rimraf = (p, options, cb) => {
+     })
+   }
+ 
+-  if (options.disableGlob || !glob.hasMagic(p))
++  if (options.disableGlob || !glob.hasMagic(p, { windowsPathsNoEscape: isWindows }))
+     return afterGlob(null, [p])
+ 
+   options.lstat(p, (er, stat) => {
+     if (!er)
+       return afterGlob(null, [p])
+ 
+-    glob(p, options.glob, afterGlob)
++    glob.glob(p, { ...options.glob, windowsPathsNoEscape: isWindows }).then(paths => afterGlob(null, paths), afterGlob)
+   })
+ 
+ }
+@@ -266,14 +266,14 @@ const rimrafSync = (p, options) => {
+ 
+   let results
+ 
+-  if (options.disableGlob || !glob.hasMagic(p)) {
++  if (options.disableGlob || !glob.hasMagic(p, { windowsPathsNoEscape: isWindows })) {
+     results = [p]
+   } else {
+     try {
+       options.lstatSync(p)
+       results = [p]
+     } catch (er) {
+-      results = glob.sync(p, options.glob)
++      results = glob.sync(p, { ...options.glob, windowsPathsNoEscape: isWindows })
+     }
+   }
+ 

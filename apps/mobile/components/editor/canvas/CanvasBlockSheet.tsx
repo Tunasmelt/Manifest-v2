@@ -27,7 +27,7 @@ export function CanvasBlockSheet({ block, saveStatus, error, onChange, onClose }
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
             <Text style={{ color: ui.textMuted, fontFamily: fonts.sans, lineHeight: 21 }}>
-              Changing this block's text replaces its text formatting. Other blocks and positioning stay unchanged. Changes are kept as you type.
+              Changing this block&apos;s text replaces its text formatting. Other blocks and positioning stay unchanged. Changes are kept as you type.
             </Text>
             <Text accessibilityLiveRegion="polite" style={{ color: ui.accent, fontFamily: fonts.mono, fontSize: 12 }}>{saveStatus}</Text>
             {error && <Text accessibilityRole="alert" style={{ color: ui.text, fontFamily: fonts.sans }}>{error}</Text>}

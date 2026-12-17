@@ -100,7 +100,7 @@ export const DocumentSchema = z.object({
   format: CanvasFormatSchema,
   typographyPreset: TypographyPresetSchema,
   contentState: ContentStateSchema,
-  collaborators: z.record(z.enum(["viewer", "commenter", "editor"])).optional(),
+  collaborators: z.record(z.string(), z.enum(["viewer", "commenter", "editor"])).optional(),
   draftToken: z.string().uuid().optional(),
   scheduledPublishAt: z.string().datetime().optional(),
   publishedAt: z.string().datetime().optional(),

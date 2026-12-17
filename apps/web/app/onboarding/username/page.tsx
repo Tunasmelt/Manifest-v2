@@ -15,12 +15,18 @@ export default async function OnboardingUsernamePage({ searchParams }: Props) {
   if (!user) redirect("/login");
 
   // The first GET /v1/me creates the profile with a temporary username.
-  const profile = await profileForAccount(user).catch(() => null);
+  let profile: Awaited<ReturnType<typeof profileForAccount>> = null;
+  let profileFailed = false;
+  try {
+    profile = await profileForAccount(user);
+  } catch {
+    profileFailed = true;
+  }
   if (!profile) {
     return (
       <div className="min-h-screen bg-ink flex flex-col items-center justify-center gap-4">
-        <p className="text-paper">Your profile is being prepared.</p>
-        <a className="text-gold underline" href={onboardingPath("username", next)}>Check again</a>
+        <p className="text-paper">{profileFailed ? "Your profile could not be loaded. Please try again." : "Your profile is being prepared."}</p>
+        <a className="text-gold underline" href={onboardingPath("username", next)}>{profileFailed ? "Try again" : "Check again"}</a>
       </div>
     );
   }

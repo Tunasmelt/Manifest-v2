@@ -1,263 +1,55 @@
 "use client";
 
-import type { CanvasFormat, TypographyPreset as ManifestTypographyPreset } from "@manifest/types";
-import { useState, useEffect, useRef, useCallback } from "react";
-import { Canvas } from "@/components/editor/canvas/Canvas";
-import { useEditorStore } from "@manifest/db/stores/editor";
-
-type TypographyPreset = ManifestTypographyPreset;
-type Format = CanvasFormat;
+import { useEffect, useState, type ReactNode } from "react";
+import { countWords } from "@manifest/core";
+import { palette } from "@manifest/config/tokens";
+import { useEditorStore, type SaveStatus } from "@manifest/db/stores/editor";
+import { SaveIndicator } from "./SaveIndicator";
 
 const WORD_GOAL = 500;
+const ui = palette.dark;
+type Props = { active: boolean; onExit(): void; children: ReactNode; saveStatus: SaveStatus };
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
-
-function fmtTimer(secs: number): string {
-  const m = Math.floor(secs / 60);
-  const s = secs % 60;
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
-
-function extractWordCount(pages: ReturnType<typeof useEditorStore.getState>["pages"]): number {
-  let total = 0;
-  for (const page of pages) {
-    for (const block of page.content.blocks) {
-      if (block.type !== "text") continue;
-      try {
-        const doc = JSON.parse(block.content ?? "{}") as { content?: { content?: { text?: string }[] }[] };
-        const text = (doc.content ?? [])
-          .flatMap((node) => node.content ?? [])
-          .map((leaf) => leaf.text ?? "")
-          .join(" ");
-        total += text.split(/\s+/).filter(Boolean).length;
-      } catch { /* skip */ }
-    }
-  }
-  return total;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-
-type Props = {
-  documentId:       string;
-  format:           Format;
-  typographyPreset: TypographyPreset;
-  streak:           number;
-  onExit:           () => void;
-};
-
-export function FocusMode({ documentId, format, typographyPreset, streak, onExit }: Props) {
-  const { pages } = useEditorStore();
-
-  // Session timer (seconds since entering focus mode)
+// The frame and child slot stay mounted in both modes: editing and autosave continue.
+export function FocusMode({ active, onExit, children, saveStatus }: Props) {
+  const pages = useEditorStore(state => state.pages);
   const [elapsed, setElapsed] = useState(0);
+  const wordCount = countWords(pages.flatMap(page => page.content.blocks));
   useEffect(() => {
-    const t = setInterval(() => setElapsed((s) => s + 1), 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  // Word count (sample every 2 s to avoid re-rendering every keystroke)
-  const [wordCount, setWordCount] = useState(() => extractWordCount(pages));
-  const pagesRef = useRef(pages);
-  pagesRef.current = pages;
+    if (!active) return;
+    const timer = setInterval(() => setElapsed(value => value + 1), 1000);
+    return () => clearInterval(timer);
+  }, [active]);
+  function exit() { setElapsed(0); onExit(); }
   useEffect(() => {
-    const t = setInterval(() => setWordCount(extractWordCount(pagesRef.current)), 2000);
-    return () => clearInterval(t);
-  }, []);
-
-  const goalPct = Math.min(100, (wordCount / WORD_GOAL) * 100);
-  const goalMet = wordCount >= WORD_GOAL;
-
-  // Escape to exit
-  const handleExit = useCallback(() => onExit(), [onExit]);
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") handleExit();
+    if (!active) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setElapsed(0);
+      onExit();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [handleExit]);
-
+  }, [active, onExit]);
+  const timer = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`;
   return (
-    <div
-      style={{
-        position:  "fixed",
-        inset:     0,
-        zIndex:    100,
-        background: "#0D0B09",
-        display:   "flex",
-        flexDirection: "column",
-        overflow:  "hidden",
-      }}
-    >
-      {/* ── Streak ribbon ──────────────────────────────────────────────────── */}
-      <div
-        style={{
-          flexShrink:    0,
-          height:        36,
-          display:       "flex",
-          alignItems:    "center",
-          justifyContent: "space-between",
-          padding:       "0 24px",
-          background:    "#0D0B09",
-          borderBottom:  "1px solid #1C1815",
-        }}
-      >
-        {/* Left: streak + status */}
-        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          {streak > 0 && (
-            <span
-              style={{
-                fontFamily:    "var(--font-mono)",
-                fontSize:      10,
-                letterSpacing: "0.12em",
-                color:         "#D4A24C",
-              }}
-            >
-              🔥 {streak}-DAY STREAK
-            </span>
-          )}
-          <span
-            style={{
-              fontFamily:    "var(--font-mono)",
-              fontSize:      10,
-              letterSpacing: "0.12em",
-              color:         "#5C5648",
-            }}
-          >
-            FOCUS ON · NOTIFICATIONS MUTED
-          </span>
-          <span
-            style={{
-              fontFamily:    "var(--font-mono)",
-              fontSize:      10,
-              letterSpacing: "0.12em",
-              color:         "#3D352C",
-            }}
-          >
-            ♪ FOREST RAIN
-          </span>
-        </div>
-
-        {/* Center: session timer */}
-        <span
-          style={{
-            fontFamily:    "var(--font-mono)",
-            fontSize:      14,
-            fontWeight:    600,
-            letterSpacing: "0.08em",
-            color:         "#5C5648",
-            position:      "absolute",
-            left:          "50%",
-            transform:     "translateX(-50%)",
-          }}
-        >
-          {fmtTimer(elapsed)}
-        </span>
-
-        {/* Right: end session */}
-        <button
-          onClick={handleExit}
-          style={{
-            fontFamily:    "var(--font-mono)",
-            fontSize:      10,
-            letterSpacing: "0.12em",
-            textTransform: "uppercase",
-            color:         "#5C5648",
-            background:    "transparent",
-            border:        "1px solid #332C25",
-            borderRadius:  6,
-            padding:       "3px 12px",
-            cursor:        "pointer",
-            transition:    "color 0.15s",
-          }}
-          onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = "#C75A3A")}
-          onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = "#5C5648")}
-        >
-          End session ✕
-        </button>
+    <div role={active ? "region" : undefined} aria-label={active ? "Focus mode" : undefined}
+      style={{ display: "flex", flexDirection: "column", height: "100dvh", overflow: "hidden", background: ui.bg,
+        ...(active && { position: "fixed", inset: 0, zIndex: 100 }) }}>
+      <div style={{ display: active ? "flex" : "none", alignItems: "center", gap: 20, flexWrap: "wrap", padding: "4px 20px", minHeight: 48, flexShrink: 0, borderBottom: `1px solid ${ui.border}`, color: ui.textSecondary, fontFamily: "var(--font-mono)", fontSize: 12 }}>
+        <span>FOCUS MODE</span>
+        <span aria-label="Session time">{timer}</span>
+        <SaveIndicator status={saveStatus} />
+        <button onClick={exit} style={{ marginLeft: "auto", minHeight: 44, padding: "0 14px", border: `1px solid ${ui.borderStrong}`, borderRadius: 6, color: ui.text, background: ui.surface, cursor: "pointer" }}>End session</button>
       </div>
-
-      {/* ── Canvas (full-screen) ────────────────────────────────────────────── */}
-      <div style={{ flex: 1, overflow: "hidden" }}>
-        <Canvas
-          format={format}
-          typographyPreset={typographyPreset}
-          documentId={documentId}
-        />
-      </div>
-
-      {/* ── Goal bar ───────────────────────────────────────────────────────── */}
-      <div
-        style={{
-          flexShrink:    0,
-          height:        40,
-          display:       "flex",
-          alignItems:    "center",
-          padding:       "0 24px",
-          gap:           20,
-          background:    "#0D0B09",
-          borderTop:     "1px solid #1C1815",
-        }}
-      >
-        {/* Word count label */}
-        <span
-          style={{
-            fontFamily:    "var(--font-mono)",
-            fontSize:      10,
-            letterSpacing: "0.1em",
-            color:         goalMet ? "#7A9472" : "#5C5648",
-            minWidth:      80,
-          }}
-        >
-          {wordCount} / {WORD_GOAL} w
-        </span>
-
-        {/* Progress bar */}
-        <div
-          style={{
-            flex:         1,
-            height:       3,
-            background:   "#1C1815",
-            borderRadius: 99,
-            overflow:     "hidden",
-          }}
-        >
-          <div
-            style={{
-              width:      `${goalPct}%`,
-              height:     "100%",
-              background: goalMet ? "#7A9472" : "#D4A24C",
-              borderRadius: 99,
-              transition: "width 0.4s ease, background 0.3s",
-            }}
-          />
+      <div style={{ display: "flex", flex: 1, minHeight: 0, overflow: "hidden" }}>{children}</div>
+      <div style={{ display: active ? "flex" : "none", alignItems: "center", gap: 20, minHeight: 40, padding: "0 20px", flexShrink: 0, borderTop: `1px solid ${ui.border}`, color: ui.textSecondary, fontFamily: "var(--font-mono)", fontSize: 12 }}>
+        <span>{wordCount} / {WORD_GOAL} words</span>
+        <div role="progressbar" aria-label="Session word goal" aria-valuemin={0} aria-valuemax={WORD_GOAL} aria-valuenow={Math.min(wordCount, WORD_GOAL)} style={{ flex: 1, height: 3, background: ui.border }}>
+          <div style={{ height: "100%", width: `${Math.min(100, wordCount / WORD_GOAL * 100)}%`, background: ui.accent }} />
         </div>
-
-        {goalMet && (
-          <span
-            style={{
-              fontFamily:    "var(--font-mono)",
-              fontSize:      9,
-              letterSpacing: "0.12em",
-              color:         "#7A9472",
-            }}
-          >
-            GOAL MET ✓
-          </span>
-        )}
-
-        {/* Hint */}
-        <span
-          style={{
-            fontFamily:    "var(--font-mono)",
-            fontSize:      9,
-            letterSpacing: "0.08em",
-            color:         "#3D352C",
-          }}
-        >
-          ESC to exit
-        </span>
+        <span>ESC to exit</span>
       </div>
     </div>
   );

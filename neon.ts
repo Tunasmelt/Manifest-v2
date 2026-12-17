@@ -10,7 +10,9 @@ export default defineConfig({
   },
   // FEAT-007 (ADR-008): scheduled publish runs every minute, so a due draft is public within 60 seconds.
   functions: {
-    publish: { name: "Scheduled publish", source: "./functions/neon/publish-entry.ts" },
+    profile: { name: "Profile API", source: "./functions/lib/profile", bundler: "none" },
+    editor: { name: "Editor API", source: "./functions/lib/editor", bundler: "none" },
+    publish: { name: "Scheduled publish", source: "./functions/lib/publish", bundler: "none" },
   },
   triggers: {
     publisheveryminute: { type: "schedule", function: "publish", cron: "* * * * *" },
@@ -21,12 +23,13 @@ export default defineConfig({
       // Default branch: no overrides, uses project defaults
       return {};
     }
-    if (!branch.exists) {
-      // New non-default branches: auto-expire
-      // Run `neon checkout <name>` to create a new branch with these settings
-      return { ttl: "7d" };
-    }
-    // Existing branch: no changes
-    return {};
+    return {
+      ...(!branch.exists ? { ttl: "7d" } : {}),
+      functions: {
+        profile: { runtime: "nodejs24" },
+        editor: { runtime: "nodejs24" },
+        publish: { runtime: "nodejs24" },
+      },
+    };
   },
 });

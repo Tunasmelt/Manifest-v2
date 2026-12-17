@@ -1,0 +1,37 @@
+{
+  "profile": {
+    "id": "b30011cb-4851-42b6-8921-273c7a4130be",
+    "username": "route_writer29",
+    "display_name": "Route Writer",
+    "interests": [
+      "fiction"
+    ]
+  },
+  "documents": [
+    {
+      "id": "850fb470-455b-45b2-9235-34ae78db7c14",
+      "title": "Onboarding route review",
+      "word_count": 9,
+      "page_count": 1
+    }
+  ],
+  "pages": [
+    {
+      "id": "67f3ab9c-5906-4c30-81cc-8f303bc416dd",
+      "position": 0,
+      "content": {
+        "blocks": [
+          {
+            "x": 5,
+            "y": 5,
+            "id": "00731d2f-57a1-44f2-b2e5-7455ef6e3374",
+            "type": "text",
+            "width": 90,
+            "content": "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"textAlign\":null},\"content\":[{\"type\":\"text\",\"text\":\"Onboarding restores the requested page and saves this document.\"}]}]}",
+            "alignment": "left"
+          }
+        ]
+      }
+    }
+  ]
+}

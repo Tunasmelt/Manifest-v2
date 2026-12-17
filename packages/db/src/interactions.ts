@@ -21,7 +21,7 @@ export interface Poll {
 export interface InteractionCounts { commentCount: number; pollVoteCount: number }
 
 export interface AddCommentInput { documentId: string; pageId: string; blockId: string; body: string }
-export interface CreatePollInput { documentId: string; afterPageIndex: number; question: string; options: string[] }
+export interface CreatePollInput { documentId: string; afterPageIndex: number; afterPageId?: string; question: string; options: string[] }
 export interface SetPollVoteInput { documentId: string; pollId: string; optionId: string | null }
 
 export function commentRow(comment: Comment) {

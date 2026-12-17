@@ -1,0 +1,83 @@
+{
+  "profiles": [
+    {
+      "id": "feat031-returning",
+      "username": "returning31",
+      "interests": [
+        "fiction"
+      ]
+    }
+  ],
+  "documents": [
+    {
+      "id": "50b4814f-185e-47ec-b40b-dbbaa5df5502",
+      "title": "Poll and focus review",
+      "typography_preset": "journal",
+      "content_state": "public",
+      "word_count": 22,
+      "page_count": 2
+    }
+  ],
+  "pages": [
+    {
+      "id": "594b963a-9f9a-4437-9498-3578cc57e97f",
+      "position": 0,
+      "content": {
+        "blocks": [
+          {
+            "x": 5,
+            "y": 5,
+            "id": "f2f35ee4-b1d7-48a6-ab01-ce4f32a3efac",
+            "type": "text",
+            "width": 90,
+            "content": "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"textAlign\":null},\"content\":[{\"type\":\"text\",\"text\":\"First page stays unchanged.\"}]}]}",
+            "alignment": "left"
+          }
+        ]
+      }
+    },
+    {
+      "id": "552ade78-498f-4d3b-b992-03423bc39618",
+      "position": 1,
+      "content": {
+        "blocks": [
+          {
+            "x": 5,
+            "y": 5,
+            "id": "4806d537-3e9b-474d-92e4-41cd45ca46d9",
+            "type": "text",
+            "width": 90,
+            "content": "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"textAlign\":null},\"content\":[{\"type\":\"text\",\"text\":\"Second page before focus. Words typed in focus survive exit. Recovered draft survives a failed save. Retry succeeded.\"}]}]}",
+            "alignment": "left"
+          }
+        ]
+      }
+    }
+  ],
+  "polls": [
+    {
+      "id": "ef3dcdec-8168-44b9-910d-5dc9cc1e7a81",
+      "page_id": "552ade78-498f-4d3b-b992-03423bc39618",
+      "question": "Which path should we follow?"
+    }
+  ],
+  "options": [
+    {
+      "poll_id": "ef3dcdec-8168-44b9-910d-5dc9cc1e7a81",
+      "position": 0,
+      "label": "Into the forest"
+    },
+    {
+      "poll_id": "ef3dcdec-8168-44b9-910d-5dc9cc1e7a81",
+      "position": 1,
+      "label": "Along the river"
+    }
+  ],
+  "routeChecks": {
+    "stale": 409,
+    "malformed": 400,
+    "invalid": 400,
+    "signedOut": 401,
+    "noExtraPolls": true
+  }
+}

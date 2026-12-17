@@ -83,6 +83,13 @@ One meaning per term. Code, tests, tickets and docs use these words and no synon
 - FEAT-026 Design system and mobile restyle (see docs/features/FEAT-026.md)
 - FEAT-027 Native Neon Google sign-in (see docs/features/FEAT-027.md)
 - FEAT-028 Mobile canvas editing (see docs/features/FEAT-028.md)
+- FEAT-029 Web onboarding and route restoration — implemented and locally reviewed; final gate recorded in HANDOFF (see docs/features/FEAT-029.md)
+- FEAT-030 Quality gates and harness reconciliation — hosted CI and dependency remediation verified; historical harness and warning follow-ups tracked in HANDOFF (see docs/features/FEAT-030.md)
+- FEAT-031 Web poll creation and focus mode — implemented and locally reviewed; final gate in HANDOFF (see docs/features/FEAT-031.md)
+
+## Planned continuation
+
+The post-FEAT-028 review is tracked in [ROADMAP.md](ROADMAP.md) and [PHASES.md](PHASES.md). FEAT-032–044 are reserved slices for hosted verification, mobile feature parity, accessibility, public documentation, operational recovery and signed releases. Their feature specs and Solo Harness baselines are created when each slice starts; a roadmap entry is not evidence of implementation or acceptance.
 
 ## Non-goals
 - AI-generated content or AI writing assistance of any kind.
@@ -91,4 +98,4 @@ One meaning per term. Code, tests, tickets and docs use these words and no synon
 - Video or audio content types; monetisation and paywalls.
 - Native desktop apps.
 - Third-party search engines (Algolia, Typesense) and third-party analytics.
-- Out of scope for this merge, planned later: offline mode, notifications, ePub export, soundscapes, discover-similar, mobile canvas editor steps 2–5, framework upgrades.
+- Outside the original migration merge: full offline navigation, notifications, ePub export, soundscapes, discover-similar and framework upgrades. Native canvas continuation is now planned explicitly in FEAT-039/040; it remains unimplemented until those slices pass their checks.

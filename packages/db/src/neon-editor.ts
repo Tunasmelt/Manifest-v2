@@ -1,10 +1,26 @@
-import type { CanvasFormat, Document, Page, Profile, TypographyPreset } from "@manifest/types";
+import type { CanvasFormat, ContentState, Document, Page, Profile, TypographyPreset } from "@manifest/types";
 import { DbError } from "./errors";
 
 export type NeonDocumentCursor = Pick<Document, "updatedAt" | "id">;
 export type NeonDocumentList = { items: Document[]; nextCursor: NeonDocumentCursor | null };
 
-export type NeonEditorCommand =
+export type CollaboratorRole = "viewer" | "commenter" | "editor";
+export interface Collaborator { uid: string; username: string; role: CollaboratorRole }
+export interface SharedDocument { document: Document; role: CollaboratorRole }
+export type NeonSharingCommand =
+  | { kind: "invite"; documentId: string; username: string; role: CollaboratorRole }
+  | { kind: "revoke"; documentId: string; collaboratorUid: string }
+  | { kind: "collaborators"; documentId: string }
+  | { kind: "shared" };
+
+export interface NeonPublication {
+  contentState: ContentState;
+  draftToken: string | null;
+  scheduledPublishAt: string | null;
+  publishedAt: string | null;
+}
+
+export type NeonEditorCommand = NeonSharingCommand
   | { kind: "profile" }
   | { kind: "list"; cursor?: NeonDocumentCursor }
   | { kind: "create"; format: CanvasFormat; typographyPreset: TypographyPreset; title?: string }
@@ -15,6 +31,9 @@ export type NeonEditorCommand =
   | { kind: "open"; documentId: string }
   | { kind: "rename"; documentId: string; title: string }
   | { kind: "typography"; documentId: string; typographyPreset: TypographyPreset }
+  | { kind: "publication"; documentId: string; nextState: ContentState }
+  | { kind: "schedulePublish"; documentId: string; publishAt: string }
+  | { kind: "cancelSchedule"; documentId: string }
   | { kind: "save"; documentId: string; pageId: string; blocks: unknown; expectedUpdatedAt: string; timeZone?: string };
 
 type Results = {
@@ -29,6 +48,13 @@ type Results = {
   deletePage: { pages: Page[] };
   deleteDocument: { id: string };
   save: Page;
+  publication: NeonPublication;
+  schedulePublish: NeonPublication;
+  cancelSchedule: NeonPublication;
+  invite: Collaborator;
+  revoke: { uid: string };
+  collaborators: Collaborator[];
+  shared: SharedDocument[];
 };
 
 export async function requestNeonEditor<C extends NeonEditorCommand>(
@@ -51,7 +77,7 @@ export async function requestNeonEditor<C extends NeonEditorCommand>(
       case 400: throw new DbError("Invalid editor request.", "invalid");
       case 401:
       case 403: throw new DbError("You cannot edit this document.", "forbidden");
-      case 404: throw new DbError("Document or page not found.", "not-found");
+      case 404: throw new DbError(command.kind === "invite" ? "Document or username not found. Check the username and retry." : "Document or page not found.", "not-found");
       case 409: {
         if (command.kind === "deletePage" || command.kind === "deleteDocument") {
           const body = await response.json().catch(() => null) as { error?: unknown } | null;

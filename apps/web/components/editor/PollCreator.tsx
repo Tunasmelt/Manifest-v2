@@ -1,302 +1,96 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { palette } from "@manifest/config/tokens";
 
+const ui = palette.dark;
 type Props = {
-  documentId:  string;
-  pageCount:   number;
-  onCreated?:  () => void;
+  documentId: string;
+  pages: { id: string; position: number }[];
+  activePageId: string | null;
+  onCreated?: () => void;
 };
 
-// ── PollCreator ───────────────────────────────────────────────────────────────
-// Allows document owners to create a chapter poll embedded at a given page.
+export function PollCreator({ documentId, pages, activePageId, onCreated }: Props) {
+  const [open, setOpen] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [options, setOptions] = useState(["", ""]);
+  const [pageId, setPageId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+  const [anchor, setAnchor] = useState({ top: 52, left: 12 });
+  const inFlight = useRef(false);
+  const target = pages.find(page => page.id === pageId);
 
-export function PollCreator({ documentId, pageCount, onCreated }: Props) {
-  const [open,       setOpen]       = useState(false);
-  const [question,   setQuestion]   = useState("");
-  const [options,    setOptions]    = useState(["", ""]);
-  const [afterPage,  setAfterPage]  = useState(0);
-  const [saving,     setSaving]     = useState(false);
-  const [error,      setError]      = useState<string | null>(null);
-  const [success,    setSuccess]    = useState(false);
-
-  function addOption() {
-    if (options.length < 6) setOptions((prev) => [...prev, ""]);
-  }
-
-  function removeOption(idx: number) {
-    if (options.length <= 2) return;
-    setOptions((prev) => prev.filter((_, i) => i !== idx));
-  }
-
-  function updateOption(idx: number, value: string) {
-    setOptions((prev) => prev.map((o, i) => (i === idx ? value : o)));
-  }
-
-  async function submit() {
-    const trimmedOptions = options.map((o) => o.trim()).filter(Boolean);
-    if (!question.trim()) { setError("Question is required"); return; }
-    if (trimmedOptions.length < 2) { setError("At least 2 options required"); return; }
-
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (inFlight.current) return;
+    if (!target) { setError("The selected page is no longer available. Choose another page."); return; }
+    const labels = options.map(option => option.trim());
+    if (!question.trim()) { setError("Question is required."); return; }
+    if (labels.length < 2 || labels.length > 6 || labels.some(label => !label || label.length > 100)) {
+      setError("Choose two to six options, each with 1–100 characters."); return;
+    }
+    inFlight.current = true;
     setSaving(true);
     setError(null);
-
     try {
-      const res = await fetch("/api/polls", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ documentId, question: question.trim(), afterPageIndex: afterPage, options: trimmedOptions }),
+      const response = await fetch("/api/polls", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ documentId, question: question.trim(), options: labels, afterPageId: target.id, afterPageIndex: target.position }),
       });
-      const data = await res.json() as { pollId?: string; error?: string };
-      if (!res.ok || !data.pollId) throw new Error(data.error ?? "Could not create poll.");
+      const data = await response.json() as { pollId?: string; error?: string };
+      if (!response.ok || typeof data.pollId !== "string" || !data.pollId) throw new Error(data.error ?? "Could not create poll. Try again.");
       setSuccess(true);
       setQuestion("");
       setOptions(["", ""]);
-      setAfterPage(0);
+      setOpen(false);
       onCreated?.();
-      setTimeout(() => { setSuccess(false); setOpen(false); }, 1500);
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not create poll.");
+    } catch (failure) {
+      setError(failure instanceof SyntaxError ? "Could not create poll. Try again." : failure instanceof Error ? failure.message : "Could not create poll. Try again.");
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
 
   return (
-    <div style={{ marginTop: 16 }}>
-      {!open ? (
-        <button
-          onClick={() => setOpen(true)}
-          style={{
-            display:       "flex",
-            alignItems:    "center",
-            gap:           7,
-            padding:       "7px 14px",
-            borderRadius:  8,
-            border:        "1px dashed #332C25",
-            background:    "transparent",
-            color:         "#5C5648",
-            fontFamily:    "var(--font-mono)",
-            fontSize:      11,
-            letterSpacing: "0.06em",
-            cursor:        "pointer",
-            transition:    "border-color 0.15s, color 0.15s",
-            width:         "100%",
-          }}
-          onMouseEnter={(e) => {
-            (e.currentTarget as HTMLElement).style.borderColor = "rgba(212,162,76,0.35)";
-            (e.currentTarget as HTMLElement).style.color = "#C4BBA9";
-          }}
-          onMouseLeave={(e) => {
-            (e.currentTarget as HTMLElement).style.borderColor = "#332C25";
-            (e.currentTarget as HTMLElement).style.color = "#5C5648";
-          }}
-        >
-          <PollIcon />
-          Add Chapter Poll
-        </button>
-      ) : (
-        <div
-          style={{
-            background:   "#1C1815",
-            border:       "1px solid #332C25",
-            borderRadius: 10,
-            padding:      "16px",
-          }}
-        >
-          <p
-            style={{
-              fontFamily:    "var(--font-mono)",
-              fontSize:      10.5,
-              letterSpacing: "0.08em",
-              color:         "#8A8275",
-              textTransform: "uppercase",
-              marginBottom:  12,
-            }}
-          >
-            New Poll
-          </p>
-
-          {/* Question */}
-          <input
-            type="text"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder="What should happen next?"
-            maxLength={300}
-            style={inputStyle}
-            onFocus={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(212,162,76,0.4)"; }}
-            onBlur={(e)  => { (e.currentTarget as HTMLElement).style.borderColor = "#332C25"; }}
-          />
-
-          {/* After which page */}
-          <div style={{ marginTop: 10 }}>
-            <label
-              style={{
-                fontFamily:    "var(--font-mono)",
-                fontSize:      9.5,
-                letterSpacing: "0.08em",
-                color:         "#5C5648",
-                textTransform: "uppercase",
-                display:       "block",
-                marginBottom:  4,
-              }}
-            >
-              Show after page
-            </label>
-            <select
-              value={afterPage}
-              onChange={(e) => setAfterPage(Number(e.target.value))}
-              style={{ ...inputStyle, cursor: "pointer" }}
-            >
-              {Array.from({ length: pageCount }, (_, i) => (
-                <option key={i} value={i}>Page {i + 1}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Options */}
-          <div style={{ marginTop: 12 }}>
-            <label
-              style={{
-                fontFamily:    "var(--font-mono)",
-                fontSize:      9.5,
-                letterSpacing: "0.08em",
-                color:         "#5C5648",
-                textTransform: "uppercase",
-                display:       "block",
-                marginBottom:  6,
-              }}
-            >
-              Options
-            </label>
-            {options.map((opt, i) => (
-              <div key={i} style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-                <input
-                  type="text"
-                  value={opt}
-                  onChange={(e) => updateOption(i, e.target.value)}
-                  placeholder={`Option ${i + 1}`}
-                  maxLength={100}
-                  style={{ ...inputStyle, flex: 1 }}
-                  onFocus={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(212,162,76,0.4)"; }}
-                  onBlur={(e)  => { (e.currentTarget as HTMLElement).style.borderColor = "#332C25"; }}
-                />
-                {options.length > 2 && (
-                  <button
-                    onClick={() => removeOption(i)}
-                    style={{
-                      background: "transparent",
-                      border:     "1px solid #332C25",
-                      borderRadius: 6,
-                      color:      "#5C5648",
-                      cursor:     "pointer",
-                      width:      32,
-                      fontSize:   16,
-                      display:    "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                    }}
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-            ))}
-            {options.length < 6 && (
-              <button
-                onClick={addOption}
-                style={{
-                  background:    "transparent",
-                  border:        "1px dashed #332C25",
-                  borderRadius:  6,
-                  color:         "#5C5648",
-                  cursor:        "pointer",
-                  width:         "100%",
-                  padding:       "5px",
-                  fontFamily:    "var(--font-mono)",
-                  fontSize:      10,
-                  letterSpacing: "0.06em",
-                  marginTop:     2,
-                }}
-              >
-                + Add option
-              </button>
-            )}
-          </div>
-
-          {error && (
-            <p style={{ fontSize: 11, color: "#C75A3A", marginTop: 8, fontFamily: "var(--font-sans)" }}>
-              {error}
-            </p>
-          )}
-          {success && (
-            <p style={{ fontSize: 11, color: "#7A9472", marginTop: 8, fontFamily: "var(--font-sans)" }}>
-              Poll created ✓
-            </p>
-          )}
-
-          <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-            <button
-              onClick={() => { setOpen(false); setError(null); }}
-              style={{
-                flex:        1,
-                padding:     "7px",
-                borderRadius: 7,
-                border:      "1px solid #332C25",
-                background:  "transparent",
-                color:       "#5C5648",
-                fontFamily:  "var(--font-mono)",
-                fontSize:    11,
-                cursor:      "pointer",
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              onClick={() => void submit()}
-              disabled={saving}
-              style={{
-                flex:        2,
-                padding:     "7px",
-                borderRadius: 7,
-                border:      "none",
-                background:  saving ? "#2A2520" : "#D4A24C",
-                color:       saving ? "#3A342C" : "#14110F",
-                fontFamily:  "var(--font-mono)",
-                fontSize:    11,
-                fontWeight:  600,
-                cursor:      saving ? "default" : "pointer",
-              }}
-            >
-              {saving ? "Creating…" : "Create Poll"}
-            </button>
-          </div>
+    <div style={{ position: "relative", flexShrink: 0 }}>
+      <button type="button" disabled={!activePageId || saving} aria-expanded={open} onClick={event => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        setAnchor({ top: rect.bottom + 4, left: Math.max(12, Math.min(rect.left, window.innerWidth - 372)) });
+        setPageId(activePageId); setError(null); setSuccess(false); setOpen(value => !value);
+      }} style={buttonStyle}>Add poll</button>
+      {success && <span role="status" style={{ color: ui.success, marginLeft: 8, fontSize: 12 }}>Poll created</span>}
+      {open && <form aria-label="Create poll" onSubmit={submit} style={{ position: "fixed", left: anchor.left, top: anchor.top, zIndex: 150, width: "min(360px, calc(100vw - 24px))", maxHeight: `calc(100dvh - ${anchor.top + 12}px)`, overflowY: "auto", boxSizing: "border-box", background: ui.surface, border: `1px solid ${ui.borderStrong}`, borderRadius: 10, padding: 16, boxShadow: "0 12px 32px rgba(0,0,0,.45)", color: ui.text }}>
+        <h2 style={{ margin: "0 0 12px", fontSize: 15 }}>New poll</h2>
+        <label style={labelStyle}>Question
+          <input aria-label="Question" maxLength={300} value={question} disabled={saving} onChange={event => setQuestion(event.target.value)} style={inputStyle} />
+        </label>
+        <label style={labelStyle}>Show after page
+          <select aria-label="Show after page" value={pageId ?? ""} disabled={saving} onChange={event => setPageId(event.target.value)} style={inputStyle}>
+            {!target && <option value={pageId ?? ""} disabled>Page unavailable</option>}
+            {pages.map(page => <option key={page.id} value={page.id}>Page {page.position + 1}</option>)}
+          </select>
+        </label>
+        {options.map((option, index) => <div key={index} style={{ display: "flex", gap: 8, alignItems: "end" }}>
+          <label style={{ ...labelStyle, flex: 1 }}>Option {index + 1}
+            <input aria-label={`Option ${index + 1}`} maxLength={100} disabled={saving} value={option} onChange={event => setOptions(values => values.map((value, item) => item === index ? event.target.value : value))} style={inputStyle} />
+          </label>
+          {options.length > 2 && <button type="button" aria-label={`Remove option ${index + 1}`} disabled={saving} onClick={() => setOptions(values => values.filter((_, item) => item !== index))} style={buttonStyle}>×</button>}
+        </div>)}
+        {options.length < 6 && <button type="button" disabled={saving} onClick={() => setOptions(values => [...values, ""])} style={buttonStyle}>Add option</button>}
+        {(error || !target) && <p role="alert" style={{ color: ui.danger, fontSize: 13 }}>{error ?? "The selected page is no longer available. Choose another page."}</p>}
+        <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+          <button type="button" disabled={saving} onClick={() => setOpen(false)} style={buttonStyle}>Cancel</button>
+          <button type="submit" disabled={saving || !target} style={{ ...buttonStyle, background: ui.accent, color: ui.onAccent }}>{saving ? "Creating…" : "Create poll"}</button>
         </div>
-      )}
+      </form>}
     </div>
   );
 }
 
-// ── Style helpers ─────────────────────────────────────────────────────────────
-
-const inputStyle: React.CSSProperties = {
-  width:        "100%",
-  background:   "#14110F",
-  border:       "1px solid #332C25",
-  borderRadius: 7,
-  padding:      "7px 10px",
-  fontFamily:   "var(--font-sans)",
-  fontSize:     13,
-  color:        "#F2EDE3",
-  outline:      "none",
-};
-
-function PollIcon() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-      <path d="M4 6h16M4 12h10M4 18h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
+const buttonStyle: CSSProperties = { minHeight: 44, padding: "0 12px", borderRadius: 6, border: `1px solid ${ui.borderStrong}`, color: ui.text, background: ui.surface, fontFamily: "var(--font-sans)", fontSize: 12, cursor: "pointer" };
+const labelStyle: CSSProperties = { display: "block", marginBottom: 12, fontFamily: "var(--font-sans)", fontSize: 12, color: ui.textSecondary };
+const inputStyle: CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", minHeight: 44, marginTop: 4, borderRadius: 6, border: `1px solid ${ui.borderStrong}`, background: ui.bg, color: ui.text, padding: "8px 10px", fontSize: 14 };

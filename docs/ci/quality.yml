@@ -1,0 +1,54 @@
+# Reference copy. Active workflow: .github/workflows/quality.yml.
+name: Manifest quality
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: manifest_test
+          POSTGRES_PASSWORD: manifest_test
+          POSTGRES_DB: postgres
+        ports:
+          - 55417:5432
+        options: >-
+          --health-cmd "pg_isready -U manifest_test -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      CI: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm check:architecture
+      - run: pnpm check:lockfile
+      - run: node scripts/setup-test-databases.mjs
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm --filter mobile exec expo export --platform android --output-dir "$RUNNER_TEMP/manifest-android"
+        env:
+          EXPO_NO_DOTENV: '1'
+      - run: node --max-old-space-size=256 scripts/audit-dependencies.mjs --output audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-audit
+          path: audit.json
+          if-no-files-found: warn

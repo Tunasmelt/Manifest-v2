@@ -13,12 +13,14 @@ import { PageSidebar } from "@/components/editor/sidebar/PageSidebar";
 import { ContentStateToggle } from "@/components/editor/ContentStateToggle";
 import { SchedulePublishButton } from "@/components/editor/SchedulePublishButton";
 import { CollaboratorPanel } from "@/components/editor/CollaboratorPanel";
+import { PollCreator } from "@/components/editor/PollCreator";
+import { FocusMode } from "@/components/editor/FocusMode";
 import type { Collaborator } from "@/lib/server/neon-editor";
 import type { CanvasContent, ContentState } from "@manifest/types";
 
 // FEAT-005 (ADR-008): the editor reads and writes through the Neon editor only. FEAT-007: the owner
 // sees the publish controls (state toggle, schedule picker, rollback). FEAT-008: the owner manages
-// collaborators. Focus mode and polls stay hidden here until their Phase 8 steps.
+// collaborators and chapter polls. Focus mode keeps the existing canvas/save flow mounted.
 
 export type Publication = {
   contentState: ContentState;
@@ -54,8 +56,14 @@ export function EditorShell({
   const [metadataError, setMetadataError] = useState(false);
   const isReturning = useRef(false);
   const [titleStatus, setTitleStatus] = useState<SaveStatus>("saved");
+  const [focused, setFocused] = useState(false);
+  const focusTrigger = useRef<HTMLButtonElement>(null);
+  const exitFocus = useCallback(() => {
+    setFocused(false);
+    requestAnimationFrame(() => focusTrigger.current?.focus());
+  }, []);
 
-  const { setDocument, setPages, setTypographyPreset, typographyPreset, saveStatus, reset } = useEditorStore();
+  const { setDocument, setPages, setTypographyPreset, typographyPreset, saveStatus, reset, pages, activePageIndex } = useEditorStore();
 
   useEffect(() => {
     reset();
@@ -147,17 +155,20 @@ export function EditorShell({
   }
 
   const metadataStatus = metadataError ? "error" : titleStatus === "saved" && presetSaving ? "saving" : titleStatus;
+  const combinedSaveStatus = saveStatus === "saved" ? metadataStatus : saveStatus;
 
   return (
+    <FocusMode active={focused} onExit={exitFocus} saveStatus={combinedSaveStatus}>
     <div
-      className="h-screen flex flex-col overflow-hidden"
-      style={{ background: "#14110F" }}
+      className="flex flex-col overflow-hidden"
+      style={{ background: "#14110F", flex: 1, minWidth: 0, minHeight: 0 }}
     >
 
       {/* ══ Top toolbar — dark ink ═══════════════════════════════════════════ */}
       <header
-        className="flex-shrink-0 h-12 flex items-center gap-3 px-4"
+        className="flex-shrink-0 items-center gap-3 px-4"
         style={{
+          display: focused ? "none" : "flex", flexWrap: "wrap", minHeight: 48, paddingTop: 2, paddingBottom: 2,
           background:   "#1C1815",
           borderBottom: "1px solid #332C25",
         }}
@@ -197,6 +208,7 @@ export function EditorShell({
           spellCheck={false}
           className="flex-1 bg-transparent outline-none min-w-0"
           style={{
+            minWidth: 120,
             fontFamily: "var(--font-sans)",
             fontSize:   13,
             fontWeight: 500,
@@ -238,12 +250,14 @@ export function EditorShell({
         )}
 
         {/* Save indicator */}
-        <SaveIndicator status={saveStatus === "saved" ? metadataStatus : saveStatus} />
+        {publication && <PollCreator documentId={doc.id} pages={pages} activePageId={pages[activePageIndex]?.id ?? null} />}
+        <button ref={focusTrigger} onClick={() => setFocused(true)} style={{ minHeight: 44, padding: "0 12px", color: "#F2EDE3", background: "transparent", border: "1px solid #50463A", borderRadius: 6, cursor: "pointer", fontSize: 12 }}>Focus mode</button>
+        <SaveIndicator status={combinedSaveStatus} />
       </header>
 
       {/* ══ Body: page sidebar + canvas ═════════════════════════════════════ */}
       <div className="flex flex-1 overflow-hidden">
-        <PageSidebar format={doc.format} documentId={doc.id} />
+        <div style={{ display: focused ? "none" : "flex", flexShrink: 0 }}><PageSidebar format={doc.format} documentId={doc.id} /></div>
         <div className="flex-1 overflow-hidden">
           <Canvas
             format={doc.format}
@@ -253,6 +267,7 @@ export function EditorShell({
         </div>
       </div>
     </div>
+    </FocusMode>
   );
 }
 

@@ -513,12 +513,13 @@ function PageView({
   const textBlocks = content?.blocks?.filter((b) => b.type === "text") ?? [];
 
   let fullText = "";
-  const ranges = textBlocks.map((block, index) => {
-    if (index > 0) fullText += "\n\n";
+  const ranges: { blockId: string; start: number; end: number }[] = [];
+  for (const block of textBlocks) {
+    if (ranges.length > 0) fullText += "\n\n";
     const start = fullText.length;
     fullText += readerBlockText(block.content ?? "");
-    return { blockId: block.id, start, end: fullText.length };
-  });
+    ranges.push({ blockId: block.id, start, end: fullText.length });
+  }
   const visibleHighlights = highlights.flatMap((highlight) => {
     const range = ranges.find(({ blockId }) => highlight.block_id === blockId);
     if (!range || highlight.unanchored || range.start + highlight.end_offset > range.end) return [];
