@@ -43,6 +43,11 @@ Authors write directly on the page in a word-processor-like editor: type anywher
 ## Out of scope
 - Pulling content back from the next page when text is deleted; the mobile editor (FEAT-047).
 
+## Issues
+- ISS-101: text typed after the caret moves (arrow keys, Home/End, a click, or Ctrl+A then ArrowRight) is inserted at the browser's current caret, not at an earlier selection; nothing outside the caret's range is replaced or deleted. Found in the Chromium review: typing went to the old position and Ctrl+A, ArrowRight, typing left only `<p>l</p>`
+- ISS-102: dragging a float image's corner handle changes its width (snapped to the allowed widths) and the new width is saved. Found in the Chromium review: the drag left width at 40%
+- ISS-103: when typing pushes content past the page bottom, paragraphs keep their order across the current and next page, and no paragraph is split into another's text. Found in the Chromium review: page 1 showed paragraphs 9, 17–23, 24, 10–12 with one spliced into another
+
 ## Paths
 - packages/editor/package.json (planned)
 - packages/editor/src/index.ts (planned)
