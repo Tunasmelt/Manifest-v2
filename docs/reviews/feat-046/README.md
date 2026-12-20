@@ -29,5 +29,5 @@ Accepted at `7115f73` on `claude/gracious-babbage-gfxyya` (PR #15), baseline `FE
 
 ## Not reviewed / follow-ups
 - Block-page conversion with Undo notice (REQ-160) and the published reader (REQ-159) were covered by frozen tests only, not in the browser.
-- Photo tray panel is unstyled (no visible heading, raw file input) and the editable area shows a black outline: cosmetic, not filed yet.
+- ISS-104 (deferred, cosmetic): photo tray panel unstyled and a black outline on the editable area. Logged in FEAT-046.md.
 - ISS-100 (FEAT-045 duplicate REQ IDs) remains deferred.

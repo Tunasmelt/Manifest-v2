@@ -48,6 +48,8 @@ Authors write directly on the page in a word-processor-like editor: type anywher
 - ISS-102: a corner-handle drag changes a float image's saved width
 - ISS-103: page overflow keeps paragraph order and never splices typed text into another paragraph
 
+ISS-104 (deferred, cosmetic). The web photo tray panel is unstyled (no visible "Photo tray" heading, raw file input) and the editable flow area shows a black focus outline. Seen in the Chromium review 2026-12-20; no behaviour impact. Fix with DESIGN.md styling in a later change; add an ISS bullet and test only when it is picked up.
+
 ## Paths
 - packages/editor/package.json (planned)
 - packages/editor/src/index.ts (planned)
