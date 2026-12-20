@@ -48,7 +48,7 @@ export class FlowSession {
   private version = 0;
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private queue: Promise<void> = Promise.resolve();
-  private placing: Promise<void> = Promise.resolve();
+  private readonly appending = new Map<string, Promise<boolean>>();
   private saving = 0;
   private failed = false;
   private readonly conflicts = new Set<string>();
@@ -240,52 +240,70 @@ export class FlowSession {
   }
 
   // ── Page overflow (REQ-158) ───────────────────────────────────────────────────────────────────
-  /** Puts nodes that overflowed `pageId` at the start of the next flow page, or on a new page after it. */
-  placeOverflow(pageId: string, moved: FlowNode[], caret: number | null) {
-    this.placing = this.placing.then(() => this.place(pageId, moved, caret)).catch(() => undefined);
-    return this.placing;
+  /** Whether the page after `pageId` has flow content that overflow can move into. */
+  hasNextFlowPage(pageId: string): boolean {
+    const pages = this.pages();
+    return !!contentOf(pages[pages.findIndex((page) => page.id === pageId) + 1])?.flow;
   }
 
-  private async place(pageId: string, moved: FlowNode[], caret: number | null) {
+  /**
+   * Puts nodes that overflowed `pageId` at the start of the next page's flow content, in the same change; false (and
+   * nothing moved) when there is no next flow page yet (see `addPageAfter`).
+   */
+  moveOverflow(pageId: string, moved: FlowNode[], caret: number | null): boolean {
     const pages = this.pages();
-    const index = pages.findIndex((page) => page.id === pageId);
-    const next = pages[index + 1];
-    const nextFlow = next ? contentOf(next)?.flow : undefined;
-    if (next && nextFlow) {
-      const rest = isLoneEmptyParagraph(nextFlow.content) ? [] : nextFlow.content;
-      this.setFlow(next.id, { type: "doc", content: [...moved, ...rest] });
-      if (caret !== null) this.moveCaret(next.id, caret);
-      return;
-    }
-    const appended = await appendDocumentPage(this.documentId, pages.length).catch(() => ({ page: undefined, error: "network" }));
+    const next = pages[pages.findIndex((page) => page.id === pageId) + 1];
+    const nextFlow = contentOf(next)?.flow;
+    if (!next || !nextFlow) return false;
+    const rest = isLoneEmptyParagraph(nextFlow.content) ? [] : nextFlow.content;
+    this.setFlow(next.id, { type: "doc", content: [...moved, ...rest] });
+    if (caret !== null) this.moveCaret(next.id, caret);
+    return true;
+  }
+
+  /**
+   * Adds an empty flow page right after `pageId` for overflow to move into; one at a time per page. Overflowing
+   * content stays on its page (and keeps taking keys) until the new page exists (ISS-103). Resolves whether it was added.
+   */
+  addPageAfter(pageId: string): Promise<boolean> {
+    const pending = this.appending.get(pageId);
+    if (pending) return pending;
+    const adding = this.appendAfter(pageId).catch(() => false).finally(() => { this.appending.delete(pageId); });
+    this.appending.set(pageId, adding);
+    return adding;
+  }
+
+  private async appendAfter(pageId: string): Promise<boolean> {
+    if (this.hasNextFlowPage(pageId)) return true;
+    const appended = await appendDocumentPage(this.documentId, this.pages().length).catch(() => ({ page: undefined, error: "network" }));
     if (!appended.page) {
       this.failed = true;
       this.showStatus();
-      return;
+      return false;
     }
     const current = this.pages();
     const at = current.findIndex((page) => page.id === pageId) + 1;
+    if (at <= 0) return false;
     const created: StorePage = {
       id: appended.page.id,
       position: appended.page.position,
       ...(appended.page.updatedAt !== undefined && { updatedAt: appended.page.updatedAt }),
-      content: { blocks: [], flow: { type: "doc", content: moved } } as unknown as StorePage["content"],
+      content: { blocks: [], flow: { type: "doc", content: [] } } as unknown as StorePage["content"],
     };
-    const ordered = [...current.slice(0, at), created, ...current.slice(at)];
     if (at < current.length) {
+      const ordered = [...current.slice(0, at), created, ...current.slice(at)];
       const reordered = await reorderPagePositions(this.documentId, ordered.map((page) => page.id)).catch(() => ({ error: "network" }));
       if (reordered.error) this.failed = true;
     }
     const state = useEditorStore.getState();
     const latest = state.pages;
-    const withNew = [...latest.slice(0, latest.findIndex((page) => page.id === pageId) + 1), created,
-      ...latest.slice(latest.findIndex((page) => page.id === pageId) + 1)];
+    const after = latest.findIndex((page) => page.id === pageId) + 1;
+    if (after <= 0) return false;
+    const withNew = [...latest.slice(0, after), created, ...latest.slice(after)];
     state.setPages(withNew.map((page, position) => (page.position === position ? page : { ...page, position })));
-    this.drafts.set(created.id, { type: "doc", content: moved });
-    this.persist();
+    this.showStatus();
     this.notify();
-    void this.enqueue(created.id);
-    if (caret !== null) this.moveCaret(created.id, caret);
+    return true;
   }
 
   private moveCaret(pageId: string, pos: number) {
@@ -310,11 +328,16 @@ function measureNodes(root: HTMLElement): FlowMeasure[] {
   });
 }
 
-/** Typed characters go through a transaction (input rules first) rather than the browser's own insertion. */
+/**
+ * Typed characters go through a transaction (input rules first) rather than the browser's own insertion, at the
+ * browser's current caret: native caret moves (arrows, Home/End, a click) report `selectionchange` late, so the
+ * editor selection is read from the document selection first (ISS-101).
+ */
 function insertTyped(view: EditorView, event: KeyboardEvent): boolean {
   if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return false;
   const text = event.key;
   if (!text || text.length !== 1 || /[\r\n]/.test(text)) return false;
+  if (view.hasFocus()) syncSelection(view);
   const { from, to } = view.state.selection;
   const typed = () => view.state.tr.insertText(text, from, to);
   if (!view.someProp("handleTextInput", (handle) => handle(view, from, to, text, typed))) {
@@ -338,6 +361,9 @@ function syncSelection(view: EditorView) {
   }
   const current = view.state.selection;
   if (current.anchor === anchor && current.head === head) return;
+  // A document selection outside text (around a selected node, or the whole page) is the editor's own; keep it.
+  const { doc } = view.state;
+  if (!doc.resolve(anchor).parent.inlineContent || !doc.resolve(head).parent.inlineContent) return;
   if (current instanceof NodeSelection && Math.min(anchor, head) === current.from && Math.max(anchor, head) === current.to) return;
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, anchor, head)));
 }
@@ -382,6 +408,7 @@ export function FlowEditor({ session, pageId, editable, measure }: Props) {
     const sheet = sheetRef.current;
     if (!mount || !sheet) return;
     let overflowTimer: ReturnType<typeof setTimeout> | undefined;
+    let adding = false;
     const stored = session.flowOf(pageId);
 
     const checkOverflow = () => {
@@ -393,13 +420,25 @@ export function FlowEditor({ session, pageId, editable, measure }: Props) {
       const keep = keptNodeCount(splits);
       const doc = view.state.doc;
       if (splits.length < 2 || keep <= 0 || keep >= doc.childCount) return;
+      // No next flow page yet: the overflow stays here, still taking keys, until the new page exists (ISS-103).
+      if (!session.hasNextFlowPage(pageId)) {
+        if (!adding) {
+          adding = true;
+          void session.addPageAfter(pageId).then((added) => {
+            adding = false;
+            if (added && !created.isDestroyed) checkOverflow();
+          });
+        }
+        return;
+      }
       let start = 0;
       for (let index = 0; index < keep; index++) start += doc.child(index).nodeSize;
       const moved = flowDocFromEditor(created.getJSON()).content.slice(keep);
       const { selection } = view.state;
       const caret = selection.empty && selection.from > start ? selection.from - start : null;
+      // Both pages change in the same task: the nodes leave this page and start the next one.
       view.dispatch(view.state.tr.delete(start, doc.content.size).setMeta(OVERFLOW_META, true));
-      void session.placeOverflow(pageId, moved, caret);
+      session.moveOverflow(pageId, moved, caret);
     };
 
     const created = new Editor({
@@ -409,6 +448,11 @@ export function FlowEditor({ session, pageId, editable, measure }: Props) {
       editable,
       editorProps: {
         attributes: { class: "flow-content" },
+        // Key commands (Backspace, Enter, shortcuts) also act at the browser's current caret (ISS-101).
+        handleKeyDown: (view, event) => {
+          if (!event.isComposing && view.hasFocus()) syncSelection(view);
+          return false;
+        },
         handleKeyPress: (view, event) => insertTyped(view, event),
         transformPastedHTML: (html) => html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, ""),
       },
