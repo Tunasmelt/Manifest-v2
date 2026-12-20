@@ -1488,7 +1488,9 @@ it("[ISS-102] dragging a float image's corner resize handle changes its width, s
   await openEditor(owner, documentId);
   await waitUntil(() => expect(editorImage(path), "the float image is shown in the editor").toBeDefined(), 3000);
   const savedWidth = async () => floats(flowOf((await pagesOf(owner, documentId))[0]))[0]?.attrs?.width;
-  const handle = () => all('[aria-label*="resize" i], [data-resize-handle], [data-handle], [class*="resize"], [class*="handle"]', topLevelOf(editorImage(path))).filter(shown)[0];
+  /** The handle belongs to the image's float figure (the agreed `figure[data-float-image]` rendering), not to the page around it. */
+  const figureOf = (img: any) => img?.closest('figure[data-float-image], [data-float-image], figure') ?? topLevelOf(img);
+  const handle = () => all('[aria-label*="resize" i], [data-resize-handle], [data-handle], [class*="resize"], [class*="handle"]', figureOf(editorImage(path))).filter(shown)[0];
   /** Hit testing: the pointer at the handle lands on the topmost element painted there (the last, deepest child). */
   const pointed = (element: any) => { let node = element; while (node.lastElementChild) node = node.lastElementChild; return node; };
 
