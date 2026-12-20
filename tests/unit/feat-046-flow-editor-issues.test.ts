@@ -139,6 +139,63 @@ it("ISS-101: reading the document selection keeps a selected float image selecte
   expect(view.querySelector("[data-resize-handle]"), "its resize handle is shown").toBeTruthy();
 });
 
+/** Pointer drag of `target` by dx pixels; `between` runs after the first move (e.g. the browser starting a native drag). */
+async function dragBy(target: Element, dx: number, between?: () => void) {
+  const fire = (type: string, x: number) => target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: x, clientY: 10, pointerId: 1 }));
+  await react.act(async () => { fire("pointerdown", 100); fire("pointermove", 100 + dx / 2); between?.(); fire("pointerup", 100 + dx); await sleep(0); });
+  await settle();
+}
+/** The topmost element painted at the handle, as hit testing that ignores pseudo-elements sees it: its last, deepest child. */
+const deepest = (element: Element) => { let node = element; while (node.lastElementChild) node = node.lastElementChild; return node; };
+const floatWidth = (pageId: string) => (session.flowOf(pageId)?.content ?? []).find((node: Json) => node.type === "floatImage")?.attrs?.width;
+const floatPage = () => [{ id: "p1", position: 0, updatedAt: T, content: { blocks: [], flow: doc(p("Lead."),
+  { type: "floatImage", attrs: { storagePath: "u1/doc1/tray/a.png", width: 40, align: "left", alt: "A", blockId: "img-1" } }, p("Wrap.")) } }];
+async function selectImage(view: HTMLElement) {
+  await react.act(async () => { view.querySelector("img")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); await sleep(0); });
+}
+
+it("ISS-102: the selected float image's corner handle is shown inside its figure, keeping figure > frame > img one element per level", async () => {
+  const view = await open(floatPage());
+  const figure = view.querySelector("figure")!;
+  expect(figure.querySelector("[data-resize-handle]"), "no handle while not selected").toBeNull();
+  await selectImage(view);
+  const handle = figure.querySelector("[data-resize-handle]")!;
+  expect(handle.getAttribute("aria-label")).toMatch(/resize/i);
+  expect(handle.classList.contains("flow-float-resize"), "the class that paints the corner square").toBe(true);
+  expect(figure.children).toHaveLength(1);
+  expect(handle.children).toHaveLength(1);
+  expect(document.querySelector("style[data-flow-float-resize]")?.textContent, "the corner square is painted above the photo").toMatch(/flow-float-resize::after[^}]*z-index/);
+});
+
+it("ISS-102: dragging the painted corner (pointer on the frame) resizes live and saves a whole percentage, clamped to 100", async () => {
+  const view = await open(floatPage());
+  await selectImage(view);
+  const figure = view.querySelector("figure")!;
+  const handle = figure.querySelector("[data-resize-handle]")!;
+  await dragBy(handle, 50); // 50 of a 500 wide page: +10 %
+  expect(floatWidth("p1")).toBe(50);
+  expect(figure.style.width, "the shown width is the saved width").toBe("50%");
+  await dragBy(figure.querySelector("[data-resize-handle]")!, 4000);
+  expect(floatWidth("p1"), "clamped at 100 %").toBe(100);
+});
+
+it("ISS-102: a pointer gesture on the selected photo that ends without becoming a move changes the saved width", async () => {
+  const view = await open(floatPage());
+  await selectImage(view);
+  await dragBy(deepest(view.querySelector("[data-resize-handle]")!), 50);
+  expect(floatWidth("p1")).toBe(50);
+});
+
+it("ISS-102: a gesture on the photo that the browser turns into a drag (move) does not resize; an unselected image does not resize", async () => {
+  const view = await open(floatPage());
+  const img = view.querySelector("img")!;
+  await dragBy(img, 50);
+  expect(floatWidth("p1"), "not selected: no resize").toBe(40);
+  await selectImage(view);
+  await dragBy(img, 50, () => { img.dispatchEvent(new Event("dragstart", { bubbles: true, cancelable: true })); });
+  expect(floatWidth("p1"), "the drag is a move, not a resize").toBe(40);
+});
+
 it("ISS-103: keys typed while a new page is being appended stay in their paragraph; paragraphs keep their order across pages", async () => {
   // 100 per started line of 20 characters; the page is 1000 high (ten lines).
   const measure = (rootElement: HTMLElement) => [...rootElement.children]
