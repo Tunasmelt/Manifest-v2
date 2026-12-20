@@ -58,6 +58,8 @@ Authors write directly on the page in a word-processor-like editor: type anywher
 - apps/web/components/editor/flow/SelectionToolbar.tsx (planned)
 - apps/web/components/editor/flow/PhotoTray.tsx (planned)
 - apps/web/components/reader/ReaderCanvas.tsx
+- apps/web/components/reader/ReaderShell.tsx
+- apps/web/hooks/use-autosave.ts
 - apps/web/components/reader/FlowPage.tsx (planned)
 - tests/acceptance/feat-046-web-flow-editor.test.ts (planned)
 
