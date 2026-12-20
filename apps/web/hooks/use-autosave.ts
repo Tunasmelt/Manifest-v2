@@ -7,6 +7,9 @@ import { pageDraftStatus, readPageDrafts, writePageDrafts, type PageDraft } from
 
 const AUTOSAVE_DELAY_MS = 3000;
 
+/** FEAT-046: pages with flow content are saved by the flow editor (FlowSession), never as blocks here. */
+const hasFlow = (page: Pick<StorePage, "content"> | undefined) => !!page?.content.flow;
+
 export function useAutosave(documentId: string, viewerUid: string) {
   useEffect(() => {
     const pending = new Map<string, PageDraft>();
@@ -30,7 +33,9 @@ export function useAutosave(documentId: string, viewerUid: string) {
 
     try {
       for (const draft of readPageDrafts(window.sessionStorage, viewerUid, documentId)) {
-        const status = pageDraftStatus(draft, pages.find(({ id }) => id === draft.id));
+        const page = pages.find(({ id }) => id === draft.id);
+        if (hasFlow(page)) continue;
+        const status = pageDraftStatus(draft, page);
         if (status === "saved") continue;
         pending.set(draft.id, draft);
         if (status === "conflict") conflicts.add(draft.id);
@@ -125,6 +130,12 @@ export function useAutosave(documentId: string, viewerUid: string) {
       let edited = false;
       for (const page of state.pages) {
         const before = previousById.get(page.id);
+        if (before && before.content !== page.content && (hasFlow(before) || hasFlow(page))) {
+          // Flow content replaced the blocks (conversion), changed, or was undone: FlowSession saves this page.
+          conflicts.delete(page.id);
+          if (pending.delete(page.id)) changed = true;
+          continue;
+        }
         if (before && before.content !== page.content) {
           const baseUpdatedAt = pending.get(page.id)?.baseUpdatedAt ?? before.updatedAt ?? "";
           pending.set(page.id, { id: page.id, content: page.content, baseUpdatedAt });

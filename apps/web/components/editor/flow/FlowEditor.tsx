@@ -39,9 +39,9 @@ const isLoneEmptyParagraph = (content: readonly FlowNode[]) =>
   content.length === 1 && content[0]!.type === "paragraph" && !content[0]!.content?.length;
 
 /**
- * The flow pages of one open document: their flow content lives in the editor store (the page content object is
- * updated in place, so block autosave leaves flow pages alone), saves are queued one at a time, unsent flow content is
- * kept in session storage, and conversion Undo, page overflow and the photo tray go through here.
+ * The flow pages of one open document: their flow content lives in the editor store (replaced, never mutated; block
+ * autosave skips pages with flow content), saves are queued one at a time, unsent flow content is kept in session
+ * storage, and conversion Undo, page overflow and the photo tray go through here.
  */
 export class FlowSession {
   private readonly listeners = new Set<() => void>();
@@ -74,6 +74,12 @@ export class FlowSession {
   private pages() { return useEditorStore.getState().pages; }
   private page(pageId: string) { return this.pages().find((page) => page.id === pageId); }
 
+  /** Replaces one page in the editor store with a new page object (content and fields are never mutated). */
+  private replacePage(pageId: string, change: (page: StorePage) => StorePage) {
+    const { pages, setPages } = useEditorStore.getState();
+    setPages(pages.map((page) => (page.id === pageId ? change(page) : page)));
+  }
+
   flowOf(pageId: string): FlowDoc | undefined { return contentOf(this.page(pageId))?.flow; }
 
   /** A page that opens in the flow editor: flow content, or blocks not kept by Undo. */
@@ -105,10 +111,8 @@ export class FlowSession {
 
   // ── Flow content and saves ────────────────────────────────────────────────────────────────────
   setFlow(pageId: string, flow: FlowDoc, save = true) {
-    const content = contentOf(this.page(pageId));
-    if (!content) return;
-    content.flow = flow;
-    content.blocks = [];
+    if (!this.page(pageId)) return;
+    this.replacePage(pageId, (page) => ({ ...page, content: { ...page.content, blocks: [], flow } as StorePage["content"] }));
     if (save) {
       this.drafts.set(pageId, flow);
       this.persist();
@@ -175,8 +179,7 @@ export class FlowSession {
   }
 
   private setUpdatedAt(pageId: string, updatedAt: string) {
-    const { pages, setPages } = useEditorStore.getState();
-    setPages(pages.map((page) => (page.id === pageId ? { ...page, updatedAt } : page)));
+    this.replacePage(pageId, (page) => ({ ...page, updatedAt }));
   }
 
   /** Saves every scheduled page now (leaving the editor). */
@@ -222,16 +225,16 @@ export class FlowSession {
       this.showStatus();
       return;
     }
-    const content = contentOf(this.page(pageId));
-    if (content) {
-      content.blocks = undo.blocks;
-      delete content.flow;
-    }
+    // Blocks replace the flow content and the new revision in one store change; block autosave leaves it alone.
+    const updatedAt = result.updatedAt;
     this.undos.delete(pageId);
     this.keptBlocks.add(pageId);
     this.drafts.delete(pageId);
     this.persist();
-    this.setUpdatedAt(pageId, result.updatedAt);
+    this.replacePage(pageId, (current) => {
+      const { flow: _flow, ...rest } = current.content as unknown as PageContent;
+      return { ...current, updatedAt, content: { ...rest, blocks: undo.blocks } as StorePage["content"] };
+    });
     this.showStatus();
     this.notify();
   }

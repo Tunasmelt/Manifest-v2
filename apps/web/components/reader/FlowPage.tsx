@@ -6,7 +6,8 @@ import { paginateFlow, type FlowMeasure, type FlowPageSplit } from "@manifest/co
 import type { FlowDoc } from "@manifest/types";
 
 // FEAT-046 REQ-159: the reader shows flow content with the editor's markup (renderFlowHTML) and splits it into pages
-// with the same measurements and paginateFlow as the editor. Each split is one reader page.
+// with the same measurements and paginateFlow as the editor. Each split is one reader page ([data-reader-page]); the
+// sheet that holds them (ReaderShell) is rendered as a sheet, not a page. FlowPage changes no ancestor.
 
 type Props = {
   page: { id: string; flow: FlowDoc };
@@ -28,24 +29,11 @@ function measureNodes(root: HTMLElement): FlowMeasure[] {
 const escapeAttribute = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 
 export function FlowPage({ page, measure, onCommentClick, commentCounts = {} }: Props) {
-  const rootRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const [splits, setSplits] = useState<FlowPageSplit[] | null>(null);
   // Stored flow content passed FlowDocSchema when it was saved.
   const parts = useMemo(() => renderFlowNodesHTML(page.flow), [page.flow]);
   const whole = useMemo(() => parts.join(""), [parts]);
-
-  // The split pages are the reader pages: the sheet around them stops being one.
-  useLayoutEffect(() => {
-    const sheet = rootRef.current?.parentElement?.closest("[data-reader-page]");
-    if (!sheet) return;
-    sheet.removeAttribute("data-reader-page");
-    sheet.setAttribute("data-reader-sheet", "");
-    return () => {
-      sheet.removeAttribute("data-reader-sheet");
-      sheet.setAttribute("data-reader-page", "");
-    };
-  }, []);
 
   useLayoutEffect(() => {
     const measuring = measureRef.current;
@@ -83,7 +71,7 @@ export function FlowPage({ page, measure, onCommentClick, commentCounts = {} }: 
   }
 
   return (
-    <div ref={rootRef} className="flow-reader" style={{ position: "relative", width: "100%", height: "100%" }}>
+    <div className="flow-reader" style={{ position: "relative", width: "100%", height: "100%" }}>
       {splits === null ? (
         <div
           ref={measureRef}
