@@ -244,13 +244,42 @@ The Stop hook rewrites the auto block below. Read it at session start; never @-i
 - Verification used local Postgres and the demo Firebase emulators with the existing migrations. Production stays on Firebase Spark.
 
 <!-- auto:start -->
-Updated: 2026-12-20T00:45:19.815Z
-Branch: claude/gracious-babbage-gfxyya · HEAD b41ee07
+Updated: 2026-12-12T23:57:35.298Z
+Branch: feat/feat-031-web-polls-focus · HEAD 38472cf
 Last commits:
-- b41ee07 feat(FEAT-046): web flowing page editor, photo tray and flow reader
-- 45968a9 docs(FEAT-046): paths for the editor package, lockfile and route pages
-- f2a0ada test(FEAT-046): red acceptance tests for REQ-155–160 and EC-1–7 (FEAT-046-b1)
+- 38472cf feat(FEAT-031): wire web polls and persistent focus editing
+- 3b6f650 docs: record successful hosted CI and dependency remediation
+- c75a0d7 fix(ci): remediate dependency advisories with tested compatibility patches
 Features:
-- FEAT-046: frozen (baseline FEAT-046-b1)
-Active run: FEAT-046-feature-dev-04 (returned)
+- FEAT-001: verified (baseline FEAT-001-b2)
+- FEAT-002: verified (baseline FEAT-002-b3)
+- FEAT-003: verified (baseline FEAT-003-b4)
+- FEAT-004: verified (baseline FEAT-004-b6)
+- FEAT-005: verified (baseline FEAT-005-b4)
+- FEAT-006: verified (baseline FEAT-006-b3)
+- FEAT-007: verified (baseline FEAT-007-b3)
+- FEAT-008: verified (baseline FEAT-008-b4)
+- FEAT-009: verified (baseline FEAT-009-b4)
+- FEAT-010: verified (baseline FEAT-010-b4)
+- FEAT-011: verified (baseline FEAT-011-b4)
+- FEAT-012: verified (baseline FEAT-012-b4)
+- FEAT-013: verified (baseline FEAT-013-b3)
+- FEAT-014: verified (baseline FEAT-014-b2)
+- FEAT-015: verified (baseline FEAT-015-b3)
+- FEAT-016: verified (baseline FEAT-016-b3)
+- FEAT-017: verified (baseline FEAT-017-b3)
+- FEAT-018: verified (baseline FEAT-018-b2)
+- FEAT-019: verified (baseline FEAT-019-b2)
+- FEAT-020: verified (baseline FEAT-020-b2)
+- FEAT-021: verified (baseline FEAT-021-b2)
+- FEAT-022: verified (baseline FEAT-022-b2)
+- FEAT-023: verified (baseline FEAT-023-b2)
+- FEAT-024: verified (baseline FEAT-024-b2)
+- FEAT-025: accepted (baseline FEAT-025-b2)
+- FEAT-027: verified (baseline FEAT-027-b1)
+- FEAT-028: accepted (baseline FEAT-028-b1)
+- FEAT-029: accepted (baseline FEAT-029-b1)
+- FEAT-030: accepted (baseline FEAT-030-b1)
+- FEAT-031: accepted (baseline FEAT-031-b1)
+Active run: FEAT-031-feature-dev-02 (returned)
 <!-- auto:end -->
