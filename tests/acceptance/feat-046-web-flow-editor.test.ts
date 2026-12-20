@@ -1426,3 +1426,113 @@ it("[EC-7] Undo after the converted content was edited asks to confirm discardin
   }, 15_000);
   expect(bodyText()).not.toContain("Block body words edited");
 }, 60_000);
+
+// ── Issues found in the Chromium review ──────────────────────────────────────────────────────────
+
+/**
+ * The browser moves the caret natively (arrow keys, Home/End, a click); its `selectionchange` arrives later, so the
+ * document selection changes here without that event reaching the page.
+ */
+async function moveCaretNatively(change: (selection: any) => void) {
+  const hold = (event: any) => { event.stopImmediatePropagation(); };
+  await react.act(async () => {
+    dom.addEventListener("selectionchange", hold, true);
+    document.addEventListener("selectionchange", hold, true);
+    try { change(document.getSelection()); } finally {
+      dom.removeEventListener("selectionchange", hold, true);
+      document.removeEventListener("selectionchange", hold, true);
+    }
+    await sleep(0);
+  });
+}
+const savedTexts = async (owner: Actor, documentId: string) => (await pagesOf(owner, documentId)).map(page => texts(flowOf(page)));
+
+it("[ISS-101] text typed after the caret moves (Ctrl+A then ArrowRight, arrow keys, End) goes to the browser's current caret and nothing else in the flow content is replaced or deleted", async () => {
+  const owner = await newActor();
+  const { documentId, pages } = await createDocument(owner);
+  await saveFlow(owner, documentId, pages[0]!, flowDoc(paragraph("First caret words."), paragraph("Second caret words.")));
+  await openEditor(owner, documentId);
+  await waitUntil(() => expect(editables().some(root => root.textContent.includes("Second caret words."))).toBe(true), 3000);
+
+  // Ctrl+A, then ArrowRight collapses the selection to the end; typing appends there and replaces nothing.
+  await placeCaretAfter("First caret");
+  await shortcut("a");
+  await pressKey("ArrowRight");
+  const end = locate("Second caret words.")!;
+  await moveCaretNatively(selection => selection.collapse(end.end.node, end.end.offset));
+  await typeText("l");
+  await waitUntil(async () => expect(await savedTexts(owner, documentId), "typed at the collapsed caret; nothing replaced")
+    .toEqual([["First caret words.", "Second caret words.l"]]), 15_000);
+
+  // The caret is placed in the first paragraph, then moved by ArrowDown and End: typing goes to the new caret.
+  await placeCaretAfter("First caret words.");
+  await pressKey("ArrowDown");
+  await pressKey("End");
+  const moved = locate("Second caret words.l")!;
+  await moveCaretNatively(selection => selection.collapse(moved.end.node, moved.end.offset));
+  await typeText(" typed");
+  await waitUntil(async () => expect(await savedTexts(owner, documentId), "typed at the browser's current caret, not the earlier one")
+    .toEqual([["First caret words.", "Second caret words.l typed"]]), 15_000);
+  expect(editables().some(root => root.textContent.includes("Second caret words.l typed"))).toBe(true);
+}, 60_000);
+
+it("[ISS-102] dragging a float image's corner resize handle changes its width, snapped to whole percentages within 20–100 %, and the new width is saved", async () => {
+  const owner = await newActor();
+  const { documentId, pages } = await createDocument(owner);
+  const path = await uploadToTray(owner, documentId);
+  await saveFlow(owner, documentId, pages[0]!, flowDoc(
+    paragraph("Resize lead paragraph."),
+    floatImage({ storagePath: path, width: 40, align: "left", alt: "Harbour", blockId: "img-r" }),
+    paragraph("Resize wrap words."),
+  ));
+  await openEditor(owner, documentId);
+  await waitUntil(() => expect(editorImage(path), "the float image is shown in the editor").toBeDefined(), 3000);
+  const savedWidth = async () => floats(flowOf((await pagesOf(owner, documentId))[0]))[0]?.attrs?.width;
+  const handle = () => all('[aria-label*="resize" i], [data-resize-handle], [data-handle], [class*="resize"], [class*="handle"]', topLevelOf(editorImage(path))).filter(shown)[0];
+  /** Hit testing: the pointer at the handle lands on the topmost element painted there (the last, deepest child). */
+  const pointed = (element: any) => { let node = element; while (node.lastElementChild) node = node.lastElementChild; return node; };
+
+  await press(editorImage(path));
+  expect(handle(), "a corner resize handle is shown on the selected float image").toBeDefined();
+  await dragBy(pointed(handle()), 50);
+  await waitUntil(async () => {
+    const width = await savedWidth();
+    expect(width, "the corner drag changes the saved width").not.toBe(40);
+    expect(Number.isInteger(width), "the width snaps to a whole percentage").toBe(true);
+    expect(width).toBeGreaterThan(40);
+    expect(width).toBeLessThan(100);
+  }, 15_000);
+  expect(percentWidth(editorImage(path)), "the shown width is the saved width").toBe(await savedWidth());
+
+  await press(editorImage(path));
+  await dragBy(pointed(handle()), 4000);
+  await waitUntil(async () => expect(await savedWidth(), "a wide drag clamps to 100 %").toBe(100), 15_000);
+  await reopenEditor(owner, documentId);
+  await waitUntil(() => expect(percentWidth(editorImage(path))).toBe(100), 3000);
+}, 60_000);
+
+it("[ISS-103] typing that pushes a paragraph past the page bottom keeps paragraph order across the current and next page and never splices typed text into another paragraph", async () => {
+  // A paragraph measures 100 per started line of 20 characters; the page height is 1000 (ten lines).
+  (globalThis as any).__feat046Measure = (root: any): FlowMeasure[] => nodeElements(root)
+    .map((element, index) => ({ index, kind: "text", height: 100 * Math.max(1, Math.ceil(String(element.textContent ?? "").length / 20)) }));
+  const owner = await newActor();
+  const { documentId, pages } = await createDocument(owner, 1);
+  const before = ["Para 01.", "Para 02.", "Para 03.", "Para 04.", "Para 05.", "Para 06.", "Para 07.", "Para 08.", "Para 09."];
+  await saveFlow(owner, documentId, pages[0]!, flowDoc(...before.map(words => paragraph(words))));
+  await openEditor(owner, documentId);
+  await placeCaretAfter("Para 09.");
+  // The paragraph outgrows the page while the writer keeps typing; requests to the editor API take as long as a real network.
+  const fetchBefore = (globalThis as any).fetch;
+  (globalThis as any).fetch = async (url: any, init: any) => { await sleep(800); return fetchBefore(url, init); };
+  const typed = " grows past the bottom of this page and keeps going";
+  try {
+    await typeText(typed);
+    await waitUntil(async () => {
+      const saved = await savedTexts(owner, documentId);
+      expect(saved.flat(), "paragraphs keep their order across pages, each with its own text").toEqual([...before.slice(0, 8), `Para 09.${typed}`]);
+      expect(saved[0], "the current page keeps the paragraphs that fit").toEqual(before.slice(0, 8));
+      expect(saved[1], "the grown paragraph is whole on the next page").toEqual([`Para 09.${typed}`]);
+    }, 20_000);
+  } finally { (globalThis as any).fetch = fetchBefore; }
+  expect(caret().text, "the caret moved with its paragraph").toBe(`Para 09.${typed}`);
+}, 90_000);
