@@ -6,6 +6,7 @@ import { readerBlockText, type CanvasContent, type CanvasBlock } from "@manifest
 import type { ReaderHighlightRow } from "@manifest/db/highlights";
 import { canvasFormats } from "@manifest/config/theme";
 import { HIGHLIGHT_COLOR_MAP } from "./HighlightPicker";
+import { FlowPage } from "./FlowPage";
 
 type Format          = CanvasFormat;
 type TypographyPreset = ManifestTypographyPreset;
@@ -65,6 +66,15 @@ export function ReaderCanvas({
     () => page.content.blocks.findIndex((b) => b.type === "text"),
     [page.content.blocks]
   );
+
+  // FEAT-046: a page with flow content shows the editor's markup, split into reader pages.
+  if (page.content.flow) {
+    return (
+      <div style={{ fontFamily, fontSize: `${fontSizeOverride}px`, lineHeight: 1.65, width: "100%", height: "100%" }}>
+        <FlowPage page={{ id: page.id, flow: page.content.flow }} onCommentClick={onCommentClick} commentCounts={commentCounts} />
+      </div>
+    );
+  }
 
   return (
     <div

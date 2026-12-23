@@ -19,6 +19,17 @@ type Page = { id: string; content: unknown };
 type Highlight = ReaderHighlightRow;
 type HighlightColor = Highlight["color"];
 
+/**
+ * FEAT-046: a page with flow content is shown as several reader pages (FlowPage's splits, each [data-reader-page]);
+ * its sheet is then a sheet ([data-reader-sheet]) rather than a page. Any other page's sheet is the reader page.
+ */
+function sheetAttributes(page: Page | null): Record<"data-reader-page" | "data-reader-sheet", string | undefined> {
+  const isFlow = !!(page?.content as { flow?: unknown } | null | undefined)?.flow;
+  return isFlow
+    ? { "data-reader-page": undefined, "data-reader-sheet": "" }
+    : { "data-reader-page": "", "data-reader-sheet": undefined };
+}
+
 // ── Paper tone tokens ──────────────────────────────────────────────────────────
 export type PaperTone = keyof typeof readerPaperTones;
 
@@ -331,9 +342,9 @@ export function ReaderShell({
     <div
       className="h-screen w-screen overflow-hidden relative"
       style={{ userSelect: "none", background: "#14110F" }}
-      // Close picker when clicking outside a page area
+      // Close picker when clicking outside a page area (a flow page's split pages sit in its sheet)
       onClick={(e) => {
-        if (pickerState && !(e.target as HTMLElement).closest("[data-reader-page]")) {
+        if (pickerState && !(e.target as HTMLElement).closest("[data-reader-page], [data-reader-sheet]")) {
           dismissPicker();
         }
       }}
@@ -382,7 +393,7 @@ export function ReaderShell({
       >
         {/* Left page */}
         <div
-          data-reader-page
+          {...sheetAttributes(leftPage)}
           style={{
             position:    "relative",
             padding:     "48px 56px",
@@ -417,7 +428,7 @@ export function ReaderShell({
         {/* Right page */}
         {rightPage && (
           <div
-            data-reader-page
+            {...sheetAttributes(rightPage)}
             style={{
               position:   "relative",
               padding:    "48px 56px",
