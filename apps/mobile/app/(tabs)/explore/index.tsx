@@ -4,6 +4,7 @@ import {
 import { MOODS } from "../../../../../packages/core/src";
 import { mobileNeonDiscover } from "@/lib/neon-editor";
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useRouter } from "expo-router";
 import {
   View,
   Text,
@@ -19,6 +20,7 @@ import { Button, EmptyState, SegmentedControl, Sheet, SkeletonCard } from "@mani
 import { Chip, ScreenTitle } from "@/components/ui/Chip";
 import { useAuth } from "@/lib/auth-context";
 import { DocCard, type DocCardItem } from "@/components/DocCard";
+import { FollowingFeed } from "@/components/discovery/FollowingFeed";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -49,11 +51,7 @@ const READ_TIMES: { label: string; id: ReadTime }[] = [
 ];
 
 // FEAT-010 (ADR-008): explore, search and the following list come from the Neon editor's /editor/discover.
-async function discovery(kind: "explore" | "search" | "following", options: ExploreOptions, query?: string): Promise<{ data: DiscoveryPage }> {
-  if (kind === "following") {
-    const items = await mobileNeonDiscover({ kind: "followingFeed", ...(options.pageSize !== undefined && { pageSize: options.pageSize }) });
-    return { data: { items, nextCursor: null } };
-  }
+async function discovery(kind: "explore" | "search", options: ExploreOptions, query?: string): Promise<{ data: DiscoveryPage }> {
   const data = kind === "search"
     ? await mobileNeonDiscover({ kind: "search", query: query ?? "", ...options })
     : await mobileNeonDiscover({ kind: "explore", ...options });
@@ -102,15 +100,11 @@ async function queryDiscover(
   }
 }
 
-async function queryFollowing(): Promise<DocCardItem[]> {
-  const { data } = await discovery("following", { pageSize: PAGE_SIZE });
-  return data.items.map(discoveryCard);
-}
-
 // ── Screen ────────────────────────────────────────────────────────────────────
 
 export default function ExploreScreen() {
   const { user } = useAuth();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -130,13 +124,6 @@ export default function ExploreScreen() {
   const [cursor, setCursor] = useState<ExploreCursor | null>(null);
   const [fetchError,  setFetchError]  = useState(false);
   const [retry, setRetry] = useState(0);
-
-  // Following state
-  const [followItems,   setFollowItems]   = useState<DocCardItem[]>([]);
-  const [followLoading, setFollowLoading] = useState(false);
-  const [followLoaded,  setFollowLoaded]  = useState(false);
-  const [followError,   setFollowError]   = useState(false);
-  const [hasFollows,    setHasFollows]    = useState(true); // optimistic
 
   // Refs
   const debounceRef      = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -177,25 +164,6 @@ export default function ExploreScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, format, mood, time, readTime, feed, retry]);
 
-  // ── Following: load once when tab selected ────────────────────────────────
-  useEffect(() => {
-    if (feed !== "following" || followLoaded || !user) return;
-    setFollowLoading(true);
-
-    queryFollowing()
-      .then((rows) => {
-        setFollowItems(rows);
-        setHasFollows(rows.length > 0);
-      })
-      .catch(() => {
-        setFollowError(true);
-      })
-      .finally(() => {
-        setFollowLoading(false);
-        setFollowLoaded(true);
-      });
-  }, [feed, followLoaded, user]);
-
   // ── Load more ─────────────────────────────────────────────────────────────
   const loadMore = useCallback(async () => {
     if (isLoadingMoreRef.current || !hasMore || loading || feed !== "discover") return;
@@ -217,17 +185,12 @@ export default function ExploreScreen() {
 
   // ── Derived ───────────────────────────────────────────────────────────────
   const showClearBtn   = query.length > 0;
-  const activeItems    = feed === "following" ? followItems : items;
-  const activeLoading  = feed === "following" ? followLoading : loading;
-  const activeError    = feed === "discover" ? fetchError : followError;
+  const activeItems    = items;
+  const activeLoading  = loading;
+  const activeError    = fetchError;
 
   // ── Empty state messaging ─────────────────────────────────────────────────
   function emptyMessage() {
-    if (feed === "following") {
-      return hasFollows
-        ? "No recent pieces from people you follow."
-        : "Follow writers to see their work here.";
-    }
     return query ? `No results for "${query}"` : "No public documents yet.";
   }
 
@@ -238,6 +201,7 @@ export default function ExploreScreen() {
       {/* Header */}
       <View className="px-5 pb-3 pt-6">
         <ScreenTitle kicker="Public documents" title="Explore" />
+        <View className="mt-2"><Button label="Collections" variant="ghost" onPress={() => router.push("/collections")} /></View>
 
         {/* Feed tabs — only for signed-in users */}
         {user && (
@@ -305,7 +269,7 @@ export default function ExploreScreen() {
       </View>
 
       {/* Body */}
-      {activeLoading ? (
+      {feed === "following" ? <FollowingFeed key={user?.id ?? "signed-out"} viewerUid={user?.id ?? null} /> : activeLoading ? (
         <View className="gap-3 px-5 pt-3">
           <SkeletonCard />
           <SkeletonCard />
@@ -318,12 +282,7 @@ export default function ExploreScreen() {
           body="Check your connection and try again."
           actionLabel="Retry"
           onAction={() => {
-            if (feed === "following") {
-              setFollowError(false);
-              setFollowLoaded(false);
-            } else {
-              setRetry((value) => value + 1);
-            }
+            setRetry((value) => value + 1);
           }}
         />
       ) : activeItems.length === 0 ? (

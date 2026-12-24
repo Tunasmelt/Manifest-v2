@@ -45,11 +45,20 @@ export function DocCard({ item }: { item: DocCardItem }) {
   const authorName = author ? author.display_name.trim() || author.username : null;
 
   return (
+    <View className="border-b border-line py-4">
+      {author && authorName ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`View author ${authorName}`}
+          onPress={() => router.push({ pathname: "/author/[key]", params: { key: author.username } })}
+          style={{ minHeight: 44, paddingLeft: 78 }} className="flex-row items-center gap-2">
+          <Avatar name={authorName} uri={author.avatar_url} size={18} />
+          <Text className="flex-1 font-sans text-[12px] text-content-muted" numberOfLines={1}>{authorName}</Text>
+        </Pressable>
+      ) : null}
     <Pressable
       onPress={() => router.push(`/read/${item.id}`)}
       accessibilityRole="button"
       accessibilityLabel={`${item.title}${authorName ? `, by ${authorName}` : ""}, ${etr(item.word_count)} read`}
-      className="flex-row items-center gap-4 border-b border-line py-4 active:opacity-70"
+      className="min-h-touch flex-row items-center gap-4 active:opacity-70"
     >
       {/* Page-shaped thumbnail */}
       <View className="w-[62px] items-center">
@@ -68,14 +77,6 @@ export function DocCard({ item }: { item: DocCardItem }) {
       </View>
 
       <View className="min-w-0 flex-1">
-        {author && authorName ? (
-          <View className="mb-1.5 flex-row items-center gap-2">
-            <Avatar name={authorName} uri={author.avatar_url} size={18} />
-            <Text className="flex-1 font-sans text-[12px] text-content-muted" numberOfLines={1}>
-              {authorName}
-            </Text>
-          </View>
-        ) : null}
         <Text className="font-display text-[18px] leading-[23px] text-content" numberOfLines={2}>
           {item.title}
         </Text>
@@ -85,5 +86,6 @@ export function DocCard({ item }: { item: DocCardItem }) {
         </Text>
       </View>
     </Pressable>
+    </View>
   );
 }
