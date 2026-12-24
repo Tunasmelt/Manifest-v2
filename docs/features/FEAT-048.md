@@ -29,13 +29,13 @@ Until the mobile flowing page editor (FEAT-047) exists, mobile must never erase 
 - packages/core/src/flow.ts
 - packages/core/src/index.ts
 - functions/neon/editor.ts
-- apps/mobile/lib/flow-page.ts (planned)
-- apps/mobile/components/editor/FlowPageNotice.tsx (planned)
+- apps/mobile/lib/flow-page.ts
+- apps/mobile/components/editor/FlowPageNotice.tsx
 - apps/mobile/app/editor/[id].tsx
 - apps/mobile/app/canvas-preview/[id].tsx
 - apps/mobile/app/read/[id].tsx
 - tests/acceptance/feat-048-flow-guard.test.ts
-- tests/unit/feat-048-flow-paragraphs.test.ts (planned)
+- tests/unit/feat-048-flow-paragraphs.test.ts
 
 ## Open questions
 - none

@@ -23,6 +23,8 @@ import { mobileNeonEditor } from "@/lib/neon-editor";
 import { changeMobilePublication, type MobilePublicationCommand, type NeonPublication } from "@/lib/publication";
 import { PublicationSheet } from "@/components/editor/PublicationSheet";
 import { SharingSheet } from "@/components/editor/SharingSheet";
+import { FlowPageNotice } from "@/components/editor/FlowPageNotice";
+import { readOnlyFlowPage } from "@/lib/flow-page";
 import { openMobileEditing } from "@/lib/sharing";
 import { DbError } from "@manifest/db";
 import type { CanvasContent, Document, Page, TypographyPreset as Preset } from "@manifest/types";
@@ -356,6 +358,8 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
   const currentPage = pages[pageIndex] ?? null;
   const currentPageId = currentPage?.id;
   const currentText = currentPage ? (editedTexts[currentPage.id] ?? "") : "";
+  // FEAT-048: a page holding flow content is read-only on mobile until FEAT-047.
+  const flowPage = currentPage ? readOnlyFlowPage(currentPage.content) : null;
   const wordCount = countWords(pages.map((page) => editedTexts[page.id] ?? ""));
 
   const handleTextChange = useCallback((text: string) => {
@@ -761,7 +765,11 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
           keyboardDismissMode="interactive"
           showsVerticalScrollIndicator={false}
         >
-          <TextInput
+          {flowPage ? (
+            <View style={{ paddingHorizontal: 24, paddingTop: 32, paddingBottom: 24 }}>
+              <FlowPageNotice paragraphs={flowPage.paragraphs} fontSize={fontSize} />
+            </View>
+          ) : <TextInput
             value={currentText}
             editable={!canvasOpening && !publicationOpen && !sharingOpen}
             onChangeText={handleTextChange}
@@ -785,7 +793,7 @@ function Editor({ id, uid, authLoading }: { id: string; uid: string | undefined;
               lineHeight:        fontSize * lineHeight,
               fontFamily:        typeScale[preset].body.fontFamily,
             }}
-          />
+          />}
 
           {/* ── Non-text block indicators ─────────────────────────────────── */}
           {(() => {
