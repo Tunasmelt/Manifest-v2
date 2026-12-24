@@ -3,7 +3,7 @@ import type { CanvasBlock } from "@manifest/types";
 import { CanvasContentSchema } from "../../packages/types/src/document";
 import { countWords } from "../../packages/core/src/reading";
 
-// FEAT-045 REQ-140 to REQ-142: flow content, block conversion and page overflow (pure).
+// FEAT-045 REQ-161 to REQ-163: flow content, block conversion and page overflow (pure).
 // The flow modules are planned, so they load through a guarded dynamic import: a missing module
 // surfaces as an assertion failure in each test instead of an import error for the whole file.
 
@@ -75,7 +75,7 @@ function validDoc() {
   );
 }
 
-it("[REQ-140.a] FlowDocSchema accepts flow content of paragraphs, headings, quotes, highlight paragraphs and float images, rejects invalid nodes, and CanvasContentSchema accepts flow and block-only pages", async () => {
+it("[REQ-161.a] FlowDocSchema accepts flow content of paragraphs, headings, quotes, highlight paragraphs and float images, rejects invalid nodes, and CanvasContentSchema accepts flow and block-only pages", async () => {
   const { FlowDocSchema } = await flowTypes();
   const good = validDoc();
   expect(FlowDocSchema.safeParse(good).success, "valid flow content").toBe(true);
@@ -120,7 +120,7 @@ function sampleBlocks(attribution?: string): CanvasBlock[] {
   ] as CanvasBlock[];
 }
 
-it("[REQ-141.a] blocksToFlow converts a page's blocks to flow content in reading order keeping text, formatting, quotes, highlight colours, float images and block IDs", async () => {
+it("[REQ-162.a] blocksToFlow converts a page's blocks to flow content in reading order keeping text, formatting, quotes, highlight colours, float images and block IDs", async () => {
   const { blocksToFlow, flowText, countFlowWords } = await flowCore();
   const result = blocksToFlow(sampleBlocks("Ada Lovelace"));
   const nodes = result.doc.content as Json[];
@@ -177,7 +177,7 @@ const inputUnits = (nodes: FlowMeasure[]) => nodes.flatMap(node =>
   Array.from({ length: node.lineBottoms?.length ?? 1 }, (_, line) => `${node.index}:${line}`));
 const indexes = (pages: FlowPageSplit[]) => pages.map(page => page.items.map(item => item.index));
 
-it("[REQ-142.a] paginateFlow splits flow content across pages by measured height without cutting content or changing its order (page overflow)", async () => {
+it("[REQ-163.a] paginateFlow splits flow content across pages by measured height without cutting content or changing its order (page overflow)", async () => {
   const { paginateFlow } = await flowCore();
   const check = (nodes: FlowMeasure[]) => {
     const pages = paginateFlow(nodes, 100);
