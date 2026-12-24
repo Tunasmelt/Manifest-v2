@@ -1,6 +1,10 @@
 # Handoff
 
-## Current state — 2026-12-15
+## Current state — 2026-12-20
+
+- FEAT-046 (web flow editor) is **accepted** at `7115f73` on `claude/gracious-babbage-gfxyya`, draft PR #15 (not merged), baseline `FEAT-046-b3`: 17 frozen cases + 182 unit tests. A Chromium review of the production build found caret data loss, a no-op corner resize and overflow splicing; fixed as ISS-101–103 through two owner-confirmed reopens. No Neon change applied. [Evidence](reviews/feat-046/README.md). Harness state for FEAT-046 lives only in that cloud container; ISS-100 (FEAT-045 duplicate REQ IDs) still deferred.
+
+## Earlier state — 2026-12-15
 
 - FEAT-035 is **automatically verified, not accepted**, at `c7f49ac` on `feat/feat-035-mobile-sharing`, baseline `FEAT-035-b1`: five frozen cases plus all 143 unit tests passed, no skips/missing tests. Full regression passed 434 tests/86 files after a frozen dependency re-link and warmed Node compilation resolved the unchanged FEAT-030 lint subprocess timeout. Workspace types, lint (17 existing mobile/38 web warnings), architecture, lockfile, web/Functions builds and Android export/build passed. Audit: 1,443 locked versions, zero findings. [Evidence and deferred review](reviews/feat-035/README.md). [GitHub quality runs](https://github.com/Tunasmelt/Manifest-v2/actions/workflows/quality.yml?query=branch%3Afeat%2Ffeat-035-mobile-sharing).
 - Added author draft-link copy/open and collaborator invite/role change/confirmed revoke, plus invited-editor text/canvas opening through existing authenticated open/shared APIs. Actual writes remain server-authorized and existing recovery retains forbidden/conflicting local work. Publication/sharing management remains author-only; comments retain SPEC/FEAT-011's public-only policy. Only `expo-clipboard ~7.0.1` was added; unrelated lockfile resolutions were preserved.

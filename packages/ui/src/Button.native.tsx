@@ -1,4 +1,6 @@
-import { ActivityIndicator, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Spinner } from "./Spinner.native";
+import { useLoadingIndicator } from "./useLoadingIndicator";
 import { brand, radius, space, touchTarget, uiType } from "@manifest/config/tokens";
 import { typeStyle, ui, usePressed } from "./theme";
 
@@ -43,6 +45,8 @@ export function Button({
   const f = fill[variant];
   const { pressed, onPressIn, onPressOut } = usePressed();
   const inactive = disabled || loading;
+  // Spinner only after 150 ms, held 400 ms; the label keeps the button's width meanwhile.
+  const busy = useLoadingIndicator(loading).visible;
   // Small buttons keep a 44 px hit area through hitSlop.
   const slop = Math.max(0, (touchTarget - height[size]) / 2);
   return (
@@ -72,14 +76,15 @@ export function Button({
           transform: [{ scale: pressed ? 0.98 : 1 }],
         }}
       >
-        {loading ? (
-          <ActivityIndicator color={f.fg} />
-        ) : (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
-            {icon ? <Text style={{ color: f.fg, fontSize: size === "lg" ? 17 : 15 }}>{icon}</Text> : null}
-            <Text style={[typeStyle(size === "lg" ? uiType.heading : uiType.bodyMedium), { color: f.fg }]}>{label}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], opacity: busy ? 0 : 1 }}>
+          {icon ? <Text style={{ color: f.fg, fontSize: size === "lg" ? 17 : 15 }}>{icon}</Text> : null}
+          <Text style={[typeStyle(size === "lg" ? uiType.heading : uiType.bodyMedium), { color: f.fg }]}>{label}</Text>
+        </View>
+        {busy ? (
+          <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" }}>
+            <Spinner size={size === "sm" ? 14 : 18} color={f.fg} />
           </View>
-        )}
+        ) : null}
       </View>
     </Pressable>
   );

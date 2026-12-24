@@ -49,10 +49,13 @@
   --color-paper-cool:    #e8e0d0;  /* → tone-paper */
 
   /* ── Font stacks ─────────────────────────────────────────────────────────── */
-  --font-sans:    'Geist', 'Inter Tight', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  /* Soft type: Figtree for UI, DM Mono for kickers, Fraunces at SOFT 100 for display. */
+  --font-sans:    'Figtree', 'Nunito Sans', ui-rounded, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  /* Magazine typography preset keeps Geist so published documents look unchanged. */
+  --font-magazine: 'Geist', 'Inter Tight', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-serif:   'Source Serif 4', 'Source Serif Pro', ui-serif, Georgia, serif;
   --font-display: 'Fraunces', 'Source Serif 4', ui-serif, Georgia, serif;
-  --font-mono:    'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
+  --font-mono:    'DM Mono', 'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
 }
 
 /* ── Base reset ──────────────────────────────────────────────────────────────── */
@@ -62,6 +65,8 @@
 
 body {
   font-family: var(--font-sans);
+  /* Rounds Fraunces' terminals everywhere it is used; other faces ignore these axes. */
+  font-variation-settings: "SOFT" 100, "WONK" 0;
   background-color: #14110f;
   color: #f2ede3;
   -webkit-font-smoothing: antialiased;
@@ -247,4 +252,268 @@ mark[data-highlight-id]:hover {
   line-height: 1.5;
   color: inherit;
   opacity: 0.85;
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   Interaction system — motion, loading, feedback (docs/INTERACTION.md).
+   Values mirror packages/config/interaction.ts; keep both in step.
+   Rules: animate transform and opacity only; exits faster than entries;
+   no animation on keyboard-driven actions; hover effects only on fine pointers.
+═════════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --mf-dur-press: 120ms;
+  --mf-dur-base: 180ms;
+  --mf-dur-state: 200ms;
+  --mf-dur-sheet: 280ms;
+  --mf-dur-page: 300ms;
+  --mf-dur-exit: 140ms;
+  --mf-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --mf-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --mf-ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --mf-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --mf-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --mf-press-scale: 0.97;
+  --mf-press-scale-sm: 0.94;
+  --mf-stagger-step: 40ms;
+  --mf-rise: 6px;
+  --mf-skeleton-cycle: 1600ms;
+  --mf-spinner-cycle: 800ms;
+  --mf-progress-cycle: 1400ms;
+  --mf-skeleton-base: #26211c;
+  --mf-skeleton-sheen: rgba(242, 237, 227, 0.06);
+  --mf-focus: #d4a24c;
+}
+
+/* ── Focus: visible for keyboard only, never animated ───────────────────────── */
+.mf-focus:focus-visible,
+.mf-press:focus-visible {
+  outline: 2px solid var(--mf-focus);
+  outline-offset: 2px;
+}
+
+/* ── Press feedback for anything clickable ──────────────────────────────────── */
+.mf-press {
+  transition:
+    transform var(--mf-dur-base) var(--mf-ease-out),
+    background-color var(--mf-dur-press) ease,
+    border-color var(--mf-dur-press) ease,
+    color var(--mf-dur-press) ease,
+    opacity var(--mf-dur-press) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.mf-press:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(var(--mf-press-scale));
+  transition-duration: var(--mf-dur-press);
+}
+.mf-press-sm:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(var(--mf-press-scale-sm));
+}
+.mf-press:disabled,
+.mf-press[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mf-lift:hover {
+    border-color: #4a4136;
+    background-color: #1c1815;
+  }
+}
+
+/* ── Entrance: fade and rise, never from scale(0) ───────────────────────────── */
+.mf-enter {
+  transition:
+    opacity var(--mf-dur-base) var(--mf-ease-out),
+    transform var(--mf-dur-base) var(--mf-ease-out);
+  transition-delay: calc(min(var(--i, 0), 5) * var(--mf-stagger-step));
+  @starting-style {
+    opacity: 0;
+    transform: translateY(var(--mf-rise));
+  }
+}
+
+/* Content replacing a placeholder: fade only, no movement, no layout shift. */
+.mf-reveal {
+  animation: mf-fade-in var(--mf-dur-base) var(--mf-ease-out) both;
+}
+@keyframes mf-fade-in {
+  from { opacity: 0; }
+}
+
+/* ── Popovers and menus scale from their trigger ────────────────────────────── */
+.mf-pop {
+  transform-origin: var(--mf-origin, top left);
+  transition:
+    opacity var(--mf-dur-base) var(--mf-ease-out),
+    transform var(--mf-dur-base) var(--mf-ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* ── Skeleton: shaped like the content, sheen sweeps left to right ──────────── */
+.mf-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--mf-skeleton-base);
+  border-radius: 6px;
+}
+.mf-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--mf-skeleton-sheen), transparent);
+  animation: mf-sheen var(--mf-skeleton-cycle) linear infinite;
+}
+@keyframes mf-sheen {
+  to { transform: translateX(100%); }
+}
+
+/* ── Spinner: small gold arc for unknown, short waits ───────────────────────── */
+.mf-spinner {
+  display: inline-block;
+  width: var(--mf-spinner-size, 16px);
+  height: var(--mf-spinner-size, 16px);
+  border-radius: 50%;
+  border: 2px solid rgba(212, 162, 76, 0.22);
+  border-top-color: currentColor;
+  animation: mf-spin var(--mf-spinner-cycle) linear infinite;
+  flex: none;
+}
+@keyframes mf-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Progress: determinate fill or indeterminate sweep ──────────────────────── */
+.mf-progress {
+  position: relative;
+  height: var(--mf-progress-height, 2px);
+  overflow: hidden;
+  background-color: #332c25;
+  border-radius: 999px;
+}
+.mf-progress > span {
+  position: absolute;
+  inset: 0;
+  background-color: #d4a24c;
+  border-radius: inherit;
+  transform-origin: left center;
+  transform: scaleX(var(--mf-progress, 0));
+  transition: transform var(--mf-dur-page) var(--mf-ease-standard);
+}
+.mf-progress[data-indeterminate="true"] > span {
+  transform: translateX(-100%) scaleX(0.4);
+  animation: mf-progress-sweep var(--mf-progress-cycle) var(--mf-ease-standard) infinite;
+}
+@keyframes mf-progress-sweep {
+  0%   { transform: translateX(-100%) scaleX(0.4); }
+  100% { transform: translateX(250%) scaleX(0.4); }
+}
+
+/* ── Button busy state: label keeps its width, spinner sits on top ──────────── */
+.mf-busy {
+  position: relative;
+}
+.mf-busy > .mf-busy-label {
+  transition: opacity var(--mf-dur-base) ease, filter var(--mf-dur-base) ease;
+}
+.mf-busy[aria-busy="true"] > .mf-busy-label {
+  opacity: 0;
+  filter: blur(2px);
+}
+.mf-busy > .mf-busy-spinner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity var(--mf-dur-base) ease;
+  pointer-events: none;
+}
+.mf-busy[aria-busy="true"] > .mf-busy-spinner {
+  opacity: 1;
+}
+
+/* ── Status crossfade: save indicator and other inline status text ──────────── */
+.mf-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mf-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+  transition: background-color var(--mf-dur-state) ease;
+}
+.mf-status[data-state="saving"] .mf-status-dot {
+  animation: mf-breathe 1200ms ease-in-out infinite;
+}
+.mf-status-label {
+  animation: mf-fade-in var(--mf-dur-base) ease both;
+}
+@keyframes mf-breathe {
+  50% { opacity: 0.35; }
+}
+
+/* Check mark that draws itself once, for completed actions. */
+.mf-check path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: mf-draw var(--mf-dur-sheet) var(--mf-ease-out) forwards;
+}
+@keyframes mf-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* ── Toast: enters from the bottom, leaves faster than it came ──────────────── */
+.mf-toast {
+  transition:
+    opacity var(--mf-dur-base) var(--mf-ease-out),
+    transform var(--mf-dur-base) var(--mf-ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.mf-toast[data-leaving="true"] {
+  opacity: 0;
+  transform: translateY(8px);
+  transition-duration: var(--mf-dur-exit);
+  transition-timing-function: var(--mf-ease-exit);
+}
+
+/* Error shake: once, small, only for a rejected submit. */
+.mf-shake {
+  animation: mf-shake 280ms var(--mf-ease-standard);
+}
+@keyframes mf-shake {
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+
+/* ── Reduced motion: drop movement, keep fades and essential progress ───────── */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --mf-press-scale: 1;
+    --mf-press-scale-sm: 1;
+    --mf-rise: 0px;
+    --mf-stagger-step: 0ms;
+  }
+  .mf-skeleton::after { animation: none; display: none; }
+  .mf-shake { animation: none; }
+  .mf-pop { @starting-style { transform: none; } }
+  .mf-toast { @starting-style { transform: none; } }
+  .mf-toast[data-leaving="true"] { transform: none; }
+  .mf-progress[data-indeterminate="true"] > span {
+    animation: mf-breathe 1600ms ease-in-out infinite;
+    transform: none;
+  }
+  .mf-spinner { animation-duration: 1600ms; }
+  .mf-status[data-state="saving"] .mf-status-dot { animation: none; }
+  .mf-check path { animation: none; stroke-dashoffset: 0; }
 }
