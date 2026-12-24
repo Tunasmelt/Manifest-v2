@@ -28,6 +28,7 @@ import { elevation, fonts, motion, palette, paperTones, radius, readerHighlights
 import { Button } from "@manifest/ui";
 import { readerBlockText } from "@manifest/types";
 import { useAuth } from "@/lib/auth-context";
+import { readOnlyFlowPage } from "@/lib/flow-page";
 
 
 type Document = { title: string; ownerId: string; isPublic: boolean };
@@ -86,6 +87,8 @@ function walkNode(node: { type?: string; text?: string; content?: unknown[] }): 
 function estimateMinutes(pages: Page[]): number {
   const words = pages.reduce((acc, page) => {
     try {
+      const flowPage = readOnlyFlowPage(page.content);
+      if (flowPage) return acc + flowPage.paragraphs.join(" ").split(/\s+/).filter(Boolean).length;
       const content = page.content as { blocks?: { type: string; content?: string }[] } | null;
       if (!content?.blocks) return acc;
       const text = content.blocks
@@ -517,9 +520,11 @@ function PageView({
   const content    = page.content as { blocks?: { type: string; content?: string; id: string }[] } | null;
   const textBlocks = content?.blocks?.filter((b) => b.type === "text") ?? [];
 
-  let fullText = "";
+  // FEAT-048: flow pages show their paragraphs; highlights anchor to blocks, so they are off on flow pages.
+  const flowPage = readOnlyFlowPage(page.content);
+  let fullText = flowPage ? flowPage.paragraphs.join("\n\n") : "";
   const ranges: { blockId: string; start: number; end: number }[] = [];
-  for (const block of textBlocks) {
+  for (const block of flowPage ? [] : textBlocks) {
     if (ranges.length > 0) fullText += "\n\n";
     const start = fullText.length;
     fullText += readerBlockText(block.content ?? "");
@@ -548,7 +553,7 @@ function PageView({
 
   function handleSelectionChange(e: { nativeEvent: { selection: { start: number; end: number } } }) {
     const { start, end } = e.nativeEvent.selection;
-    if (start !== end && isAuthenticated) {
+    if (start !== end && isAuthenticated && !flowPage) {
       setSelection({ start, end });
       setShowPicker(true);
       setTappedHighlight(null);

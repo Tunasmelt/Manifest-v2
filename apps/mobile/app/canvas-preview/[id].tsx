@@ -11,6 +11,8 @@ import { createCanvasPageEditor, canvasBlockText, updateCanvasBlock, type Canvas
 import { plainToTipTap } from "@/lib/editor-drafts";
 import { CanvasPreview } from "@/components/editor/canvas/CanvasPreview";
 import { CanvasBlockSheet } from "@/components/editor/canvas/CanvasBlockSheet";
+import { FlowPageNotice } from "@/components/editor/FlowPageNotice";
+import { readOnlyFlowPage } from "@/lib/flow-page";
 import type { CanvasBlock, Document, Page } from "@manifest/types";
 import { fonts, palette } from "@manifest/config/tokens";
 
@@ -168,12 +170,14 @@ function CanvasEditor({ id, initialPageId, uid, authLoading }: { id: string; ini
   </SafeAreaView>;
 
   const blocks = snapshot?.content.blocks ?? [];
+  // FEAT-048: flow pages are read-only here; their blocks are empty and saving them is refused.
+  const flowPage = readOnlyFlowPage(pages[pageIndex]?.content);
   const block = blocks.find(item => item.id === selected && item.type !== "image") as EditableBlock | undefined;
   return <SafeAreaView style={{ flex: 1, backgroundColor: ui.bg }}>
     <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, gap: 10 }}>
       <Action label="Back" disabled={busy} onPress={() => void move(() => router.back())} />
       <Text numberOfLines={1} style={{ flex: 1, color: ui.text, fontFamily: fonts.display, fontSize: 18 }}>{doc.title}</Text>
-      <Action label={snapshot?.status === "error" ? "Retry save" : "Save canvas"} disabled={busy || snapshot?.status === "saving" || snapshot?.status === "conflict"} onPress={() => void flush()} />
+      {!flowPage && <Action label={snapshot?.status === "error" ? "Retry save" : "Save canvas"} disabled={busy || snapshot?.status === "saving" || snapshot?.status === "conflict"} onPress={() => void flush()} />}
     </View>
     <Text accessibilityLiveRegion="polite" style={{ color: snapshot?.status === "saved" ? ui.textMuted : ui.accent, fontFamily: fonts.mono, fontSize: 12, paddingHorizontal: 20, paddingBottom: 12 }}>{snapshot ? labels[snapshot.status] : "No pages"}</Text>
     {snapshot?.error && <View style={{ paddingHorizontal: 20, paddingBottom: 12 }}>
@@ -181,18 +185,18 @@ function CanvasEditor({ id, initialPageId, uid, authLoading }: { id: string; ini
       {snapshot.status === "conflict" && <><Text style={{ color: ui.textMuted, fontFamily: fonts.sans, lineHeight: 21 }}>Open a block to copy your local text before discarding it.</Text><Action label="Use saved page" disabled={busy} onPress={useSavedPage} /></>}
     </View>}
     {snapshot?.status === "conflict" && !snapshot.error && <View style={{ paddingHorizontal: 20 }}><Text style={{ color: ui.textMuted }}>This page changed on the server. Your local draft is kept.</Text><Action label="Use saved page" disabled={busy} onPress={useSavedPage} /></View>}
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 16 }} keyboardShouldPersistTaps="handled">
+    {flowPage ? <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}><FlowPageNotice paragraphs={flowPage.paragraphs} /></ScrollView> : <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 16 }} keyboardShouldPersistTaps="handled">
       <Text style={{ color: ui.textMuted, fontFamily: fonts.sans }}>Tap a block to edit its text.</Text>
       <CanvasPreview format={doc.format} blocks={blocks} typographyPreset={doc.typographyPreset} onBlockPress={busy ? undefined : setSelected} />
       {blocks.filter(item => item.type !== "image").map(item => <Action key={item.id} label={`Edit ${item.type} block: ${canvasBlockText(item) || "Empty block"}`} disabled={busy} onPress={() => setSelected(item.id)} />)}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{(["text", "quote", "highlight"] as const).map(type => <Action key={type} label={`Add ${type} block`} disabled={busy || !snapshot} onPress={() => addBlock(type)} />)}</View>
-    </ScrollView>
+    </ScrollView>}
     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, borderTopWidth: 1, borderColor: ui.border }}>
       <Action label="Previous page" disabled={busy || pageIndex === 0} onPress={() => void move(() => { const index = pageIndex - 1; active.current = controllers.current.get(pages[index]!.id); setPageIndex(index); refresh(); })} />
       <Text style={{ color: ui.textMuted, fontFamily: fonts.mono }}>{pageIndex + 1} / {pages.length}</Text>
       <Action label="Next page" disabled={busy || pageIndex >= pages.length - 1} onPress={() => void move(() => { const index = pageIndex + 1; active.current = controllers.current.get(pages[index]!.id); setPageIndex(index); refresh(); })} />
     </View>
-    {block && <CanvasBlockSheet key={block.id} block={block} saveStatus={snapshot ? labels[snapshot.status] : ""} error={snapshot?.error} onChange={patch => changeBlock(block.id, patch)} onClose={() => setSelected(undefined)} />}
+    {block && !flowPage && <CanvasBlockSheet key={block.id} block={block} saveStatus={snapshot ? labels[snapshot.status] : ""} error={snapshot?.error} onChange={patch => changeBlock(block.id, patch)} onClose={() => setSelected(undefined)} />}
   </SafeAreaView>;
 }
 

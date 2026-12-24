@@ -40,6 +40,11 @@ export function countFlowWords(doc: { content: readonly unknown[] }): number {
   return flowText(doc).match(/\S+/g)?.length ?? 0;
 }
 
+/** The text of each top-level node of flow content, in order; float images and empty nodes give none (FEAT-048). */
+export function flowParagraphs(doc: { content: readonly unknown[] }): string[] {
+  return doc.content.map((node) => nodeText(node).trim()).filter((text) => text.length > 0);
+}
+
 interface Placed { id: string; x: number; y: number; width: number }
 /** The block shapes blocksToFlow reads; CanvasBlock from packages/types satisfies it. */
 export type FlowSourceBlock =

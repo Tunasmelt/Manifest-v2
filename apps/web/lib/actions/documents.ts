@@ -64,6 +64,7 @@ export async function savePageContent(
   _position?: number,
   expectedUpdatedAt?: string,
   timeZone?: string,
+  replaceFlow?: boolean,
 ): Promise<{ ok?: boolean; updatedAt?: string; error?: string; kind?: DbErrorKind }> {
   const account = await currentAccount();
   if (!account) return { error: "Unauthenticated" };
@@ -73,6 +74,8 @@ export async function savePageContent(
     const page = await webNeonEditor({
       kind: "save", documentId, pageId, blocks, expectedUpdatedAt,
       ...(timeZone && { timeZone }),
+      // FEAT-048: only the Undo of a flow conversion may put blocks back over flow content.
+      ...(replaceFlow && { replaceFlow: true as const }),
     });
     return { ok: true, updatedAt: page.updatedAt };
   } catch (error) {

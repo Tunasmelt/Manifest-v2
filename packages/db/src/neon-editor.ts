@@ -34,7 +34,7 @@ export type NeonEditorCommand = NeonSharingCommand
   | { kind: "publication"; documentId: string; nextState: ContentState }
   | { kind: "schedulePublish"; documentId: string; publishAt: string }
   | { kind: "cancelSchedule"; documentId: string }
-  | { kind: "save"; documentId: string; pageId: string; blocks: unknown; expectedUpdatedAt: string; timeZone?: string };
+  | { kind: "save"; documentId: string; pageId: string; blocks: unknown; expectedUpdatedAt: string; timeZone?: string; replaceFlow?: true };
 
 type Results = {
   profile: Profile;
