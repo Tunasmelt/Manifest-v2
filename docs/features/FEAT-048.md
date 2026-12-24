@@ -34,7 +34,7 @@ Until the mobile flowing page editor (FEAT-047) exists, mobile must never erase 
 - apps/mobile/app/editor/[id].tsx
 - apps/mobile/app/canvas-preview/[id].tsx
 - apps/mobile/app/read/[id].tsx
-- tests/acceptance/feat-048-flow-guard.test.ts (planned)
+- tests/acceptance/feat-048-flow-guard.test.ts
 - tests/unit/feat-048-flow-paragraphs.test.ts (planned)
 
 ## Open questions
