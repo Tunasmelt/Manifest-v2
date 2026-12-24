@@ -2,6 +2,7 @@
 
 ## Current state — 2026-12-24
 
+- ISS-100 fixed: FEAT-045 REQ-140–144 renumbered to REQ-161–165, so `harness analyze` is clean across all features. Reopened red with owner approval against a temporary stub of the FEAT-045 modules and migration (the harness keys tests by name, so renamed tests had to fail first); the unchanged code was restored, frozen as `FEAT-045-b2`, verified (9 frozen + 185 unit) and accepted. FEAT-045 harness state lives in the Manifest-interaction worktree.
 - FEAT-036 (mobile public profiles, follows, collections) is **verified, not accepted** on `feat/feat-036-mobile-discovery`, baseline `FEAT-036-b1`: 5 frozen cases + 185 unit tests pass, none skipped or missing. Branch merges main at `60b8189` (fonts, interaction system, FEAT-045/046); full suite 507 tests / 99 files, typecheck, lint (0 errors), architecture, lockfile and builds pass. Device review stays deferred by the owner: **REQ-148.b, 149.b, 150.b open; do not run accept without it.** The prepared APK in [the review](reviews/feat-036/README.md) predates the main merge and needs a rebuild before review. FEAT-035's device review is also still open.
 - Known gap: mobile has no flow-content support. A page saved as flow on web shows empty on mobile, and a mobile block save would replace its flow. FEAT-047 (REQ-154) covers it.
 

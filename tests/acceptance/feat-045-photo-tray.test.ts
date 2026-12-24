@@ -6,7 +6,7 @@ import type { Document, Page } from "@manifest/types";
 import { localAuth } from "../support/local-auth";
 import { applyEditorMigration, createEditorPool, createNeonEditorHandler } from "../../functions/neon/editor";
 
-// FEAT-045 REQ-143 and REQ-144: the photo tray and flow content saves through the real Neon editor,
+// FEAT-045 REQ-164 and REQ-165: the photo tray and flow content saves through the real Neon editor,
 // on a dedicated loopback Postgres database and an in-memory object store.
 
 const databaseName = "manifest_feat045_test";
@@ -112,7 +112,7 @@ const flowDoc = (...content: Json[]) => ({ type: "doc", content });
 const flowOf = (page: Page) => (page.content as Json).flow as Json | undefined;
 const placedPaths = (flow: Json | undefined) => (flow?.content ?? []).filter((node: Json) => node.type === "floatImage").map((node: Json) => node.attrs?.storagePath);
 
-it("[REQ-143.a] an author adds, lists, places and removes photo tray photos through the Neon editor; a sixth photo, another user and removing a placed photo are rejected", async () => {
+it("[REQ-164.a] an author adds, lists, places and removes photo tray photos through the Neon editor; a sixth photo, another user and removing a placed photo are rejected", async () => {
   requireTray();
   const f = await fixture();
   const other = await auth.signIn();
@@ -165,7 +165,7 @@ it("[REQ-143.a] an author adds, lists, places and removes photo tray photos thro
   expect((await trayList(f.owner.token, f.documentId)).map(photo => photo.storagePath)).not.toContain(first);
 });
 
-it("[REQ-144.a] saving flow content keeps the revision, word count and image tracking rules of block pages", async () => {
+it("[REQ-165.a] saving flow content keeps the revision, word count and image tracking rules of block pages", async () => {
   requireTray();
   const { countFlowWords } = await coreFlow();
   expect(typeof countFlowWords, "countFlowWords is exported from packages/core/src/flow.ts").toBe("function");
