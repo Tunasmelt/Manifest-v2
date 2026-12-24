@@ -30,7 +30,7 @@ import { readerBlockText } from "@manifest/types";
 import { useAuth } from "@/lib/auth-context";
 
 
-type Document = { title: string; isPublic: boolean };
+type Document = { title: string; ownerId: string; isPublic: boolean };
 type Page = { id: string; content: unknown };
 type HighlightRow = ReaderHighlightRow;
 type HighlightColor = HighlightRow["color"];
@@ -207,7 +207,7 @@ export default function MobileReaderScreen() {
       try {
         const { document, pages: documentPages } = await mobileNeonRead(readerId, token);
         if (!active) return;
-        setDoc({ title: document.title, isPublic: document.contentState === "public" });
+        setDoc({ title: document.title, ownerId: document.ownerId, isPublic: document.contentState === "public" });
         setPages(documentPages);
         // FEAT-009 ISS-1: reader state comes from the Neon editor; a failure leaves it empty and keeps the pages.
         if (userId && token === undefined) {
@@ -352,6 +352,11 @@ export default function MobileReaderScreen() {
         <Text numberOfLines={1} className="flex-1 text-center font-display-italic text-[16px]" style={{ color: toneConfig.text }}>
           {doc.title}
         </Text>
+        {doc.isPublic && token === undefined && <Pressable accessibilityRole="button" accessibilityLabel="View author"
+          onPress={() => router.push({ pathname: "/author/[key]", params: { key: doc.ownerId, by: "id" } })}
+          className="min-h-touch min-w-touch items-center justify-center">
+          <Text style={{ color: toneConfig.accent, fontFamily: fonts.sansMedium, fontSize: 11 }}>Author</Text>
+        </Pressable>}
         <Text className="min-w-[44px] text-right font-mono text-[11px]" style={{ color: toneConfig.textMuted }}>
           {totalPages ? currentPage + 1 : 0}/{totalPages}
         </Text>

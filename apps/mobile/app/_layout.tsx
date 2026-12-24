@@ -24,9 +24,10 @@ function RootNavigator() {
   const router = useRouter();
   const segments = useSegments();
   const [group, page] = segments as readonly string[];
+  const publicRoute = group === "read" || group === "author" || group === "collections" || group === "collection";
 
   useEffect(() => {
-    if (loading || group === "read") return;
+    if (loading || publicRoute) return;
     if (!user) {
       if (group !== "(auth)") router.replace("/(auth)/login");
       return;
@@ -39,7 +40,7 @@ function RootNavigator() {
     } else if (group === "(auth)" || group === "onboarding") {
       router.replace("/(tabs)/home");
     }
-  }, [user, profile, loading, group, page, router]);
+  }, [user, profile, loading, group, page, publicRoute, router]);
 
   return (
     <View className="flex-1 bg-canvas">
@@ -48,7 +49,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="read/[id]" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
       </Stack>
-      {group !== "read" && (loading || (user && !profile)) && (
+      {!publicRoute && (loading || (user && !profile)) && (
         <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center", gap: 16, backgroundColor: palette.dark.bg }]}>
           <Text className="font-display text-[34px] text-content">Manifest</Text>
           <ActivityIndicator color={palette.dark.accent} accessibilityLabel="Loading account" />
