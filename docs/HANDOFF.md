@@ -1,6 +1,11 @@
 # Handoff
 
-## Current state — 2026-12-20
+## Current state — 2026-12-24
+
+- FEAT-036 (mobile public profiles, follows, collections) is **verified, not accepted** on `feat/feat-036-mobile-discovery`, baseline `FEAT-036-b1`: 5 frozen cases + 185 unit tests pass, none skipped or missing. Branch merges main at `60b8189` (fonts, interaction system, FEAT-045/046); full suite 507 tests / 99 files, typecheck, lint (0 errors), architecture, lockfile and builds pass. Device review stays deferred by the owner: **REQ-148.b, 149.b, 150.b open; do not run accept without it.** The prepared APK in [the review](reviews/feat-036/README.md) predates the main merge and needs a rebuild before review. FEAT-035's device review is also still open.
+- Known gap: mobile has no flow-content support. A page saved as flow on web shows empty on mobile, and a mobile block save would replace its flow. FEAT-047 (REQ-154) covers it.
+
+## Earlier state — 2026-12-20
 
 - FEAT-046 (web flow editor) is **accepted** at `7115f73` on `claude/gracious-babbage-gfxyya`, draft PR #15 (not merged), baseline `FEAT-046-b3`: 17 frozen cases + 182 unit tests. A Chromium review of the production build found caret data loss, a no-op corner resize and overflow splicing; fixed as ISS-101–103 through two owner-confirmed reopens. No Neon change applied. [Evidence](reviews/feat-046/README.md). Harness state for FEAT-046 lives only in that cloud container; ISS-100 (FEAT-045 duplicate REQ IDs) still deferred.
 
