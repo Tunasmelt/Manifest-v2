@@ -481,8 +481,9 @@ async function savePage(pool: Pool, uid: string, command: Record<string, unknown
     if (!rows[0]) throw new DbError("Page not found.", "not-found");
     const page = toPage(rows[0]);
     if (expected !== page.updatedAt) throw new DbError("This page changed since it was loaded.", "conflict");
-    // FEAT-048: blocks never replace flow content, so a client without the flow editor cannot erase it.
-    if (page.content.flow && command.flow === undefined) {
+    // FEAT-048: blocks replace flow content only when the save says so explicitly (the web editor's Undo of a
+    // conversion), so a client without the flow editor cannot erase it.
+    if (page.content.flow && command.flow === undefined && command.replaceFlow !== true) {
       throw new DbError("This page uses flowing text. Edit it in the web editor.", "conflict");
     }
 

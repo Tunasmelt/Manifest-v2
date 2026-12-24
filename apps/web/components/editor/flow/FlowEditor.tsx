@@ -213,7 +213,7 @@ export class FlowSession {
     await this.queue;
     const page = this.page(pageId);
     if (!page) return;
-    const result: Result = await savePageContent(pageId, { blocks: undo.blocks }, 0, this.documentId, page.position, page.updatedAt, timeZone())
+    const result: Result = await savePageContent(pageId, { blocks: undo.blocks }, 0, this.documentId, page.position, page.updatedAt, timeZone(), true)
       .catch(() => ({ error: "Couldn't save your changes.", kind: "network" }));
     if (result.kind === "conflict" || result.kind === "not-found") {
       this.conflicts.add(pageId);

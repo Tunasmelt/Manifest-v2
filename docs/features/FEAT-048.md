@@ -6,7 +6,7 @@ Until the mobile flowing page editor (FEAT-047) exists, mobile must never erase 
 ## REQs
 | ID | Requirement | COMP |
 | --- | --- | --- |
-| REQ-166 | The Neon editor refuses a blocks-only save to a page that holds flow content and leaves the page unchanged | COMP-04 |
+| REQ-166 | The Neon editor refuses a blocks-only save to a page that holds flow content, unless the save explicitly replaces it, and leaves the page unchanged | COMP-04 |
 | REQ-167 | Core gives the paragraphs of flow content, and mobile shows flow pages as read-only paragraphs in the Reader, text editor and canvas | COMP-01 |
 
 ## Acceptance
@@ -20,7 +20,8 @@ Until the mobile flowing page editor (FEAT-047) exists, mobile must never erase 
 
 ## Agreed interfaces
 - packages/core/src/flow.ts exports `flowParagraphs(doc: { content: readonly unknown[] }): string[]`, re-exported from packages/core/src/index.ts.
-- functions/neon/editor.ts savePage: inside the transaction, after the revision check, if the stored page content has `flow` and the command has no `flow`, throw `DbError("This page uses flowing text. Edit it in the web editor.", "conflict")`. No migration, schema or API shape change.
+- functions/neon/editor.ts savePage: inside the transaction, after the revision check, if the stored page content has `flow`, the command has no `flow` and the command's `replaceFlow` is not `true`, throw `DbError("This page uses flowing text. Edit it in the web editor.", "conflict")`. No migration or schema change.
+- The save command gains optional `replaceFlow: true` (packages/db/src/neon-editor.ts). Only the web editor's Undo of a flow conversion (FEAT-046 REQ-160) sends it, through `savePageContent(..., replaceFlow)` in apps/web/lib/actions/documents.ts; no mobile path sends it.
 - apps/mobile/lib/flow-page.ts (no React Native imports) exports `readOnlyFlowPage(content: unknown): { paragraphs: string[] } | null`.
 - apps/mobile/components/editor/FlowPageNotice.tsx renders the note and paragraphs with existing tokens. The text editor renders it instead of the page TextInput and skips text drafts for flow pages; the canvas renders it instead of block editing and offers no save; the Reader renders the paragraphs for flow pages.
 - Acceptance uses the dedicated loopback database manifest_feat048_test, editor migrations 001–004 and 011, local signed sessions and the real HTTP handler. Pure checks load modules through a tolerant dynamic import so a missing export fails an assertion.
@@ -29,6 +30,9 @@ Until the mobile flowing page editor (FEAT-047) exists, mobile must never erase 
 - packages/core/src/flow.ts
 - packages/core/src/index.ts
 - functions/neon/editor.ts
+- packages/db/src/neon-editor.ts
+- apps/web/lib/actions/documents.ts
+- apps/web/components/editor/flow/FlowEditor.tsx
 - apps/mobile/lib/flow-page.ts
 - apps/mobile/components/editor/FlowPageNotice.tsx
 - apps/mobile/app/editor/[id].tsx
